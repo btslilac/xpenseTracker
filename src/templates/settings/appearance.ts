@@ -401,6 +401,21 @@ export const appearance = `<!DOCTYPE html>
             </div>
             <span class="material-symbols-outlined text-[var(--text-muted)] text-[20px]">chevron_right</span>
           </button>
+
+          <div id="row-hide-settled-loans" class="m3-group-row">
+            <div class="flex items-center gap-3.5 min-w-0 flex-1">
+              <div class="m3-icon-tile">
+                <span class="material-symbols-outlined text-[21px]">visibility_off</span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-[14px] font-bold leading-tight">Hide Settled Loans</p>
+                <p class="text-xs text-[var(--text-secondary)] mt-0.5">Hide paid-off &amp; archived loans from active lists</p>
+              </div>
+            </div>
+            <button id="switch-hide-settled-loans" type="button" role="switch" aria-checked="false" aria-label="Toggle Hide Settled Loans" class="xp-switch">
+              <span class="xp-switch-thumb"></span>
+            </button>
+          </div>
         </div>
       </section>
 

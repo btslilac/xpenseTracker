@@ -145,26 +145,81 @@ export function lendingDashboardScript(): string {
         return card;
       }
 
-      // Populate Lists Grouped by Category
-      var activeList = data.activeAgreements || [];
-      var casualItems = activeList.filter(function(a) { return a.agreementCategory === 'casual'; });
-      var formalItems = activeList.filter(function(a) { return a.agreementCategory === 'formal'; });
+      // Populate Lists Grouped by Category with Settled Visibility Toggle
+      var hideSettled = Boolean(data.hideSettledLoans);
+      var allRecords = data.allAgreementsForToggle || data.activeAgreements || [];
+      var btnSettledKeep = document.getElementById('btn-settled-keep');
+      var btnSettledHide = document.getElementById('btn-settled-hide');
+      var headingCasual = document.getElementById('heading-casual-list');
+      var headingFormal = document.getElementById('heading-formal-list');
+      var settledCount = Number(data.settledCount || 0);
 
-      if (casualItems.length > 0 && listCasualEl) {
-        if (emptyCasualEl) emptyCasualEl.remove();
-        listCasualEl.innerHTML = '';
-        casualItems.forEach(function(item) {
-          listCasualEl.appendChild(createAgreementCard(item));
+      function renderDashboardLists() {
+        var visibleList = hideSettled
+          ? allRecords.filter(function(a) { return !a.isSettled && a.status !== 'settled'; })
+          : allRecords;
+
+        if (headingCasual) headingCasual.textContent = hideSettled ? 'Active Casual Records' : 'Casual Records';
+        if (headingFormal) headingFormal.textContent = hideSettled ? 'Active Loan Agreements' : 'Loan Agreements';
+
+        if (btnSettledKeep && btnSettledHide) {
+          btnSettledKeep.textContent = settledCount > 0 ? ('Keep Settled (' + settledCount + ')') : 'Keep Settled';
+          var activePillCls = 'no-min-touch px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm';
+          var idlePillCls = 'no-min-touch px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all text-slate-500 dark:text-slate-400';
+          btnSettledKeep.className = !hideSettled ? activePillCls : idlePillCls;
+          btnSettledHide.className = hideSettled ? activePillCls : idlePillCls;
+        }
+
+        var casualItems = visibleList.filter(function(a) { return a.agreementCategory === 'casual'; }).slice(0, 10);
+        var formalItems = visibleList.filter(function(a) { return a.agreementCategory === 'formal'; }).slice(0, 10);
+
+        if (listCasualEl) {
+          if (casualItems.length > 0) {
+            listCasualEl.innerHTML = '';
+            casualItems.forEach(function(item) {
+              listCasualEl.appendChild(createAgreementCard(item));
+            });
+          } else {
+            listCasualEl.innerHTML =
+              '<div class="col-span-full p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">' +
+              (hideSettled ? 'No active casual records.' : 'No casual records yet.') +
+              '</div>';
+          }
+        }
+
+        if (listFormalEl) {
+          if (formalItems.length > 0) {
+            listFormalEl.innerHTML = '';
+            formalItems.forEach(function(item) {
+              listFormalEl.appendChild(createAgreementCard(item));
+            });
+          } else {
+            listFormalEl.innerHTML =
+              '<div class="col-span-full p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">' +
+              (hideSettled ? 'No active formal agreements.' : 'No formal agreements yet.') +
+              '</div>';
+          }
+        }
+      }
+
+      if (btnSettledKeep) {
+        btnSettledKeep.addEventListener('click', function() {
+          if (!hideSettled) return;
+          hideSettled = false;
+          renderDashboardLists();
+          window.__stitchPost && window.__stitchPost({ type: 'settings.lending.hideSettled.toggle', hideSettled: false });
+        });
+      }
+      if (btnSettledHide) {
+        btnSettledHide.addEventListener('click', function() {
+          if (hideSettled) return;
+          hideSettled = true;
+          renderDashboardLists();
+          window.__stitchPost && window.__stitchPost({ type: 'settings.lending.hideSettled.toggle', hideSettled: true });
         });
       }
 
-      if (formalItems.length > 0 && listFormalEl) {
-        if (emptyFormalEl) emptyFormalEl.remove();
-        listFormalEl.innerHTML = '';
-        formalItems.forEach(function(item) {
-          listFormalEl.appendChild(createAgreementCard(item));
-        });
-      }
+      renderDashboardLists();
     })();
   `
 }
@@ -178,6 +233,7 @@ export function lendingAgreementsScript(): string {
       var activeDirection = data.initialDirection || 'lent';
       var activeCategory = data.initialCategory || 'all';
       var activeFilter = data.initialFilter || 'all';
+      var hideSettled = Boolean(data.hideSettledLoans);
       var searchQuery = '';
 
       var tabLent = document.getElementById('tab-lent');
@@ -188,6 +244,21 @@ export function lendingAgreementsScript(): string {
       var searchInput = document.getElementById('search-input');
       var container = document.getElementById('agreements-container');
       var filterPills = document.querySelectorAll('.filter-pill');
+      var btnToggleSettled = document.getElementById('btn-agreements-toggle-settled');
+
+      function updateSettledToggleBtn() {
+        if (!btnToggleSettled) return;
+        var settledTotal = allAgreements.filter(function(a) {
+          return a.direction === activeDirection && (activeCategory === 'all' || a.agreementCategory === activeCategory) && (a.isSettled || a.status === 'settled');
+        }).length;
+        if (hideSettled) {
+          btnToggleSettled.textContent = settledTotal > 0 ? ('Settled Hidden (' + settledTotal + ')') : 'Settled Hidden';
+          btnToggleSettled.className = 'no-min-touch px-3 py-1.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0 transition-all';
+        } else {
+          btnToggleSettled.textContent = settledTotal > 0 ? ('Keeping Settled (' + settledTotal + ')') : 'Keeping Settled';
+          btnToggleSettled.className = 'no-min-touch px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shrink-0 transition-all';
+        }
+      }
 
       function updateCategoryUI() {
         if (catAll) catAll.className = 'cat-pill py-2 px-2 rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1' + (activeCategory === 'all' ? ' active shadow-sm' : ' text-slate-600 dark:text-slate-400');
@@ -197,10 +268,15 @@ export function lendingAgreementsScript(): string {
 
       function renderList() {
         if (!container) return;
+        updateSettledToggleBtn();
         var filtered = allAgreements.filter(function(item) {
           if (item.direction !== activeDirection) return false;
           if (activeCategory !== 'all' && item.agreementCategory !== activeCategory) return false;
-          if (activeFilter !== 'all' && item.status !== activeFilter) return false;
+          if (activeFilter === 'all') {
+            if (hideSettled && (item.isSettled || item.status === 'settled')) return false;
+          } else if (item.status !== activeFilter) {
+            return false;
+          }
           if (searchQuery) {
             var q = searchQuery.toLowerCase();
             var nameMatch = item.counterparty.toLowerCase().indexOf(q) !== -1;
@@ -342,6 +418,14 @@ export function lendingAgreementsScript(): string {
         searchInput.addEventListener('input', function(e) {
           searchQuery = e.target.value.trim();
           renderList();
+        });
+      }
+
+      if (btnToggleSettled) {
+        btnToggleSettled.addEventListener('click', function() {
+          hideSettled = !hideSettled;
+          renderList();
+          window.__stitchPost && window.__stitchPost({ type: 'settings.lending.hideSettled.toggle', hideSettled: hideSettled });
         });
       }
 
@@ -998,7 +1082,38 @@ export function agreementDetailsScript(): string {
       }
 
       if (btnArchive) {
+        var isArchived = Boolean(agr.isArchived);
+        var hideAfterSettle = Boolean(data.hideSettledLoans);
+        var archiveIcon = btnArchive.querySelector('.material-symbols-outlined');
+        if (isArchived) {
+          btnArchive.setAttribute('title', 'Restore / Reopen Agreement');
+          if (archiveIcon) archiveIcon.textContent = 'unarchive';
+        }
         btnArchive.addEventListener('click', function() {
+          if (isArchived) {
+            var doUnarchive = function() {
+              if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'lending.agreement.unarchive',
+                  id: agr.id
+                }));
+              }
+            };
+            if (window.__stitchConfirm) {
+              window.__stitchConfirm({
+                variant: 'info',
+                title: 'Restore Agreement',
+                message: 'Restore this agreement with ' + (agr.counterparty || 'counterparty') + ' back to active tracking?',
+                confirmLabel: 'Restore',
+                cancelLabel: 'Cancel',
+                onConfirm: doUnarchive
+              });
+            } else {
+              doUnarchive();
+            }
+            return;
+          }
+
           var doArchive = function() {
             if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
               window.ReactNativeWebView.postMessage(JSON.stringify({
@@ -1011,9 +1126,11 @@ export function agreementDetailsScript(): string {
           if (window.__stitchConfirm) {
             window.__stitchConfirm({
               variant: 'warning',
-              title: 'Settle & Archive',
-              message: 'Mark this agreement with ' + (agr.counterparty || 'counterparty') + ' as settled and archive it?',
-              confirmLabel: 'Settle & Archive',
+              title: hideAfterSettle ? 'Settle & Hide' : 'Mark as Settled',
+              message: hideAfterSettle
+                ? ('Mark this agreement with ' + (agr.counterparty || 'counterparty') + ' as settled and hide it from active lists? (You can restore or show settled loans anytime.)')
+                : ('Mark this agreement with ' + (agr.counterparty || 'counterparty') + ' as settled? It will remain visible under your settled loans.'),
+              confirmLabel: hideAfterSettle ? 'Settle & Hide' : 'Mark Settled',
               cancelLabel: 'Cancel',
               onConfirm: doArchive
             });

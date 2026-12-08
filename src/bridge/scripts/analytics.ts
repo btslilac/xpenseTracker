@@ -144,6 +144,11 @@ const renderTrendChart = (view, viewName) => {
     }
   }
 
+  if (view.isEmpty) {
+    trendBarsContainer.innerHTML = '<div class="w-full h-full flex flex-col items-center justify-center gap-1 text-center"><span class="material-symbols-outlined text-2xl text-outline opacity-75">bar_chart</span><p class="text-sm font-semibold text-on-surface">No transactions in this period</p><p class="text-[11px] text-on-surface-variant">Pick another period to see activity.</p></div>';
+    updateSelectedBanner(null);
+    return;
+  }
   const items = hasModes
     ? (view.trendModes[currentMonthlyTrendMode] || view.trend || [])
     : (view.trend || []);
@@ -398,6 +403,7 @@ const renderView = (viewName) => {
   renderAnalyticsCategories(view, currentViewName);
   renderCategoryBudgetStatuses(view, currentViewName);
   renderInsights(view, currentViewName);
+  renderPeriodNav(view);
 };
 
 toggleButtons.forEach((button) => {
@@ -419,6 +425,174 @@ document.addEventListener('xpense:theme-changed', () => {
   renderTrendChart(view, currentViewName);
   renderAnalyticsCategories(view, currentViewName);
   renderCategoryBudgetStatuses(view, currentViewName);
+});
+
+// ---------- Historical period navigation ----------
+const bounds = data.bounds || {};
+const liveViews = Object.assign({}, views);
+const periodCache = new Map();
+const mainEl = document.querySelector('main');
+const navPrev = document.getElementById('period-prev');
+const navNext = document.getElementById('period-next');
+const navToday = document.getElementById('period-today');
+const navLabel = document.getElementById('period-nav-label');
+const navPickerBtn = document.getElementById('period-picker-btn');
+const pickerEl = document.getElementById('period-picker');
+const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let pendingRequest = 0;
+let pickerYear = null;
+
+function normalizeAnchor(name, a) {
+  const d = new Date(a.year, a.month, a.day || 1);
+  if (name === 'weekly') {
+    const dow = d.getDay();
+    d.setDate(d.getDate() + (dow === 0 ? -6 : 1 - dow));
+    return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate() };
+  }
+  if (name === 'monthly') return { year: d.getFullYear(), month: d.getMonth(), day: 1 };
+  return { year: d.getFullYear(), month: 0, day: 1 };
+}
+
+function shiftAnchor(name, a, delta) {
+  if (name === 'weekly') return normalizeAnchor(name, { year: a.year, month: a.month, day: a.day + delta * 7 });
+  if (name === 'monthly') return normalizeAnchor(name, { year: a.year, month: a.month + delta, day: 1 });
+  return normalizeAnchor(name, { year: a.year + delta, month: 0, day: 1 });
+}
+
+function periodKey(name, a) { return name + ':' + a.year + '-' + a.month + '-' + a.day; }
+
+function setPeriodLoading(on) {
+  if (!mainEl) return;
+  mainEl.style.transition = 'opacity var(--motion-duration, 140ms) var(--motion-curve, ease-out)';
+  mainEl.style.opacity = on ? '0.55' : '1';
+}
+
+function applyPeriod(name, view) {
+  pendingRequest++;
+  views[name] = view;
+  periodCache.set(periodKey(name, view.anchor), view);
+  renderView(name);
+  setPeriodLoading(false);
+}
+
+function goToPeriod(name, anchor) {
+  const a = normalizeAnchor(name, anchor);
+  const cached = periodCache.get(periodKey(name, a));
+  if (cached) { applyPeriod(name, cached); return; }
+  const id = ++pendingRequest;
+  setPeriodLoading(true);
+  window.__stitchPost({ type: 'analytics.period', view: name, year: a.year, month: a.month, day: a.day, requestId: id });
+  setTimeout(function() { if (pendingRequest === id) setPeriodLoading(false); }, 4000);
+}
+
+window.__xpAnalyticsApply = function(res) {
+  if (!res || !res.view || !res.viewKey) return;
+  periodCache.set(periodKey(res.viewKey, res.view.anchor), res.view);
+  if (res.requestId !== pendingRequest) return; // stale response
+  applyPeriod(res.viewKey, res.view);
+};
+
+function renderPeriodNav(view) {
+  if (navLabel) navLabel.textContent = view.dateRangeLabel || '';
+  const canPrev = !!(view.nav && view.nav.canGoPrevious);
+  const canNext = !!(view.nav && view.nav.canGoNext);
+  if (navPrev) { navPrev.disabled = !canPrev; navPrev.style.opacity = canPrev ? '1' : '0.3'; }
+  if (navNext) { navNext.disabled = !canNext; navNext.style.opacity = canNext ? '1' : '0.3'; }
+  if (navToday) navToday.classList.toggle('hidden', !!view.isCurrent);
+  closePeriodPicker();
+}
+
+function closePeriodPicker() {
+  if (pickerEl) pickerEl.classList.add('hidden');
+  if (navPickerBtn) navPickerBtn.setAttribute('aria-expanded', 'false');
+}
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function renderPeriodPicker() {
+  const name = currentViewName;
+  const view = views[name] || {};
+  const now = bounds.now || { year: new Date().getFullYear(), month: new Date().getMonth(), day: new Date().getDate() };
+  const earliest = bounds.earliest || now;
+  const minIdx = earliest.year * 12 + earliest.month;
+  const maxIdx = now.year * 12 + now.month;
+  const sel = view.anchor || now;
+
+  if (name === 'weekly') {
+    closePeriodPicker();
+    if (!window.__stitchDatePicker) return;
+    window.__stitchDatePicker({
+      value: sel.year + '-' + pad2(sel.month + 1) + '-' + pad2(sel.day),
+      title: 'Jump to week',
+      showPresets: false,
+      clearable: false,
+      onSelect: function(iso) {
+        const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(iso || ''));
+        if (!m) return;
+        let a = { year: Number(m[1]), month: Number(m[2]) - 1, day: Number(m[3]) };
+        if (new Date(a.year, a.month, a.day) > new Date(now.year, now.month, now.day)) a = now;
+        goToPeriod('weekly', a);
+      }
+    });
+    return;
+  }
+
+  if (name === 'yearly') {
+    let html = '<div class="grid grid-cols-4 gap-2">';
+    for (let y = earliest.year; y <= now.year; y++) {
+      const active = y === sel.year;
+      html += '<button type="button" data-pick-year="' + y + '" class="h-10 rounded-xl text-sm font-bold ' + (active ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface') + '">' + y + '</button>';
+    }
+    pickerEl.innerHTML = html + '</div>';
+    pickerEl.querySelectorAll('[data-pick-year]').forEach(function(btn) {
+      btn.addEventListener('click', function() { goToPeriod('yearly', { year: Number(btn.getAttribute('data-pick-year')), month: 0, day: 1 }); });
+    });
+    return;
+  }
+
+  if (pickerYear === null) pickerYear = sel.year;
+  pickerYear = Math.max(earliest.year, Math.min(now.year, pickerYear));
+  let html = '<div class="flex items-center justify-between mb-2">' +
+    '<button type="button" id="pick-year-prev" aria-label="Previous year" class="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant"' + (pickerYear <= earliest.year ? ' disabled style="opacity:.3"' : '') + '><span class="material-symbols-outlined">chevron_left</span></button>' +
+    '<span class="font-bold text-on-surface">' + pickerYear + '</span>' +
+    '<button type="button" id="pick-year-next" aria-label="Next year" class="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant"' + (pickerYear >= now.year ? ' disabled style="opacity:.3"' : '') + '><span class="material-symbols-outlined">chevron_right</span></button></div>' +
+    '<div class="grid grid-cols-4 gap-2">';
+  for (let m = 0; m < 12; m++) {
+    const idx = pickerYear * 12 + m;
+    const disabled = idx < minIdx || idx > maxIdx;
+    const active = pickerYear === sel.year && m === sel.month;
+    html += '<button type="button" data-pick-month="' + m + '"' + (disabled ? ' disabled' : '') + ' class="h-10 rounded-xl text-sm font-bold ' + (active ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface') + '" style="' + (disabled ? 'opacity:.3' : '') + '">' + MONTH_NAMES[m] + '</button>';
+  }
+  pickerEl.innerHTML = html + '</div>';
+  const yp = document.getElementById('pick-year-prev');
+  const yn = document.getElementById('pick-year-next');
+  if (yp) yp.addEventListener('click', function() { pickerYear -= 1; renderPeriodPicker(); });
+  if (yn) yn.addEventListener('click', function() { pickerYear += 1; renderPeriodPicker(); });
+  pickerEl.querySelectorAll('[data-pick-month]').forEach(function(btn) {
+    btn.addEventListener('click', function() { goToPeriod('monthly', { year: pickerYear, month: Number(btn.getAttribute('data-pick-month')), day: 1 }); });
+  });
+}
+
+if (navPrev) navPrev.addEventListener('click', function() {
+  const v = views[currentViewName];
+  if (v && v.anchor && v.nav && v.nav.canGoPrevious) goToPeriod(currentViewName, shiftAnchor(currentViewName, v.anchor, -1));
+});
+if (navNext) navNext.addEventListener('click', function() {
+  const v = views[currentViewName];
+  if (v && v.anchor && v.nav && v.nav.canGoNext) goToPeriod(currentViewName, shiftAnchor(currentViewName, v.anchor, 1));
+});
+if (navToday) navToday.addEventListener('click', function() {
+  if (liveViews[currentViewName]) applyPeriod(currentViewName, liveViews[currentViewName]);
+});
+if (navPickerBtn) navPickerBtn.addEventListener('click', function() {
+  if (!pickerEl) return;
+  if (currentViewName === 'weekly') { renderPeriodPicker(); return; }
+  const open = !pickerEl.classList.contains('hidden');
+  if (open) { closePeriodPicker(); return; }
+  pickerYear = null;
+  renderPeriodPicker();
+  pickerEl.classList.remove('hidden');
+  navPickerBtn.setAttribute('aria-expanded', 'true');
 });
 
 renderView(data.defaultView || 'monthly');

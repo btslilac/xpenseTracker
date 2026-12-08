@@ -136,99 +136,115 @@ export const addExpense = `<!DOCTYPE html>
       </script>
 <style>
     body {
-      min-height: max(884px, 100dvh);
+      min-height: 100dvh;
     }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #amount-input:focus { outline: none; box-shadow: none; }
   </style>
 </head>
-<body class="bg-background text-on-background min-h-screen pb-[100px]">
+<body class="bg-background text-on-background min-h-screen pb-24 pt-16">
 <!-- TopAppBar -->
 <header class="fixed top-0 left-0 w-full z-50 px-5 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/50 dark:border-slate-800/50 shadow-sm transition-all duration-200 flex items-center">
-<div class="w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto flex justify-between items-center">
-<div class="flex items-center">
-<h1 class="text-xl font-bold text-indigo-900 dark:text-indigo-100 font-['Inter']">Add Expense</h1>
+<div class="w-full max-w-xl md:max-w-3xl mx-auto flex justify-between items-center">
+<div class="flex items-center gap-2.5">
+<h1 id="add-page-title" class="text-xl font-bold text-[var(--text-primary)] font-['Inter'] tracking-tight">Add Expense</h1>
+<span id="add-type-pill" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">Expense</span>
 </div>
-<div class="w-8 h-8 rounded-full overflow-hidden bg-surface-variant flex items-center justify-center">
-<img alt="User profile photo" class="w-full h-full object-cover" data-alt="close-up portrait of a young professional with short dark hair, smiling gently against a bright background" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&accessories=shades&top=shortHair"/>
+<div role="button" tabindex="0" onclick="window.__stitchPost({type:'navigate',route:'profile'})" aria-label="Open profile" class="w-9 h-9 rounded-full overflow-hidden bg-surface-variant flex items-center justify-center cursor-pointer active:scale-95 transition-transform border border-outline-variant/40">
+<img alt="User profile photo" class="w-full h-full object-cover" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&amp;accessories=shades&amp;top=shortHair"/>
 </div>
 </div>
 </header>
+
 <!-- Main Canvas -->
-<main class="pt-[88px] px-container-margin max-w-2xl md:max-w-3xl mx-auto space-y-gutter">
-<!-- Amount Input Card -->
-<section class="bg-surface-container-lowest rounded-xl p-card-padding shadow-[0_4px_12px_rgba(0,0,0,0.04)] text-center">
-<p class="font-label-sm text-label-sm text-outline mb-2" style="">ENTER AMOUNT</p>
-<div class="flex items-center justify-center gap-2">
-<span class="font-headline-md text-headline-md text-on-surface" style="">KSh </span>
-<input autofocus="" class="font-display-lg text-display-lg text-on-surface bg-transparent border-none p-0 text-center focus:ring-0 w-full max-w-[200px]" id="amount-input" placeholder="0" type="text" inputmode="decimal"/>
+<main class="w-full max-w-xl md:max-w-3xl mx-auto px-4 sm:px-5 pt-4 pb-6 space-y-5">
+<!-- Hero Amount & Type Card -->
+<section class="theme-card bg-surface-container-lowest rounded-[24px] p-5 sm:p-6 border border-outline-variant/70 shadow-sm space-y-5">
+<!-- Transaction Type Segmented Control -->
+<div class="grid grid-cols-2 p-1 bg-surface-container rounded-full border border-outline-variant/50" role="tablist" aria-label="Transaction type">
+<button type="button" role="tab" aria-selected="true" data-tx-type="expense" class="tx-type-btn flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full text-xs font-bold transition-all active:scale-[0.98] bg-surface-container-lowest text-on-surface shadow-sm">
+<span class="material-symbols-outlined text-[16px]">north_east</span>
+<span>Expense</span>
+</button>
+<button type="button" role="tab" aria-selected="false" data-tx-type="income" class="tx-type-btn flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full text-xs font-bold transition-all active:scale-[0.98] text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">south_west</span>
+<span>Income</span>
+</button>
 </div>
-<!-- Transaction Type Switcher -->
-<div class="flex p-1 bg-surface-container mt-6 rounded-lg">
-<button class="flex-1 py-2 px-4 rounded-md bg-tertiary-container text-on-tertiary font-label-sm text-label-sm shadow-sm" style="">Expense</button>
-<button class="flex-1 py-2 px-4 rounded-md text-on-surface-variant font-label-sm text-label-sm hover:bg-surface-container-high transition-colors" style="">Income</button>
+
+<!-- Amount Input Block -->
+<div class="text-center pt-1 pb-1">
+<label for="amount-input" class="block text-[11px] font-bold uppercase tracking-[0.14em] text-on-surface-variant mb-3">Enter Amount</label>
+<div class="inline-flex items-center justify-center gap-2.5 px-4 py-2 rounded-2xl bg-surface-container-low border border-outline-variant focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all max-w-full">
+<span class="px-2.5 py-1 rounded-lg bg-surface-container text-on-surface-variant text-xs font-extrabold tracking-wide shrink-0">KSh</span>
+<input autofocus="" class="tabular-nums font-extrabold tracking-tight text-on-surface bg-transparent border-none p-0 text-center focus:ring-0 w-full max-w-[min(54vw,240px)] placeholder:text-outline/50" style="font-size:clamp(30px,8.5vw,42px);line-height:1.15" id="amount-input" placeholder="0" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount in Kenya shillings"/>
+<button type="button" id="clear-amount-btn" aria-label="Clear amount" class="hidden w-7 h-7 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0 active:scale-90 transition-transform">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
 </div>
-</section>
-<!-- Category Selection -->
-<section class="space-y-base">
-<h2 class="font-title-lg text-title-lg text-on-surface" style="">Category</h2>
-<div id="expense-category-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 auto-rows-fr">
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-primary-fixed px-2 py-2 border-2 border-primary" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-primary" style='font-variation-settings: "FILL" 1;'>restaurant</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Food</span>
-</button>
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest px-2 py-2 border border-surface-container-high hover:bg-surface-container-low transition-colors" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-outline" style="">directions_car</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Transport</span>
-</button>
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest px-2 py-2 border border-surface-container-high hover:bg-surface-container-low transition-colors" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-outline" style="">shopping_bag</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Shopping</span>
-</button>
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest px-2 py-2 border border-surface-container-high hover:bg-surface-container-low transition-colors" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-outline" style="">home</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Housing</span>
-</button>
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest px-2 py-2 border border-surface-container-high hover:bg-surface-container-low transition-colors" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-outline" style="">receipt_long</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Bills</span>
-</button>
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest px-2 py-2 border border-surface-container-high hover:bg-surface-container-low transition-colors" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-outline" style="">movie</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Entertainment</span>
-</button>
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest px-2 py-2 border border-surface-container-high hover:bg-surface-container-low transition-colors" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-outline" style="">favorite</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Health</span>
-</button>
-<button class="flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest px-2 py-2 border border-surface-container-high hover:bg-surface-container-low transition-colors" style="">
-<span class="material-symbols-outlined shrink-0 text-[20px] leading-none text-outline" style="">more_horiz</span>
-<span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface" style="">Other</span>
-</button>
+</div>
+
+<!-- Quick Amount Chips -->
+<div class="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pt-1" data-no-page-swipe="true">
+<button type="button" data-quick-amount="100" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/50 text-xs font-bold text-on-surface-variant active:scale-95 transition-transform">+100</button>
+<button type="button" data-quick-amount="500" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/50 text-xs font-bold text-on-surface-variant active:scale-95 transition-transform">+500</button>
+<button type="button" data-quick-amount="1000" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/50 text-xs font-bold text-on-surface-variant active:scale-95 transition-transform">+1,000</button>
+<button type="button" data-quick-amount="5000" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/50 text-xs font-bold text-on-surface-variant active:scale-95 transition-transform">+5,000</button>
 </div>
 </section>
-<!-- Details Form -->
-<section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-<!-- Date Picker -->
-<div class="relative cursor-pointer" id="date-trigger">
-<label class="font-label-sm text-[11px] uppercase tracking-wider text-primary absolute -top-2.5 left-4 z-10 bg-[var(--bg-canvas)] px-2 rounded-md font-bold select-none" style="">Date</label>
-<div class="flex items-center bg-surface-container-lowest border border-outline-variant rounded-2xl px-4 py-4 mt-2 shadow-sm focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 transition-all hover:bg-surface-container-low">
-<span class="material-symbols-outlined text-outline mr-3 text-[22px]" style="">calendar_today</span>
-<span class="font-body-base text-body-base text-on-surface font-medium" id="date-display">Select Date</span>
+
+<!-- Category Selection Card -->
+<section class="theme-card bg-surface-container-lowest rounded-[24px] p-5 border border-outline-variant/70 shadow-sm space-y-3.5">
+<div class="flex items-center justify-between gap-2">
+<h2 class="text-sm font-bold text-on-surface tracking-tight">Category</h2>
+<span id="selected-category-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant truncate max-w-[55%]">Select one</span>
+</div>
+<div id="recent-categories" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" data-no-page-swipe="true"></div>
+<div class="hidden relative">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline text-[19px]">search</span>
+<input id="category-search" type="text" autocomplete="off" placeholder="Search categories..." aria-label="Search categories" class="w-full h-11 pl-10 pr-4 bg-surface-container-low border border-outline-variant/70 rounded-2xl text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"/>
+</div>
+<div id="expense-category-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 auto-rows-fr">
+<!-- Populated dynamically by actionScreens.ts -->
+</div>
+</section>
+
+<!-- Details Grouped Card -->
+<section class="theme-card bg-surface-container-lowest rounded-[24px] border border-outline-variant/70 shadow-sm divide-y divide-outline-variant/50 overflow-hidden">
+<!-- Date Row -->
+<button type="button" id="date-trigger" class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-surface-container-low active:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3.5 min-w-0">
+<div class="w-10 h-10 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">calendar_today</span>
+</div>
+<div class="min-w-0">
+<p class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Date</p>
+<p id="date-display" class="text-sm font-semibold text-on-surface truncate mt-0.5">Select Date</p>
 </div>
 </div>
-<!-- Notes/Memo -->
-<div class="relative">
-<label class="font-label-sm text-[11px] uppercase tracking-wider text-primary absolute -top-2.5 left-4 z-10 bg-[var(--bg-canvas)] px-2 rounded-md font-bold select-none" style="">Notes</label>
-<div class="flex items-center bg-surface-container-lowest border border-outline-variant rounded-2xl px-4 py-4 mt-2 shadow-sm focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 transition-all">
-<span class="material-symbols-outlined text-outline mr-3 text-[22px]" style="">description</span>
-<input class="w-full bg-transparent border-none p-0 focus:ring-0 font-body-base text-body-base text-on-surface font-medium" id="note-input" placeholder="Add a note" type="text"/>
+<span class="material-symbols-outlined text-outline text-[20px] shrink-0">chevron_right</span>
+</button>
+
+<!-- Note Row -->
+<div class="flex items-center gap-3.5 px-5 py-3.5 focus-within:bg-surface-container-low transition-colors">
+<div class="w-10 h-10 rounded-xl bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">edit_note</span>
+</div>
+<div class="flex-1 min-w-0">
+<label for="note-input" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Note <span class="font-normal normal-case opacity-75">(optional)</span></label>
+<input class="w-full bg-transparent border-none p-0 mt-0.5 focus:ring-0 text-sm font-medium text-on-surface placeholder:text-outline/70" id="note-input" placeholder="What was this for?" type="text" autocomplete="off"/>
 </div>
 </div>
 </section>
-<!-- Save Action -->
-<section class="pt-4 max-w-md mx-auto w-full">
-<button class="w-full h-[56px] bg-primary text-on-primary rounded-xl font-title-lg text-title-lg flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.15)] active:scale-95 transition-transform" style="">
-                Save Expense
-            </button>
+
+<!-- Primary Save Action -->
+<section class="pt-1">
+<button type="button" id="save-transaction-btn" class="w-full h-14 bg-primary text-on-primary rounded-2xl text-[15px] font-bold flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+<span id="save-transaction-label">Save Expense</span>
+</button>
 </section>
 </main>
 <!-- BottomNavBar -->

@@ -122,6 +122,21 @@ export const analytics = `<!DOCTYPE html>
 <button type="button" role="tab" class="analytics-toggle flex-1 text-center py-2 rounded-full font-label-sm text-label-sm font-bold text-on-surface-variant transition-all" data-view="yearly">Yearly</button>
 </div>
 
+<!-- Historical period navigator -->
+<div class="flex flex-col gap-2" id="period-nav-wrap">
+<div id="period-nav" class="flex items-center gap-1 bg-surface-container-lowest border border-outline-variant rounded-2xl px-1.5 py-1 shadow-sm" data-no-page-swipe="true">
+<button type="button" id="period-prev" aria-label="Previous period" class="w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant active:scale-90 transition-transform"><span class="material-symbols-outlined">chevron_left</span></button>
+<button type="button" id="period-picker-btn" aria-haspopup="true" aria-expanded="false" class="flex-1 min-w-0 h-10 rounded-xl flex items-center justify-center gap-1.5 text-on-surface font-bold text-sm active:scale-[0.98] transition-transform">
+<span class="material-symbols-outlined text-[18px] text-primary">calendar_month</span>
+<span id="period-nav-label" class="truncate">This Month</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">expand_more</span>
+</button>
+<button type="button" id="period-today" class="hidden h-8 px-3 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] text-[11px] font-bold active:scale-95 transition-transform">Current</button>
+<button type="button" id="period-next" aria-label="Next period" class="w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant active:scale-90 transition-transform"><span class="material-symbols-outlined">chevron_right</span></button>
+</div>
+<div id="period-picker" class="hidden bg-surface-container-lowest border border-outline-variant rounded-2xl p-3 shadow-sm" data-no-page-swipe="true"></div>
+</div>
+
 <!-- Period Hero Summary Card -->
 <section class="xp-hero-surface text-white rounded-[24px] p-6 shadow-xl relative overflow-hidden transition-all duration-300 border border-white/15">
 <div class="relative z-10">

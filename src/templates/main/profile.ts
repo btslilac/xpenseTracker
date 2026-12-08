@@ -273,6 +273,20 @@ export const profile = `<!DOCTYPE html>
         <span class="material-symbols-outlined text-[20px] text-[var(--text-muted)]">chevron_right</span>
       </button>
 
+      <div id="row-hide-settled-loans" class="m3-group-row" style="display:none;">
+        <div class="xp-icon-tile tile-neutral">
+          <span class="material-symbols-outlined">visibility_off</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-[14px] font-bold text-[var(--text-primary)]">Hide Settled Loans</p>
+          <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">Off: keep settled loans in lists · On: hide them</p>
+        </div>
+        <label class="xp-toggle" aria-label="Toggle Hide Settled Loans">
+          <input id="toggle-hide-settled-loans" type="checkbox"/>
+          <div class="xp-toggle-track"></div>
+        </label>
+      </div>
+
     </div>
   </section>
 

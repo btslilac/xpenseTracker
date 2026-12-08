@@ -460,6 +460,7 @@ export function resolveAppearance(
   appearance: Partial<AppearanceSettings> | undefined,
   systemColorScheme: 'light' | 'dark' | null | undefined,
   dynamicPayload?: DynamicColorPayload | null,
+  osReducedMotion = false,
 ): ResolvedAppearance {
   const norm = normalizeAppearance(appearance)
   const resolvedColorScheme: 'light' | 'dark' =
@@ -481,7 +482,8 @@ export function resolveAppearance(
     pureBlackPreference: norm.pureBlack,
     pureBlackActive,
     colorTheme: norm.colorTheme,
-    reducedMotion: norm.reducedMotion,
+    // Reduced motion is on if the user chose it in-app OR the device accessibility setting requests it.
+    reducedMotion: norm.reducedMotion || osReducedMotion,
     updatedAt: norm.updatedAt,
     dynamicWallpaperSupported,
     dynamicWallpaperReason: dynamicPayload?.reason,

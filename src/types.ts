@@ -29,6 +29,7 @@ export type SyncMetadata = {
 
 export type LendingSettings = {
   enabled: boolean
+  hideSettledLoans?: boolean
 }
 
 export type AgeBracket = 'adult_18_plus' | 'under_18'

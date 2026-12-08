@@ -434,11 +434,14 @@ export const dashboard = `<!DOCTYPE html>
 
         <!-- THEME-AWARE CUSTOM WORKSPACE DROPDOWN -->
         <div class="mt-3 flex flex-wrap items-center gap-2.5">
-            <button id="workspace-dropdown-btn" type="button" onclick="openWorkspaceDropdown()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/20 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white text-xs font-bold shadow-sm transition-all active:scale-95">
-                <span id="workspace-dropdown-icon" class="material-symbols-outlined text-[17px] text-emerald-300">payments</span>
-                <span id="workspace-dropdown-label">Expenses &amp; Budget</span>
-                <span class="material-symbols-outlined text-[17px] text-white/80">keyboard_arrow_down</span>
-            </button>
+            <div id="workspace-dropdown-btn" role="tablist" aria-label="Workspace" class="inline-flex p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/25 shadow-sm">
+                <button id="ws-seg-expenses" type="button" role="tab" aria-selected="true" onclick="selectWorkspace('expenses')" class="no-min-touch inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors active:scale-95" style="background-color: var(--action-primary); color: var(--action-primary-text);">
+                    <span class="material-symbols-outlined text-[16px]">payments</span><span>Expenses</span>
+                </button>
+                <button id="ws-seg-lending" type="button" role="tab" aria-selected="false" onclick="selectWorkspace('lending')" class="no-min-touch inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors active:scale-95" style="background-color: transparent; color: rgba(255,255,255,0.88);">
+                    <span class="material-symbols-outlined text-[16px]">real_estate_agent</span><span>Lending</span>
+                </button>
+            </div>
             <button id="hero-lending-hub-link" type="button" onclick="window.__stitchPost({type:'navigate',route:'lendingDashboard'})" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white/95 text-xs font-semibold transition-all active:scale-95">
                 <span>Full Lending Hub</span>
                 <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
@@ -636,8 +639,8 @@ export const dashboard = `<!DOCTYPE html>
         <section class="theme-card bg-surface-container-lowest rounded-[24px] p-card-padding border border-outline-variant/40 shadow-sm mb-6">
             <div class="flex justify-between items-center gap-3 mb-4">
                 <div>
-                    <h2 class="font-title-lg text-lg font-bold text-on-surface">Active Obligations</h2>
-                    <p class="text-[11px] text-on-surface-variant">Recent casual &amp; institutional agreements</p>
+                    <h2 id="obligations-heading" class="font-title-lg text-lg font-bold text-on-surface">Active Obligations</h2>
+                    <p id="obligations-subheading" class="text-[11px] text-on-surface-variant">Recent casual &amp; institutional agreements</p>
                 </div>
                 <button type="button" onclick="window.__stitchPost({type:'navigate',route:'lendingAgreements'})" class="font-label-sm text-xs font-bold flex items-center gap-1 bg-[var(--primary-container)] text-[var(--on-primary-container)] px-3 py-1.5 rounded-full active:scale-95 transition-transform">
                     <span>See All</span>
@@ -837,6 +840,21 @@ export const dashboard = `<!DOCTYPE html>
                 : 'material-symbols-outlined text-[17px] text-indigo-200';
         }
         if (ddLabel) ddLabel.textContent = isExpenses ? 'Expenses & Budget' : 'Lending & Borrowing';
+        const segE = document.getElementById('ws-seg-expenses');
+        const segL = document.getElementById('ws-seg-lending');
+        const segBase = 'no-min-touch inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors active:scale-95';
+        if (segE) {
+            segE.className = segBase;
+            segE.style.backgroundColor = isExpenses ? 'var(--action-primary)' : 'transparent';
+            segE.style.color = isExpenses ? 'var(--action-primary-text)' : 'rgba(255,255,255,0.88)';
+            segE.setAttribute('aria-selected', String(isExpenses));
+        }
+        if (segL) {
+            segL.className = segBase;
+            segL.style.backgroundColor = !isExpenses ? 'var(--action-primary)' : 'transparent';
+            segL.style.color = !isExpenses ? 'var(--action-primary-text)' : 'rgba(255,255,255,0.88)';
+            segL.setAttribute('aria-selected', String(!isExpenses));
+        }
         if (hubLink) hubLink.classList.toggle('hidden', isExpenses || lendingEnabled === false);
         if (subtitle) {
             subtitle.textContent = isExpenses
@@ -1002,6 +1020,8 @@ export const dashboard = `<!DOCTYPE html>
         }
         if (casualEl) casualEl.textContent = String(stats.casualCount || 0);
         if (formalEl) formalEl.textContent = String(stats.formalCount || 0);
+        const obHeading = document.getElementById('obligations-heading');
+        if (obHeading) obHeading.textContent = stats.hideSettledLoans ? 'Active Obligations' : 'Loan Obligations';
 
         if (listEl) {
             const items = Array.isArray(stats.recentAgreements) ? stats.recentAgreements : [];
@@ -1106,6 +1126,7 @@ export const dashboard = `<!DOCTYPE html>
 
     function selectWorkspace(workspaceKey) {
         const next = workspaceKey === 'lending' ? 'lending' : 'expenses';
+        if (next === state.currentWorkspace) return;
         try { localStorage.setItem(WORKSPACE_STORAGE_KEY, next); } catch(e) {}
         if (window.__stitchPost) {
             window.__stitchPost({ type: 'dashboard.workspace.set', workspace: next });

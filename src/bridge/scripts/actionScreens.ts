@@ -179,56 +179,121 @@ const updateDateDisplay = () => {
   }
 };
 
-const typeButtons=[...document.querySelectorAll('button')].filter((node)=>['Expense','Income'].includes(window.__stitchText(node)));
+const typeButtons=[...document.querySelectorAll('.tx-type-btn')];
+const pageTitleNode=document.getElementById('add-page-title');
+const typePillNode=document.getElementById('add-type-pill');
+const selectedCategoryBadge=document.getElementById('selected-category-badge');
 const categoryGrid=document.getElementById('expense-category-grid');
-const saveButton=[...document.querySelectorAll('button')].find((node)=>['Save Expense','Save Income'].includes(window.__stitchText(node)));
+const categorySearch=document.getElementById('category-search');
+const recentWrap=document.getElementById('recent-categories');
+const recentKey=()=>'xp_recent_categories_'+type;
+const getRecents=()=>{try{return JSON.parse(localStorage.getItem(recentKey())||'[]');}catch(e){return [];}};
+const pushRecent=(name)=>{try{const list=[name].concat(getRecents().filter((n)=>n!==name)).slice(0,4);localStorage.setItem(recentKey(),JSON.stringify(list));}catch(e){}};
+const renderRecents=()=>{
+  if(!recentWrap) return;
+  const names=getRecents().filter((n)=>(categoriesByType[type]||[]).some((c)=>c.name===n));
+  recentWrap.classList.toggle('hidden',names.length===0);
+  recentWrap.innerHTML=names.length?'<span class="text-[10px] font-bold uppercase tracking-wider text-outline shrink-0">Recent</span>'+names.map((n)=>{
+    const isSel=n===selectedByType[type];
+    return '<button type="button" data-recent="'+escape(n)+'" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border active:scale-95 transition-all '+(isSel?'bg-primary text-on-primary border-primary':'bg-surface-container text-on-surface border-outline-variant/60')+'">'+escape(n)+'</button>';
+  }).join(''):'';
+  recentWrap.querySelectorAll('[data-recent]').forEach((b)=>b.addEventListener('click',()=>{selectedByType[type]=b.getAttribute('data-recent');if(categorySearch)categorySearch.value='';renderCategories();}));
+};
+const saveButton=document.getElementById('save-transaction-btn') || [...document.querySelectorAll('button')].find((node)=>['Save Expense','Save Income'].includes(window.__stitchText(node)));
+const saveLabelNode=document.getElementById('save-transaction-label');
+
+const getAdaptiveCategoryPalette=(hexColor,fallbackBg,fallbackFg)=>{
+  const isDark=document.documentElement.classList.contains('dark');
+  const clean=String(hexColor||'').replace('#','').trim();
+  if(!/^[0-9a-fA-F]{6}$/.test(clean)){
+    if(!isDark) return {bg:fallbackBg||'#eef2ff',fg:fallbackFg||'#4338ca'};
+    return {bg:'rgba(148, 163, 184, 0.2)',fg:'#e2e8f0'};
+  }
+  let r=parseInt(clean.slice(0,2),16),g=parseInt(clean.slice(2,4),16),b=parseInt(clean.slice(4,6),16);
+  if(!isDark) return {bg:'rgba('+r+','+g+','+b+',0.14)',fg:'#'+clean};
+  const lum=(0.299*r+0.587*g+0.114*b)/255;
+  if(lum<0.56){
+    const lift=Math.min(0.74,Math.max(0.42,0.72-lum));
+    r=Math.round(r+(255-r)*lift); g=Math.round(g+(255-g)*lift); b=Math.round(b+(255-b)*lift);
+  }
+  const bright='#'+[r,g,b].map((v)=>Math.min(255,Math.max(0,v)).toString(16).padStart(2,'0')).join('');
+  return {bg:'rgba('+r+','+g+','+b+',0.22)',fg:bright};
+};
 
 const syncTypeButtons=()=>{
+  const isIncome=type==='income';
   typeButtons.forEach((button)=>{
-    const btnType=window.__stitchText(button).toLowerCase();
+    const btnType=(button.getAttribute('data-tx-type')||window.__stitchText(button)).toLowerCase();
     const active=btnType===type;
-    button.className = 'flex-1 py-2 px-4 rounded-md font-label-sm text-label-sm transition-colors';
+    button.setAttribute('aria-selected',String(active));
+    button.className='tx-type-btn flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full text-xs font-bold transition-all active:scale-[0.98]';
+    button.style.backgroundColor='';
+    button.style.color='';
     if(active){
-      button.classList.add('shadow-sm');
-      if(btnType==='expense'){
-        button.classList.add('bg-tertiary-container','text-on-tertiary');
+      if(btnType==='income'){
+        button.classList.add('shadow-sm');
+        button.style.backgroundColor='var(--fin-income, #15803d)';
+        button.style.color='#ffffff';
       }else{
-        button.classList.add('bg-secondary','text-on-secondary');
+        button.classList.add('bg-surface-container-lowest','text-on-surface','shadow-sm','ring-1','ring-outline-variant/40');
       }
     }else{
-      button.classList.add('text-on-surface-variant', 'hover:bg-surface-container-high');
+      button.classList.add('text-on-surface-variant');
     }
   });
+  if(pageTitleNode) pageTitleNode.textContent=isIncome?'Add Income':'Add Expense';
+  if(typePillNode){
+    typePillNode.textContent=isIncome?'Income':'Expense';
+    typePillNode.style.backgroundColor=isIncome?'var(--fin-income-bg)':'var(--primary-container)';
+    typePillNode.style.color=isIncome?'var(--fin-income)':'var(--on-primary-container)';
+  }
+  if(saveLabelNode){
+    saveLabelNode.textContent=isIncome?'Save Income':'Save Expense';
+  }else if(saveButton){
+    saveButton.textContent=isIncome?'Save Income':'Save Expense';
+  }
   if(saveButton){
-    saveButton.textContent=type==='income' ? 'Save Income' : 'Save Expense';
+    saveButton.style.backgroundColor=isIncome?'var(--fin-income, #15803d)':'';
+    saveButton.style.color=isIncome?'#ffffff':'';
   }
 };
 
 const renderCategories=()=>{
   if(!categoryGrid) return;
-  const items=categoriesByType[type]||[];
+  const total=(categoriesByType[type]||[]).length;
+  if(categorySearch&&categorySearch.parentElement) categorySearch.parentElement.classList.toggle('hidden',total<=8);
+  renderRecents();
+  const q=((categorySearch&&categorySearch.value)||'').trim().toLowerCase();
+  const items=(categoriesByType[type]||[]).filter((i)=>!q||String(i.name).toLowerCase().includes(q));
   if(!selectedByType[type] && items[0]){
     selectedByType[type]=items[0].name;
   }
+  if(selectedCategoryBadge){
+    selectedCategoryBadge.textContent=selectedByType[type]||'Select one';
+  }
   if(items.length===0){
-    categoryGrid.innerHTML='<div class="col-span-full rounded-xl border border-dashed border-outline-variant bg-surface-container-lowest p-4 text-center text-sm text-on-surface-variant">No '+escape(type)+' categories yet.</div>';
+    categoryGrid.innerHTML='<div class="col-span-full rounded-2xl border border-dashed border-outline-variant bg-surface-container-low p-5 text-center text-sm text-on-surface-variant">No '+escape(type)+' categories found.</div>';
     return;
   }
   categoryGrid.innerHTML=items.map((item)=>{
     const selected=item.name===selectedByType[type];
-    const classes=selected
-      ? 'flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 px-2 py-2 shadow-sm transition-colors'
-      : 'flex min-h-[90px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-surface-container-lowest border border-surface-container-high px-2 py-2 hover:bg-surface-container-low transition-colors';
-    const style=selected
-      ? 'background-color:'+item.background+';border-color:'+item.foreground+';'
+    const pal=getAdaptiveCategoryPalette(item.foreground,item.background,item.foreground);
+    const tileClasses=selected
+      ? 'flex min-h-[88px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2 py-2.5 shadow-sm transition-all active:scale-95'
+      : 'flex min-h-[88px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-surface-container-low border border-outline-variant/50 px-2 py-2.5 hover:bg-surface-container transition-all active:scale-95';
+    const tileStyle=selected
+      ? 'background-color:'+pal.bg+';border-color:'+pal.fg+';'
       : '';
-    const iconStyle=selected
-      ? 'font-variation-settings: "FILL" 1;color:'+item.foreground+';'
-      : 'color:'+item.foreground+';';
+    const iconWrapStyle=selected
+      ? 'background-color:'+pal.fg+';color:#ffffff;'
+      : 'background-color:'+pal.bg+';color:'+pal.fg+';';
+    const iconFill=selected ? 'font-variation-settings: "FILL" 1;' : '';
     return \`
-      <button class="\${classes}" style="\${style}" data-category-name="\${escape(item.name)}">
-        <span class="material-symbols-outlined shrink-0 text-[20px] leading-none" style="\${iconStyle}">\${escape(item.icon)}</span>
-        <span class="w-full break-all text-center text-[11px] font-medium leading-4 tracking-normal text-on-surface">\${escape(item.name)}</span>
+      <button type="button" class="\${tileClasses}" style="\${tileStyle}" data-category-name="\${escape(item.name)}" aria-pressed="\${selected}">
+        <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors" style="\${iconWrapStyle}">
+          <span class="material-symbols-outlined text-[19px] leading-none" style="\${iconFill}">\${escape(item.icon)}</span>
+        </span>
+        <span class="w-full text-center text-[11px] font-semibold leading-tight text-on-surface line-clamp-2 break-words">\${escape(item.name)}</span>
       </button>\`;
   }).join('');
   categoryGrid.querySelectorAll('[data-category-name]').forEach((button)=>{
@@ -241,10 +306,16 @@ const renderCategories=()=>{
 
 typeButtons.forEach((button)=>{
   button.addEventListener('click',()=>{
-    type=window.__stitchText(button).toLowerCase();
+    if(categorySearch) categorySearch.value='';
+    type=(button.getAttribute('data-tx-type')||window.__stitchText(button)).toLowerCase();
     syncTypeButtons();
     renderCategories();
   });
+});
+
+document.addEventListener('xpense:theme-changed',()=>{
+  syncTypeButtons();
+  renderCategories();
 });
 
 // Initialize UI
@@ -252,8 +323,44 @@ syncTypeButtons();
 renderCategories();
 updateDateDisplay();
 
+if(categorySearch){ categorySearch.addEventListener('input',()=>renderCategories()); }
+
+// Predictable amount entry: digits + one decimal point (max 2 dp), grouped with commas.
+const sanitizeAmount=(raw)=>{
+  let s=String(raw||'').replace(/[^0-9.]/g,'');
+  const firstDot=s.indexOf('.');
+  if(firstDot!==-1){ s=s.slice(0,firstDot+1)+s.slice(firstDot+1).replace(/\\./g,'').slice(0,2); }
+  let intPart=firstDot===-1?s:s.slice(0,firstDot);
+  const decPart=firstDot===-1?'':s.slice(firstDot);
+  intPart=intPart.replace(/^0+(?=\\d)/,'').slice(0,12);
+  return intPart.replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')+decPart;
+};
+
 const amountInput=document.getElementById('amount-input') || document.querySelector('input[inputmode="decimal"]') || document.querySelector('input[type="number"]');
+const clearAmountBtn=document.getElementById('clear-amount-btn');
+const syncClearAmountBtn=()=>{
+  if(!clearAmountBtn || !amountInput) return;
+  clearAmountBtn.classList.toggle('hidden',!String(amountInput.value||'').trim());
+};
 if(amountInput){
+  amountInput.addEventListener('input',()=>{
+    const prev=amountInput.value;
+    const caret=amountInput.selectionStart;
+    const next=sanitizeAmount(prev);
+    if(next!==prev){
+      const digitsBefore=caret!=null?prev.slice(0,caret).replace(/[^0-9.]/g,'').length:null;
+      amountInput.value=next;
+      if(digitsBefore!=null && amountInput.setSelectionRange){
+        let pos=0,seen=0;
+        while(pos<next.length && seen<digitsBefore){
+          if(/[0-9.]/.test(next[pos])) seen++;
+          pos++;
+        }
+        try{ amountInput.setSelectionRange(pos,pos); }catch(e){}
+      }
+    }
+    syncClearAmountBtn();
+  });
   const originalPlaceholder=amountInput.placeholder;
   const clearInput=()=>{
     if(amountInput.value==='0') amountInput.value='';
@@ -263,6 +370,22 @@ if(amountInput){
   amountInput.addEventListener('blur',()=>amountInput.placeholder=originalPlaceholder);
   if(document.activeElement===amountInput) clearInput();
 }
+if(clearAmountBtn && amountInput){
+  clearAmountBtn.addEventListener('click',()=>{
+    amountInput.value='';
+    syncClearAmountBtn();
+    amountInput.focus();
+  });
+}
+document.querySelectorAll('[data-quick-amount]').forEach((chip)=>{
+  chip.addEventListener('click',()=>{
+    if(!amountInput) return;
+    const add=Number(chip.getAttribute('data-quick-amount')||0);
+    const cur=Number(String(amountInput.value||'0').replace(/,/g,''))||0;
+    amountInput.value=sanitizeAmount(String(cur+add));
+    syncClearAmountBtn();
+  });
+});
 
 const noteInput=document.getElementById('note-input') || [...document.querySelectorAll('input[type="text"]')].pop();
 
@@ -271,7 +394,8 @@ if(stitchData.prefill || stitchData.prefillAmount){
   const prefillAmt = (stitchData.prefill && stitchData.prefill.amount) || stitchData.prefillAmount;
   const prefillNote = (stitchData.prefill && stitchData.prefill.note) || stitchData.prefillNote;
   if(prefillAmt && amountInput){
-    amountInput.value = window.__stitchFormatCommas ? window.__stitchFormatCommas(prefillAmt) : String(prefillAmt);
+    amountInput.value = sanitizeAmount(String(prefillAmt));
+    syncClearAmountBtn();
   }
   if(prefillNote && noteInput){
     noteInput.value = prefillNote;
@@ -300,9 +424,21 @@ if (dateTrigger) {
 }
 
 if(saveButton){
+  let submitting=false;
+  const unlockSave=()=>{ submitting=false; saveButton.disabled=false; saveButton.style.opacity=''; };
   saveButton.addEventListener('click',()=>{
+    if(submitting) return;
     const activeCategory=selectedByType[type] || categoriesByType[type][0]?.name || '';
     const cleanAmount = window.__stitchParseNumeric ? window.__stitchParseNumeric(amountInput && amountInput.value) : Number(String((amountInput && amountInput.value) || 0).replace(/,/g, ''));
+    if(!(cleanAmount>0)){
+      if(amountInput){ amountInput.classList.add('xp-shake'); setTimeout(()=>amountInput.classList.remove('xp-shake'),400); amountInput.focus(); }
+      if(window.__stitchToast) window.__stitchToast('Enter an amount greater than zero');
+      return;
+    }
+    submitting=true; saveButton.disabled=true; saveButton.style.opacity='0.6';
+    pushRecent(activeCategory);
+    // If the save fails the page stays put: release the lock but keep every field as typed.
+    setTimeout(unlockSave,3500);
     window.__stitchPost({
       type:'transaction.create',
       amount:cleanAmount,

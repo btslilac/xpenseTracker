@@ -21,6 +21,7 @@ ${sharedScript()}
     budgetConfigured: Boolean(data.budgetConfigured),
     categoriesCount: Number(data.categoriesCount) || 0,
     lendingEnabled: Boolean(data.lendingEnabled),
+    hideSettledLoans: Boolean(data.hideSettledLoans),
     smsTransactionDetection: Boolean(data.smsTransactionDetection),
     biometricLock: Boolean(data.biometricLock),
     fullName: data.fullName || '',
@@ -205,8 +206,12 @@ ${sharedScript()}
 
     var switchLending = document.getElementById('switch-lending-enabled');
     var rowLendingProfile = document.getElementById('row-lending-profile');
+    var rowHideSettled = document.getElementById('row-hide-settled-loans');
+    var switchHideSettled = document.getElementById('switch-hide-settled-loans');
     if (switchLending) switchLending.setAttribute('aria-checked', state.lendingEnabled ? 'true' : 'false');
     if (rowLendingProfile) rowLendingProfile.style.display = state.lendingEnabled ? 'flex' : 'none';
+    if (rowHideSettled) rowHideSettled.style.display = state.lendingEnabled ? 'flex' : 'none';
+    if (switchHideSettled) switchHideSettled.setAttribute('aria-checked', state.hideSettledLoans ? 'true' : 'false');
 
     var switchSms = document.getElementById('switch-sms-detection');
     if (switchSms) switchSms.setAttribute('aria-checked', state.smsTransactionDetection ? 'true' : 'false');
@@ -423,6 +428,18 @@ ${sharedScript()}
       renderAll();
       if (window.__stitchPost) {
         window.__stitchPost({ type: 'settings.lending.toggle', enabled: state.lendingEnabled });
+      }
+    });
+  }
+
+  var switchHideSettled = document.getElementById('switch-hide-settled-loans');
+  if (switchHideSettled) {
+    switchHideSettled.addEventListener('click', function() {
+      if (window.__stitchPost) window.__stitchPost({ type: 'haptic', style: 'selection' });
+      state.hideSettledLoans = !state.hideSettledLoans;
+      renderAll();
+      if (window.__stitchPost) {
+        window.__stitchPost({ type: 'settings.lending.hideSettled.toggle', hideSettled: state.hideSettledLoans });
       }
     });
   }

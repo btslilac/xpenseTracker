@@ -106,10 +106,12 @@ type AppContextValue = {
   addLoanAgreement: (draft: LoanAgreementDraft) => Promise<LoanAgreement>
   updateLoanAgreement: (id: string, patch: Partial<LoanAgreementDraft>) => Promise<void>
   archiveLoanAgreement: (id: string) => Promise<void>
+  unarchiveLoanAgreement: (id: string) => Promise<void>
   addLoanPayment: (draft: LoanPaymentDraft) => Promise<void>
   reverseLoanPayment: (paymentId: string, reason: string) => Promise<void>
   updateLendingProfile: (patch: Partial<LendingProfile>) => Promise<void>
   setLendingEnabled: (enabled: boolean) => Promise<void>
+  setHideSettledLoans: (hide: boolean) => Promise<void>
   setAppearance: (settings: Partial<AppearanceSettings>) => Promise<void>
   resetAppearance: () => Promise<void>
   retrySync: () => Promise<{ ok: boolean; remaining: number; message: string }>
@@ -725,6 +727,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ...currentAccount.settings.notifications,
           ...patch.notifications,
         },
+        lending:
+          currentAccount.settings.lending || patch.lending
+            ? {
+              enabled: currentAccount.settings.lending?.enabled ?? false,
+              hideSettledLoans: currentAccount.settings.lending?.hideSettledLoans ?? false,
+              ...currentAccount.settings.lending,
+              ...patch.lending,
+            }
+            : undefined,
       }
 
       if (userDoc) {
@@ -915,12 +926,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         const payload: SignUpInput = typeof input === 'string'
           ? {
-              fullName: input.split('@')[0] || 'XpenseTracker User',
-              email: input,
-              password: String(passwordArg || ''),
-              ageBracket: 'adult_18_plus',
-              acceptedLegal: true,
-            }
+            fullName: input.split('@')[0] || 'XpenseTracker User',
+            email: input,
+            password: String(passwordArg || ''),
+            ageBracket: 'adult_18_plus',
+            acceptedLegal: true,
+          }
           : input
 
         const cleanEmail = String(payload.email || '').trim().toLowerCase()
@@ -1150,7 +1161,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await AsyncStorage.multiRemove([
           `@pendingSmsDetections_${uid}`,
           `@processedSmsFingerprints_${uid}`,
-        ]).catch(() => {})
+        ]).catch(() => { })
         if (supabase) {
           try {
             await supabase.from('user_consents').upsert(
@@ -1328,7 +1339,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async setLendingEnabled(enabled) {
         if (!currentAccount) return
         await updateSettings({
-          lending: { enabled },
+          lending: {
+            enabled,
+            hideSettledLoans: currentAccount.settings.lending?.hideSettledLoans ?? false,
+          },
+        })
+      },
+
+      async setHideSettledLoans(hide) {
+        if (!currentAccount) return
+        await updateSettings({
+          lending: {
+            enabled: currentAccount.settings.lending?.enabled ?? false,
+            hideSettledLoans: Boolean(hide),
+          },
         })
       },
 
@@ -1351,7 +1375,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             `@syncQueue_${uid}`,
             `@lastSyncedAt_${uid}`,
             '@xpensetracker_biometric_lock',
-          ]).catch(() => {})
+          ]).catch(() => { })
           await supabase.auth.signOut()
           return { ok: true, message: 'Your account and associated records have been permanently deleted.' }
         } catch (err) {
@@ -1491,6 +1515,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await pushMutation(currentAccount.id, 'loan_agreements', 'update', {
           archived_at: now,
           status: 'settled',
+          updated_at: now,
+        }, 'id', id)
+      },
+
+      async unarchiveLoanAgreement(id) {
+        if (!currentAccount || !supabase) return
+        const now = new Date().toISOString()
+        setLoanAgreements(prev => {
+          const next = prev.map(a => a.id === id ? { ...a, archivedAt: undefined, status: 'active' as LoanStatus, updatedAt: now } : a)
+          void AsyncStorage.setItem(`@cache_agreements_${currentAccount.id}`, JSON.stringify(next))
+          return next
+        })
+
+        await pushMutation(currentAccount.id, 'loan_agreements', 'update', {
+          archived_at: null,
+          status: 'active',
           updated_at: now,
         }, 'id', id)
       },

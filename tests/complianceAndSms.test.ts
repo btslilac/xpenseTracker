@@ -21,6 +21,10 @@ import {
   parseTransactionSms,
   parseTransactionSmsOutcome,
 } from '../src/lib/sms/parseTransactionSms'
+import {
+  buildLendingAgreementsPayload,
+  buildLendingDashboardPayload,
+} from '../src/bridge/payloads/lending'
 import type { Account, LoanAgreement, LoanPayment } from '../src/types'
 
 test('Auth security: email validation, password strength, rate limiting, and error scoping', () => {
@@ -204,7 +208,7 @@ test('Compliance DSAR Data Export & CSV quoting + legal placeholders', () => {
         amount: 1500,
         categoryId: 'cat-1',
         note: 'MPESA To Naivas, Westlands',
-        date: '2026-11-26T10:15:00.000Z',
+        date: new Date(new Date().getFullYear(), new Date().getMonth(), 1, 10, 15).toISOString(),
         type: 'expense',
         paymentMethod: 'MPESA',
         recurring: false,
@@ -225,4 +229,87 @@ test('Compliance DSAR Data Export & CSV quoting + legal placeholders', () => {
   assert.equal(parsedJson.summary.expenses, 1500)
   assert.equal(pkg.summaryCounts.transactions, 1)
   assert.ok(pkg.csvString.includes('"MPESA To Naivas, Westlands"'))
+})
+
+test('Settled loans toggle: keep vs hide controls Lending Dashboard and Agreements payloads cleanly', () => {
+  const baseAccount: Account = {
+    id: 'user-settled-test',
+    createdAt: '2026-11-01T00:00:00.000Z',
+    settings: {
+      fullName: 'Test User',
+      email: 'test@example.com',
+      currency: 'KES',
+      monthlyBudget: 10000,
+      monthlyIncomeGoal: 50000,
+      savingsGoal: 10000,
+      notifications: { billReminders: true, weeklyDigest: false, unusualSpendAlerts: true },
+      lending: { enabled: true, hideSettledLoans: false },
+    },
+    categories: [],
+    transactions: [],
+  }
+
+  const agreements: LoanAgreement[] = [
+    {
+      id: 'agr-active',
+      userId: 'user-settled-test',
+      agreementReference: 'LND-26-0001',
+      direction: 'lent',
+      agreementCategory: 'casual',
+      relationship: 'Friend',
+      counterpartyName: 'John Active',
+      principalAmount: 2000,
+      currencyCode: 'KES',
+      agreementDate: '2026-11-20T00:00:00.000Z',
+      repaymentFrequency: 'one_time',
+      interestType: 'none',
+      agreedInterestAmount: 0,
+      status: 'active',
+      createdAt: '2026-11-20T00:00:00.000Z',
+      updatedAt: '2026-11-20T00:00:00.000Z',
+    },
+    {
+      id: 'agr-settled',
+      userId: 'user-settled-test',
+      agreementReference: 'LND-26-0002',
+      direction: 'lent',
+      agreementCategory: 'casual',
+      relationship: 'Family',
+      counterpartyName: 'Mary Settled',
+      principalAmount: 1500,
+      currencyCode: 'KES',
+      agreementDate: '2026-11-10T00:00:00.000Z',
+      repaymentFrequency: 'one_time',
+      interestType: 'none',
+      agreedInterestAmount: 0,
+      status: 'settled',
+      archivedAt: '2026-11-22T00:00:00.000Z',
+      createdAt: '2026-11-10T00:00:00.000Z',
+      updatedAt: '2026-11-22T00:00:00.000Z',
+    },
+  ]
+
+  // Keep settled (hideSettledLoans = false) keeps both active and settled visible
+  const keptDash = buildLendingDashboardPayload(baseAccount, agreements, [], null)
+  assert.equal(keptDash.hideSettledLoans, false)
+  assert.equal(keptDash.settledCount, 1)
+  assert.equal(keptDash.activeAgreements.length, 2)
+  assert.equal(keptDash.activeAgreements[0].id, 'agr-active')
+  assert.equal(keptDash.activeAgreements[1].id, 'agr-settled')
+
+  // Hide settled (hideSettledLoans = true) filters settled loans out of active dashboard cards
+  const hiddenAccount: Account = {
+    ...baseAccount,
+    settings: { ...baseAccount.settings, lending: { enabled: true, hideSettledLoans: true } },
+  }
+  const hiddenDash = buildLendingDashboardPayload(hiddenAccount, agreements, [], null)
+  assert.equal(hiddenDash.hideSettledLoans, true)
+  assert.equal(hiddenDash.activeAgreements.length, 1)
+  assert.equal(hiddenDash.activeAgreements[0].id, 'agr-active')
+
+  // Full agreements payload retains settled rows for the dedicated Settled filter while exporting hideSettledLoans flag
+  const allPayload = buildLendingAgreementsPayload(hiddenAccount, agreements, [])
+  assert.equal(allPayload.hideSettledLoans, true)
+  assert.equal(allPayload.settledCount, 1)
+  assert.equal(allPayload.agreements.length, 2)
 })

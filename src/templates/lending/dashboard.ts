@@ -32,22 +32,26 @@ tailwind.config = {
 <body class="bg-[var(--bg-canvas,#f8fafc)] text-[var(--text-primary,#0f172a)] pb-24 pt-16">
 <!-- TopAppBar with Workspace Switcher -->
 <header class="fixed top-0 left-0 w-full z-50 flex flex-col justify-center px-4 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/50 dark:border-slate-800/50 shadow-sm">
-  <div class="flex items-center justify-between w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto">
-    <div class="flex items-center gap-2">
-      <div class="workspace-switcher">
-        <button id="ws-expenses" class="workspace-tab" data-stitch-route="dashboard">Expenses</button>
-        <button id="ws-lending" class="workspace-tab active">Lending &amp; Borrowing</button>
-      </div>
+  <div class="flex items-center justify-between gap-2 w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto">
+    <div class="workspace-switcher shrink-0" role="tablist" aria-label="Workspace switcher">
+      <button id="ws-expenses" type="button" role="tab" aria-selected="false" class="workspace-tab no-min-touch" data-stitch-route="dashboard">
+        <span class="material-symbols-outlined text-[15px]">payments</span>
+        <span>Expenses</span>
+      </button>
+      <button id="ws-lending" type="button" role="tab" aria-selected="true" class="workspace-tab active no-min-touch">
+        <span class="material-symbols-outlined text-[15px]">real_estate_agent</span>
+        <span>Lending</span>
+      </button>
     </div>
-    <div class="flex items-center gap-2">
-      <button id="btn-check-loan-notifs" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 shadow-sm active:scale-95" title="Check Reminders">
-        <span class="material-symbols-outlined text-[20px]">notifications</span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-check-loan-notifs" type="button" class="w-9 h-9 rounded-full bg-[var(--surface-container)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] shadow-sm active:scale-95 transition-transform" title="Check Reminders" aria-label="Check Reminders">
+        <span class="material-symbols-outlined text-[19px]">notifications</span>
       </button>
-      <button data-stitch-route="lendingProfile" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 shadow-sm active:scale-95" title="Lending Profile">
-        <span class="material-symbols-outlined text-[20px]">badge</span>
+      <button type="button" data-stitch-route="lendingProfile" class="w-9 h-9 rounded-full bg-[var(--surface-container)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] shadow-sm active:scale-95 transition-transform" title="Lending Profile" aria-label="Lending Profile">
+        <span class="material-symbols-outlined text-[19px]">badge</span>
       </button>
-      <button data-stitch-route="profile" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 shadow-sm active:scale-95">
-        <span class="material-symbols-outlined text-[20px]">person</span>
+      <button type="button" data-stitch-route="profile" class="w-9 h-9 rounded-full bg-[var(--surface-container)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] shadow-sm active:scale-95 transition-transform" aria-label="Profile">
+        <span class="material-symbols-outlined text-[19px]">person</span>
       </button>
     </div>
   </div>
@@ -55,18 +59,27 @@ tailwind.config = {
 
 <main class="w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-4 py-4 flex flex-col gap-5">
   <!-- Mode Segment Filter -->
-  <div class="flex items-center justify-between bg-slate-100 dark:bg-[var(--surface-container)] p-1 rounded-2xl border border-slate-200/80 dark:border-[var(--outline-variant)]">
-    <button id="btn-mode-all" class="mode-pill active flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all">
+  <div class="flex items-center justify-between bg-[var(--surface-container)] p-1 rounded-2xl border border-[var(--outline-variant)]">
+    <button id="btn-mode-all" type="button" class="mode-pill active flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all">
       All Records
     </button>
-    <button id="btn-mode-casual" class="mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center text-slate-600 dark:text-[var(--text-secondary)] transition-all flex items-center justify-center gap-1">
+    <button id="btn-mode-casual" type="button" class="mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center text-[var(--text-secondary)] transition-all flex items-center justify-center gap-1">
       <span class="material-symbols-outlined text-[16px]">handshake</span>
       Casual
     </button>
-    <button id="btn-mode-formal" class="mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center text-slate-600 dark:text-[var(--text-secondary)] transition-all flex items-center justify-center gap-1">
+    <button id="btn-mode-formal" type="button" class="mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center text-[var(--text-secondary)] transition-all flex items-center justify-center gap-1">
       <span class="material-symbols-outlined text-[16px]">account_balance</span>
       Loan Agreements
     </button>
+  </div>
+
+  <!-- Settled Loans Visibility Toggle -->
+  <div class="flex items-center justify-between gap-3 px-1">
+    <span class="text-xs font-semibold text-[var(--text-secondary)]">Settled Loans</span>
+    <div class="inline-flex p-1 rounded-xl bg-[var(--surface-container)] border border-[var(--outline-variant)]" role="group" aria-label="Settled loans visibility">
+      <button id="btn-settled-keep" type="button" class="no-min-touch px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all">Keep Settled</button>
+      <button id="btn-settled-hide" type="button" class="no-min-touch px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all">Hide Settled</button>
+    </div>
   </div>
 
   <!-- Overdue Banner (if any) -->
@@ -132,7 +145,7 @@ tailwind.config = {
       <!-- Active Casual List -->
       <div class="flex flex-col gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
         <div class="flex items-center justify-between">
-          <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Active Casual Records</h4>
+          <h4 id="heading-casual-list" class="text-xs font-bold text-slate-700 dark:text-slate-300">Casual Records</h4>
           <button id="btn-view-all-casual" class="text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline">View All</button>
         </div>
         <div id="agreements-casual-list" class="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -198,7 +211,7 @@ tailwind.config = {
       <!-- Active Formal List -->
       <div class="flex flex-col gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
         <div class="flex items-center justify-between">
-          <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Active Loan Agreements</h4>
+          <h4 id="heading-formal-list" class="text-xs font-bold text-slate-700 dark:text-slate-300">Loan Agreements</h4>
           <button id="btn-view-all-formal" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">View All</button>
         </div>
         <div id="agreements-formal-list" class="grid grid-cols-1 md:grid-cols-2 gap-2">

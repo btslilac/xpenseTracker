@@ -53,6 +53,7 @@ export function buildAppearancePayload(account?: Account, params?: Record<string
     budgetConfigured: Boolean(account?.settings.budgetConfigured),
     categoriesCount: account?.categories?.length || 0,
     lendingEnabled: Boolean(account?.settings.lending?.enabled),
+    hideSettledLoans: Boolean(account?.settings.lending?.hideSettledLoans),
     smsTransactionDetection: Boolean(account?.settings.smsTransactionDetection),
     biometricLock: Boolean(account?.settings.biometricLock),
     fullName: account?.settings.fullName || '',

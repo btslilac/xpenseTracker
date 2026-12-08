@@ -19,12 +19,13 @@ export function buildLendingDashboardPayload(
   profile?: LendingProfile | null
 ) {
   const currency = account?.settings.currency || 'KES'
+  const hideSettledLoans = account?.settings.lending?.hideSettledLoans ?? false
   const summary = calculateLendingSummary(agreements, payments)
 
-  const allActive = agreements
-    .filter((a) => !a.archivedAt && a.status !== 'settled')
+  const mappedAll = agreements
     .map((agreement) => {
       const balances = calculateAgreementBalances(agreement, payments)
+      const isSettledRecord = Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled
       const badge = formatStatusBadge(balances.derivedStatus)
       const isCasual = isCasualAgreement(agreement)
       return {
@@ -40,19 +41,26 @@ export function buildLendingDashboardPayload(
         dueDateFormatted: agreement.dueDate ? new Date(agreement.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }) : 'No due date',
         progress: balances.progressPercent,
         status: balances.derivedStatus,
+        isSettled: isSettledRecord,
+        isArchived: Boolean(agreement.archivedAt),
         statusLabel: badge.label,
         statusBg: badge.bg,
         statusText: badge.text,
       }
     })
+    .sort((a, b) => Number(a.isSettled) - Number(b.isSettled))
+
+  const visibleList = hideSettledLoans ? mappedAll.filter((a) => !a.isSettled) : mappedAll
 
   const activeAgreements = [
-    ...allActive.filter((a) => a.agreementCategory === 'casual').slice(0, 8),
-    ...allActive.filter((a) => a.agreementCategory === 'formal').slice(0, 8),
+    ...visibleList.filter((a) => a.agreementCategory === 'casual').slice(0, 10),
+    ...visibleList.filter((a) => a.agreementCategory === 'formal').slice(0, 10),
   ]
 
   return {
     currency,
+    hideSettledLoans,
+    settledCount: summary.settledAgreementsCount,
     profileName: profile?.companyName || profile?.ownerName || account?.settings.fullName || 'Financier',
     summary: {
       lentRemaining: formatCurrency(summary.totalLentRemaining, currency),
@@ -80,6 +88,10 @@ export function buildLendingDashboardPayload(
       },
     },
     activeAgreements,
+    allAgreementsForToggle: [
+      ...mappedAll.filter((a) => a.agreementCategory === 'casual').slice(0, 12),
+      ...mappedAll.filter((a) => a.agreementCategory === 'formal').slice(0, 12),
+    ],
   }
 }
 
@@ -90,6 +102,7 @@ export function buildLendingAgreementsPayload(
   params?: Record<string, string>
 ) {
   const currency = account?.settings.currency || 'KES'
+  const hideSettledLoans = account?.settings.lending?.hideSettledLoans ?? false
   const initialDirection = params?.direction === 'borrowed' ? 'borrowed' : 'lent'
   const initialCategory = params?.category || 'all'
   const initialFilter = params?.filter || 'all'
@@ -98,6 +111,7 @@ export function buildLendingAgreementsPayload(
     const balances = calculateAgreementBalances(agreement, payments)
     const badge = formatStatusBadge(balances.derivedStatus)
     const isCasual = isCasualAgreement(agreement)
+    const isSettledRecord = Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled
     return {
       id: agreement.id,
       reference: agreement.agreementReference,
@@ -120,6 +134,8 @@ export function buildLendingAgreementsPayload(
       agreementDateFormatted: new Date(agreement.agreementDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }),
       progress: balances.progressPercent,
       status: balances.derivedStatus,
+      isSettled: isSettledRecord,
+      isArchived: Boolean(agreement.archivedAt),
       statusLabel: badge.label,
       statusBg: badge.bg,
       statusText: badge.text,
@@ -128,6 +144,8 @@ export function buildLendingAgreementsPayload(
 
   return {
     currency,
+    hideSettledLoans,
+    settledCount: formattedAgreements.filter((a) => a.isSettled).length,
     initialDirection,
     initialCategory,
     initialFilter,
@@ -142,6 +160,7 @@ export function buildAgreementDetailsPayload(
   params?: Record<string, string>
 ) {
   const currency = account?.settings.currency || 'KES'
+  const hideSettledLoans = account?.settings.lending?.hideSettledLoans ?? false
   const agreementId = params?.id
   const agreement = agreements.find((a) => a.id === agreementId)
 
@@ -170,8 +189,11 @@ export function buildAgreementDetailsPayload(
 
   return {
     currency,
+    hideSettledLoans,
     agreement: {
       id: agreement.id,
+      isArchived: Boolean(agreement.archivedAt),
+      isSettled: Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled,
       reference: agreement.agreementReference,
       direction: agreement.direction,
       agreementCategory: agreement.agreementCategory || (isCasual ? 'casual' : 'formal'),
@@ -220,6 +242,7 @@ export function buildRecordPaymentPayload(
   params?: Record<string, string>
 ) {
   const currency = account?.settings.currency || 'KES'
+  const hideSettledLoans = account?.settings.lending?.hideSettledLoans ?? false
   const agreementId = params?.id
   const agreement = agreements.find((a) => a.id === agreementId)
 

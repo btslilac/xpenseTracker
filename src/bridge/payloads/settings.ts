@@ -13,6 +13,7 @@ export function buildProfilePayload(account?: Account) {
     phoneNumber: account.settings.phoneNumber || '',
     dob: account.settings.dob || '',
     lendingEnabled: Boolean(account.settings.lending?.enabled),
+    hideSettledLoans: Boolean(account.settings.lending?.hideSettledLoans),
     smsTransactionDetection: Boolean(account.settings.smsTransactionDetection),
     biometricLock: Boolean(account.settings.biometricLock),
     currency: account.settings.currency || 'KES',

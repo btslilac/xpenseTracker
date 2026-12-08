@@ -30,6 +30,7 @@ const compile = spawnSync(
     '--outDir',
     outDir,
     path.join('tests', 'complianceAndSms.test.ts'),
+    path.join('tests', 'analyticsPeriods.test.ts'),
     path.join('tests', 'env.d.ts'),
   ],
   { stdio: 'inherit', cwd: root }
@@ -40,8 +41,8 @@ if (compile.status !== 0) {
   process.exit(compile.status ?? 1)
 }
 
-const compiledTestFile = path.join(outDir, 'tests', 'complianceAndSms.test.js')
-const run = spawnSync(process.execPath, ['--test', compiledTestFile], {
+const compiledTestFiles = ['complianceAndSms.test.js', 'analyticsPeriods.test.js'].map((name) => path.join(outDir, 'tests', name))
+const run = spawnSync(process.execPath, ['--test', ...compiledTestFiles], {
   stdio: 'inherit',
   cwd: root,
 })

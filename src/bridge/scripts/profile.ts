@@ -67,20 +67,40 @@ ${sharedScript()}
   try {
     var toggleLending = document.getElementById('toggle-lending-workspace');
     var btnLendingProfile = document.getElementById('btn-lending-profile');
+    var rowHideSettled = document.getElementById('row-hide-settled-loans');
+    var toggleHideSettled = document.getElementById('toggle-hide-settled-loans');
     if (toggleLending) {
       toggleLending.checked = Boolean(data.lendingEnabled);
       if (btnLendingProfile) {
         btnLendingProfile.style.display = Boolean(data.lendingEnabled) ? 'flex' : 'none';
       }
+      if (rowHideSettled) {
+        rowHideSettled.style.display = Boolean(data.lendingEnabled) ? 'flex' : 'none';
+      }
       toggleLending.addEventListener('change', function() {
         if (btnLendingProfile) {
           btnLendingProfile.style.display = toggleLending.checked ? 'flex' : 'none';
+        }
+        if (rowHideSettled) {
+          rowHideSettled.style.display = toggleLending.checked ? 'flex' : 'none';
         }
         if (window.__stitchPost) window.__stitchPost({ type: 'haptic', style: 'selection' });
         if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
           window.ReactNativeWebView.postMessage(JSON.stringify({
             type: 'settings.lending.toggle',
             enabled: toggleLending.checked
+          }));
+        }
+      });
+    }
+    if (toggleHideSettled) {
+      toggleHideSettled.checked = Boolean(data.hideSettledLoans);
+      toggleHideSettled.addEventListener('change', function() {
+        if (window.__stitchPost) window.__stitchPost({ type: 'haptic', style: 'selection' });
+        if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'settings.lending.hideSettled.toggle',
+            hideSettled: toggleHideSettled.checked
           }));
         }
       });

@@ -101,23 +101,13 @@ export function createInitialAccountData(fullName: string, email: string) {
   }
 }
 
-export function getCurrentMonthTransactions(account: Account) {
-  const now = new Date()
-  return account.transactions.filter((transaction) => {
-    const date = new Date(transaction.date)
-    return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear()
-  })
+export function getCurrentMonthTransactions(account: Account, referenceDate = new Date()) {
+  return getTransactionsInRange(account, startOfMonth(referenceDate), endOfMonth(referenceDate))
 }
 
 function startOfDay(date: Date) {
   const copy = new Date(date)
   copy.setHours(0, 0, 0, 0)
-  return copy
-}
-
-function endOfDay(date: Date) {
-  const copy = new Date(date)
-  copy.setHours(23, 59, 59, 999)
   return copy
 }
 
@@ -129,10 +119,11 @@ function startOfWeek(date: Date) {
   return copy
 }
 
+// All end* helpers return the EXCLUSIVE end: the first instant of the next period.
 function endOfWeek(date: Date) {
   const copy = startOfWeek(date)
-  copy.setDate(copy.getDate() + 6)
-  return endOfDay(copy)
+  copy.setDate(copy.getDate() + 7)
+  return copy
 }
 
 function startOfMonth(date: Date) {
@@ -140,7 +131,11 @@ function startOfMonth(date: Date) {
 }
 
 function endOfMonth(date: Date) {
-  return endOfDay(new Date(date.getFullYear(), date.getMonth() + 1, 0))
+  return new Date(date.getFullYear(), date.getMonth() + 1, 1)
+}
+
+function daysInMonthOf(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
 }
 
 function startOfYear(date: Date) {
@@ -148,16 +143,50 @@ function startOfYear(date: Date) {
 }
 
 function endOfYear(date: Date) {
-  return endOfDay(new Date(date.getFullYear(), 11, 31))
+  return new Date(date.getFullYear() + 1, 0, 1)
 }
 
+/** Start-inclusive, end-exclusive: a transaction at exactly `end` belongs to the next period. */
 function getTransactionsInRange(account: Account, start: Date, end: Date) {
   const startTime = start.getTime()
   const endTime = end.getTime()
   return account.transactions.filter((transaction) => {
     const time = new Date(transaction.date).getTime()
-    return time >= startTime && time <= endTime
+    return time >= startTime && time < endTime
   })
+}
+
+export type ReportPeriodKind = 'weekly' | 'monthly' | 'yearly'
+
+/** Period bounds in the device's local timezone. Weeks start on Monday. End is exclusive. */
+export function getPeriodRange(kind: ReportPeriodKind, anchor: Date) {
+  if (kind === 'weekly') return { start: startOfWeek(anchor), end: endOfWeek(anchor) }
+  if (kind === 'monthly') return { start: startOfMonth(anchor), end: endOfMonth(anchor) }
+  return { start: startOfYear(anchor), end: endOfYear(anchor) }
+}
+
+/** Move an anchor by whole periods (calendar-aware: leap years and year transitions are handled by Date). */
+export function shiftPeriodAnchor(kind: ReportPeriodKind, anchor: Date, delta: number) {
+  if (kind === 'weekly') {
+    const copy = startOfWeek(anchor)
+    copy.setDate(copy.getDate() + delta * 7)
+    return copy
+  }
+  if (kind === 'monthly') return new Date(anchor.getFullYear(), anchor.getMonth() + delta, 1)
+  return new Date(anchor.getFullYear() + delta, 0, 1)
+}
+
+export function isSamePeriod(kind: ReportPeriodKind, a: Date, b: Date) {
+  return getPeriodRange(kind, a).start.getTime() === getPeriodRange(kind, b).start.getTime()
+}
+
+export function getTransactionsForPeriod(account: Account, kind: ReportPeriodKind, anchor: Date) {
+  const { start, end } = getPeriodRange(kind, anchor)
+  return getTransactionsInRange(account, start, end)
+}
+
+export function getDaysInMonth(date: Date) {
+  return daysInMonthOf(date)
 }
 
 export function getCurrentWeekTransactions(account: Account, referenceDate = new Date()) {
@@ -272,14 +301,13 @@ export function buildCurrentWeekTrend(account: Account, referenceDate = new Date
 
 export function buildCurrentMonthTrend(account: Account, referenceDate = new Date()) {
   const monthStart = startOfMonth(referenceDate)
-  const monthEnd = endOfMonth(referenceDate)
-  const daysInMonth = monthEnd.getDate()
+  const daysInMonth = daysInMonthOf(referenceDate)
   const totalWeeks = Math.ceil(daysInMonth / 7)
   const weeks = Array.from({ length: totalWeeks }, (_, index) => {
     const startDate = new Date(monthStart)
     startDate.setDate(index * 7 + 1)
     const endDate = new Date(startDate)
-    endDate.setDate(Math.min(startDate.getDate() + 6, monthEnd.getDate()))
+    endDate.setDate(Math.min(startDate.getDate() + 6, daysInMonth))
 
     return {
       key: index,
@@ -290,7 +318,7 @@ export function buildCurrentMonthTrend(account: Account, referenceDate = new Dat
     }
   })
 
-  for (const transaction of getCurrentMonthTransactions(account)) {
+  for (const transaction of getCurrentMonthTransactions(account, referenceDate)) {
     const date = new Date(transaction.date)
     if (date.getFullYear() !== monthStart.getFullYear() || date.getMonth() !== monthStart.getMonth()) {
       continue
@@ -312,7 +340,7 @@ export function buildCurrentMonthTrend(account: Account, referenceDate = new Dat
 
 export function buildCurrentMonthDailyTrend(account: Account, referenceDate = new Date()) {
   const monthStart = startOfMonth(referenceDate)
-  const daysInMonth = endOfMonth(referenceDate).getDate()
+  const daysInMonth = daysInMonthOf(referenceDate)
   const days = Array.from({ length: daysInMonth }, (_, index) => ({
     key: index + 1,
     label: `${index + 1}`,

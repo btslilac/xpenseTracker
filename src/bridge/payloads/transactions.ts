@@ -8,14 +8,19 @@ export function buildTransactionsPayload(account?: Account) {
   }
 
   const groups = new Map<string, Array<{
+    id: string
     title: string
     subtitle: string
     amount: string
+    rawAmount: number
     kind: string
     icon: string
     background: string
     foreground: string
     filter: string
+    categoryId: string
+    categoryName: string
+    date: string
   }>>()
 
   const today = new Date()
@@ -37,21 +42,24 @@ export function buildTransactionsPayload(account?: Account) {
     const item = {
       id: transaction.id,
       title: transaction.note || category?.name || 'Transaction',
-      subtitle: `${new Date(transaction.date).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })} - ${category?.name ?? transaction.type}`,
+      subtitle: `${new Date(transaction.date).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })} · ${category?.name ?? transaction.type}`,
       amount: `${transaction.type === 'expense' ? '-' : '+'}${formatCurrency(transaction.amount, account.settings.currency)}`,
+      rawAmount: transaction.amount,
       kind: transaction.type,
       icon: appearance.icon,
       background: appearance.background,
       foreground: appearance.foreground,
       filter: transaction.type === 'expense' ? 'Expenses' : 'Income',
       categoryId: transaction.categoryId,
-      date: transaction.date
+      categoryName: category?.name ?? (transaction.type === 'income' ? 'Income' : 'Expense'),
+      date: transaction.date,
     }
     groups.set(label, [...(groups.get(label) ?? []), item])
   }
 
   return {
+    currency: account.settings.currency || 'KES',
     groups: [...groups.entries()].map(([label, items]) => ({ label, items })),
-    categories: account.categories
+    categories: account.categories,
   }
 }

@@ -23,7 +23,7 @@ function splitGraphemes(text: string): string[] {
     if (typeof Seg === 'function') {
       return Array.from(new Seg('en', { granularity: 'grapheme' }).segment(text), (s: any) => s.segment)
     }
-  } catch {}
+  } catch { }
   return Array.from(text)
 }
 
@@ -123,12 +123,12 @@ export function buildDashboardPayload(
 
   const lendingAgreements = lending?.agreements || []
   const lendingPayments = lending?.payments || []
+  const hideSettledLoans = account.settings.lending?.hideSettledLoans ?? false
   const lendingSummary = calculateLendingSummary(lendingAgreements, lendingPayments)
-  const recentAgreements = lendingAgreements
-    .filter((a) => !a.archivedAt && a.status !== 'settled')
-    .slice(0, 5)
+  const mappedAgreements = lendingAgreements
     .map((agreement) => {
       const balances = calculateAgreementBalances(agreement, lendingPayments)
+      const isSettledRecord = Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled
       const badge = formatStatusBadge(balances.derivedStatus)
       const casual = isCasualAgreement(agreement)
       return {
@@ -142,11 +142,18 @@ export function buildDashboardPayload(
         dueDateFormatted: agreement.dueDate
           ? new Date(agreement.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
           : 'No due date',
+        isSettled: isSettledRecord,
         statusLabel: badge.label,
         statusBg: badge.bg,
         statusText: badge.text,
       }
     })
+    .sort((a, b) => Number(a.isSettled) - Number(b.isSettled))
+
+  const recentAgreements = (hideSettledLoans
+    ? mappedAgreements.filter((a) => !a.isSettled)
+    : mappedAgreements
+  ).slice(0, 5)
 
   return {
     greeting,
@@ -184,6 +191,7 @@ export function buildDashboardPayload(
       formalCount: lendingSummary.formal.activeCount,
       activeAgreementsCount: lendingSummary.activeAgreementsCount,
       overdueCount: lendingSummary.overdueCount,
+      hideSettledLoans,
       recentAgreements,
     },
     expenseChange:

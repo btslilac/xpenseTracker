@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker'
 import * as Notifications from 'expo-notifications'
 import { checkAndPushLoanNotifications, initLoanNotifications } from './src/lib/loanNotifications'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Linking, Platform, Share, StyleSheet, View, Animated, BackHandler, useColorScheme, Vibration, Modal, Text, TouchableOpacity } from 'react-native'
+import { AccessibilityInfo, AppState, Linking, Platform, Share, StyleSheet, View, Animated, BackHandler, useColorScheme, Vibration, Modal, Text, TouchableOpacity } from 'react-native'
 import * as LocalAuthentication from 'expo-local-authentication'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { hapticSelection, hapticLight, hapticMedium, hapticSuccess, hapticError } from './src/lib/haptics'
@@ -40,6 +40,7 @@ import {
   syncSmsExpenseCaptureConfiguration,
 } from './src/native/smsExpenseCapture'
 import { buildStitchHtml, type StitchRoute } from './src/stitchBridge'
+import { getCachedAnalyticsView } from './src/bridge/payloads/analytics'
 
 const mainRoutes: StitchRoute[] = [
   'dashboard',
@@ -56,13 +57,31 @@ const authPlatform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'web' ? 'we
 
 const INJECTED_SWIPE_SCRIPT = `
   (function() {
+    if (window.__xpSwipeInstalled) { true; } else {
+    window.__xpSwipeInstalled = true;
     let touchstartX = 0;
     let touchstartY = 0;
+    let blocked = false;
+    // Elements that own horizontal gestures: page-level swipe navigation must ignore them.
+    const OWNERS = '.swipe-row, [data-no-page-swipe], .overflow-x-auto, .xp-carousel, input, textarea, select, [role="slider"], [data-modal-open]';
+    function isHorizScrollable(el) {
+      while (el && el !== document.body) {
+        if (el.scrollWidth > el.clientWidth + 4) {
+          const ox = getComputedStyle(el).overflowX;
+          if (ox === 'auto' || ox === 'scroll') return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    }
     document.addEventListener('touchstart', function(e) {
       touchstartX = e.changedTouches[0].screenX;
       touchstartY = e.changedTouches[0].screenY;
+      const t = e.target;
+      blocked = !!(t && t.closest && t.closest(OWNERS)) || isHorizScrollable(t) || !!window.__xpOpenRow;
     }, {passive: true});
     document.addEventListener('touchend', function(e) {
+      if (blocked) { blocked = false; return; }
       let touchendX = e.changedTouches[0].screenX;
       let touchendY = e.changedTouches[0].screenY;
       let diffX = touchendX - touchstartX;
@@ -75,6 +94,42 @@ const INJECTED_SWIPE_SCRIPT = `
         }
       }
     }, {passive: true});
+
+    // Theme-aware Scroll-to-Top button (shown after a scroll threshold).
+    (function() {
+      let scroller = null;
+      let btn = null;
+      function ensure() {
+        if (btn && document.body.contains(btn)) return btn;
+        btn = document.createElement('button');
+        btn.id = 'xp-scroll-top';
+        btn.type = 'button';
+        btn.setAttribute('aria-label', 'Scroll to top');
+        btn.innerHTML = '<span class="material-symbols-outlined">keyboard_arrow_up</span>';
+        btn.addEventListener('click', function() {
+          const el = scroller || window;
+          const reduced = document.documentElement.classList.contains('reduced-motion') ||
+            (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          el.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+        });
+        document.body.appendChild(btn);
+        return btn;
+      }
+      let ticking = false;
+      document.addEventListener('scroll', function(e) {
+        const target = e.target === document ? null : e.target;
+        if (target && target.scrollHeight > target.clientHeight) scroller = target;
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(function() {
+          ticking = false;
+          const y = scroller ? scroller.scrollTop : (window.scrollY || document.documentElement.scrollTop);
+          const b = ensure();
+          b.classList.toggle('xp-visible', y > 480);
+        });
+      }, {passive: true, capture: true});
+    })();
+    }
   })();
   true;
 `;
@@ -117,10 +172,12 @@ function RootApp() {
     addLoanAgreement,
     updateLoanAgreement,
     archiveLoanAgreement,
+    unarchiveLoanAgreement,
     addLoanPayment,
     reverseLoanPayment,
     updateLendingProfile,
     setLendingEnabled,
+    setHideSettledLoans,
     setAppearance,
     resetAppearance,
     retrySync,
@@ -137,7 +194,7 @@ function RootApp() {
   }, [])
   const isMinorRestricted = Boolean(
     currentAccount?.settings.compliance?.isMinor &&
-      currentAccount?.settings.compliance?.guardianConsentStatus !== 'verified'
+    currentAccount?.settings.compliance?.guardianConsentStatus !== 'verified'
   )
   const [routeStack, setRouteStack] = useState<StitchRoute[]>(['dashboard'])
   const [currentParams, setCurrentParams] = useState<Record<string, string>>({})
@@ -351,10 +408,10 @@ function RootApp() {
     const snap = await smsDetectionService.checkPermissionsStatus()
     setOsPermissions((prev) =>
       prev.notificationsGranted === snap.notificationsGranted &&
-      prev.smsGranted === snap.smsGranted &&
-      prev.notificationListenerGranted === snap.notificationListenerGranted &&
-      prev.overlayGranted === snap.overlayGranted &&
-      prev.platform === snap.platform
+        prev.smsGranted === snap.smsGranted &&
+        prev.notificationListenerGranted === snap.notificationListenerGranted &&
+        prev.overlayGranted === snap.overlayGranted &&
+        prev.platform === snap.platform
         ? prev
         : snap
     )
@@ -611,9 +668,16 @@ function RootApp() {
 
   const userAppearance = currentAccount?.settings.appearance ?? localAppearance
   const systemColorScheme = useColorScheme()
+  const [osReduceMotion, setOsReduceMotion] = useState(false)
+  useEffect(() => {
+    let mounted = true
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (mounted) setOsReduceMotion(Boolean(value)) }).catch(() => {})
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => setOsReduceMotion(Boolean(value)))
+    return () => { mounted = false; sub.remove() }
+  }, [])
   const resolvedAppearance = useMemo(
-    () => resolveAppearance(userAppearance, systemColorScheme, dynamicPayload),
-    [userAppearance, systemColorScheme, dynamicPayload],
+    () => resolveAppearance(userAppearance, systemColorScheme, dynamicPayload, osReduceMotion),
+    [userAppearance, systemColorScheme, dynamicPayload, osReduceMotion],
   )
   const themeVars = useMemo(() => getThemeBridgeVariables(resolvedAppearance), [resolvedAppearance])
   const themeCss = useMemo(() => generateThemeCss(resolvedAppearance), [resolvedAppearance])
@@ -659,7 +723,28 @@ function RootApp() {
   const currentThemeSignature = `${resolvedAppearance.style}|${resolvedAppearance.resolvedColorScheme}|${resolvedAppearance.pureBlackActive}|${resolvedAppearance.colorTheme}|${resolvedAppearance.reducedMotion}|${JSON.stringify(dynamicPayload?.colors ?? null)}`
   const htmlThemeSignatureRef = useRef<string>(currentThemeSignature)
 
+  const htmlCacheRef = useRef<Map<string, { deps: unknown[]; html: string }>>(new Map())
+
   const html = useMemo(() => {
+    // Per-route HTML cache: revisiting a screen with unchanged inputs skips the full rebuild.
+    const cacheDeps: unknown[] = [
+      coreAccountKey, JSON.stringify(currentParams), JSON.stringify(authParams), isAuthenticated,
+      JSON.stringify(osPermissions), insets.top, insets.bottom, loanAgreements, loanPayments, lendingProfile,
+      currentThemeSignature, navDirectionRef.current,
+    ]
+    const cached = htmlCacheRef.current.get(currentRoute)
+    if (cached && cached.deps.length === cacheDeps.length && cached.deps.every((dep, index) => Object.is(dep, cacheDeps[index]))) {
+      htmlThemeSignatureRef.current = currentThemeSignature
+      return cached.html
+    }
+    const built = buildHtmlForRoute()
+    htmlCacheRef.current.set(currentRoute, { deps: cacheDeps, html: built })
+    if (htmlCacheRef.current.size > 8) {
+      const oldest = htmlCacheRef.current.keys().next().value
+      if (oldest !== undefined) htmlCacheRef.current.delete(oldest)
+    }
+    return built
+    function buildHtmlForRoute() {
     const ra = resolvedAppearanceRef.current
     const dp = dynamicPayloadRef.current
     htmlThemeSignatureRef.current = `${ra.style}|${ra.resolvedColorScheme}|${ra.pureBlackActive}|${ra.colorTheme}|${ra.reducedMotion}|${JSON.stringify(dp?.colors ?? null)}`
@@ -694,6 +779,7 @@ function RootApp() {
         profile: lendingProfile,
       },
     )
+    }
   }, [
     coreAccountKey,
     currentRoute,
@@ -1374,6 +1460,22 @@ function RootApp() {
         return
       }
 
+      if (type === 'analytics.period' && currentAccount) {
+        // Historical report navigation: build only the requested period, reuse cached ones, and
+        // push the result into the already-loaded page (no WebView reload).
+        const viewKey = message.view === 'weekly' || message.view === 'yearly' ? message.view : 'monthly'
+        const year = Number(message.year)
+        const month = Number(message.month)
+        const day = Number(message.day) || 1
+        if (Number.isFinite(year) && Number.isFinite(month)) {
+          const view = getCachedAnalyticsView(currentAccount, viewKey, year, month, day)
+          webViewRef.current?.injectJavaScript(
+            `if (window.__xpAnalyticsApply) { window.__xpAnalyticsApply(${JSON.stringify({ requestId: message.requestId, viewKey, view })}); } true;`
+          )
+        }
+        return
+      }
+
       if (type === 'transaction.delete') {
         const id = String(message.id ?? '')
         if (!id || id === 'undefined') {
@@ -1548,6 +1650,13 @@ function RootApp() {
 
       if (type === 'settings.lending.toggle') {
         await setLendingEnabled(Boolean(message.enabled))
+        return
+      }
+
+      if (type === 'settings.lending.hideSettled.toggle') {
+        const hide = Boolean(message.hideSettled)
+        await setHideSettledLoans(hide)
+        showAppToast(hide ? 'Settled loans hidden from active lists.' : 'Settled loans kept visible.', 'info')
         return
       }
 
@@ -1860,8 +1969,19 @@ function RootApp() {
           const agr = loanAgreements.find((a) => a.id === id)
           const category = agr?.agreementCategory === 'formal' ? 'formal' : 'casual'
           await archiveLoanAgreement(id)
-          showAppToast('Agreement marked as settled.', 'success', true)
+          const hiding = Boolean(currentAccount?.settings?.lending?.hideSettledLoans)
+          showAppToast(hiding ? 'Agreement marked as settled and hidden.' : 'Agreement marked as settled.', 'success', true)
           navigate('lendingAgreements', { category })
+        }
+        return
+      }
+
+      if (type === 'lending.agreement.unarchive') {
+        const id = String(message.id || '')
+        if (id) {
+          await unarchiveLoanAgreement(id)
+          showAppToast('Agreement restored to active tracking.', 'success', true)
+          goBack()
         }
         return
       }
@@ -2071,7 +2191,7 @@ function RootApp() {
             containerStyle={{ backgroundColor: appBg }}
             androidLayerType="hardware"
             androidHardwareAccelerationDisabled={false}
-            showsVerticalScrollIndicator={true}
+            showsVerticalScrollIndicator={false}
             nestedScrollEnabled={true}
             overScrollMode="content"
           />

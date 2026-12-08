@@ -21,195 +21,429 @@ function confirmDeleteTransaction(id) {
   }
 }
 
-const data=window.__STITCH_DATA__;
-const escape=window.__stitchEscape;
-let search='';
-let filter='All';
-let selectedDate = null; // YYYY-MM-DD
+const data = window.__STITCH_DATA__ || { groups: [], categories: [], currency: 'KES' };
+const escape = window.__stitchEscape || ((v) => String(v == null ? '' : v));
+const PAGE_SIZE = 40;
+const REVEAL_WIDTH = 88;
+const currencyPrefix = (data.currency === 'KES' || !data.currency) ? 'KSh ' : (data.currency + ' ');
 
-const renderChips=()=>{
-  const container=document.getElementById('filter-chips-container');
-  if(!container) return;
-  
+let search = '';
+let typeFilter = 'All'; // 'All' | 'Expenses' | 'Income'
+let categoryFilter = 'All'; // 'All' | categoryId
+let selectedDate = null; // YYYY-MM-DD
+let visibleCount = PAGE_SIZE;
+
+const typeTabButtons = [...document.querySelectorAll('.tx-type-tab')];
+const searchInput = document.getElementById('tx-search-input') || document.querySelector('input[type="text"]');
+const clearSearchBtn = document.getElementById('clear-search-btn');
+const dateFilterBtn = document.getElementById('date-filter-btn');
+const dateFilterLabel = document.getElementById('date-filter-label');
+const clearDateBtn = document.getElementById('clear-date-btn');
+const countPill = document.getElementById('tx-count-pill');
+const sumIncomeNode = document.getElementById('tx-sum-income');
+const sumExpenseNode = document.getElementById('tx-sum-expense');
+const sumNetNode = document.getElementById('tx-sum-net');
+
+const formatMoney = (amount) => {
+  const n = Number(amount) || 0;
+  const abs = Math.abs(n);
+  const formatted = abs.toLocaleString('en-KE', { maximumFractionDigits: 2 });
+  return (n < 0 ? '-' : '') + currencyPrefix + formatted;
+};
+
+const getAdaptiveBadgePalette = (hexColor, fallbackBg, fallbackFg) => {
+  const isDark = document.documentElement.classList.contains('dark');
+  const clean = String(hexColor || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+    if (!isDark) return { bg: fallbackBg || '#eef2ff', fg: fallbackFg || '#4338ca' };
+    return { bg: 'rgba(148, 163, 184, 0.2)', fg: '#e2e8f0' };
+  }
+  let r = parseInt(clean.slice(0, 2), 16);
+  let g = parseInt(clean.slice(2, 4), 16);
+  let b = parseInt(clean.slice(4, 6), 16);
+  if (!isDark) return { bg: 'rgba(' + r + ',' + g + ',' + b + ',0.14)', fg: '#' + clean };
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum < 0.56) {
+    const lift = Math.min(0.74, Math.max(0.42, 0.72 - lum));
+    r = Math.round(r + (255 - r) * lift);
+    g = Math.round(g + (255 - g) * lift);
+    b = Math.round(b + (255 - b) * lift);
+  }
+  const bright = '#' + [r, g, b].map((v) => Math.min(255, Math.max(0, v)).toString(16).padStart(2, '0')).join('');
+  return { bg: 'rgba(' + r + ',' + g + ',' + b + ',0.22)', fg: bright };
+};
+
+const hasActiveFilters = () => typeFilter !== 'All' || categoryFilter !== 'All' || !!search.trim() || !!selectedDate;
+
+const syncTypeTabs = () => {
+  typeTabButtons.forEach((btn) => {
+    const val = btn.getAttribute('data-type-filter') || 'All';
+    const active = val === typeFilter;
+    btn.setAttribute('aria-selected', String(active));
+    btn.className = 'tx-type-tab no-min-touch py-2 rounded-full text-xs font-bold transition-all active:scale-95';
+    btn.style.backgroundColor = '';
+    btn.style.color = '';
+    if (active) {
+      if (val === 'Income') {
+        btn.classList.add('shadow-sm');
+        btn.style.backgroundColor = 'var(--fin-income, #15803d)';
+        btn.style.color = '#ffffff';
+      } else {
+        btn.classList.add('bg-primary', 'text-on-primary', 'shadow-sm');
+      }
+    } else {
+      btn.classList.add('text-on-surface-variant');
+    }
+  });
+};
+
+const syncDateButton = () => {
+  if (clearDateBtn) clearDateBtn.classList.toggle('hidden', !selectedDate);
+  if (dateFilterLabel) {
+    if (selectedDate) {
+      const parts = selectedDate.split('-');
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      dateFilterLabel.textContent = d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' });
+      dateFilterLabel.classList.remove('hidden');
+    } else {
+      dateFilterLabel.textContent = '';
+      dateFilterLabel.classList.add('hidden');
+    }
+  }
+  if (dateFilterBtn) {
+    if (selectedDate) {
+      dateFilterBtn.classList.add('ring-1', 'ring-primary');
+    } else {
+      dateFilterBtn.classList.remove('ring-1', 'ring-primary');
+    }
+  }
+};
+
+const renderChips = () => {
+  const container = document.getElementById('filter-chips-container');
+  if (!container) return;
+  container.setAttribute('data-no-page-swipe', 'true');
+
+  const relevantCats = (data.categories || []).filter((c) => {
+    if (typeFilter === 'Expenses') return c.type === 'expense';
+    if (typeFilter === 'Income') return c.type === 'income';
+    return true;
+  });
+
+  if (categoryFilter !== 'All' && !relevantCats.some((c) => c.id === categoryFilter)) {
+    categoryFilter = 'All';
+  }
+
   const chips = [
-    { id: 'All', label: 'All' },
-    { id: 'Expenses', label: 'Expenses' },
-    { id: 'Income', label: 'Income' },
-    ...(data.categories || []).map(c => ({ id: c.id, label: c.name }))
+    { id: 'All', label: 'All Categories' },
+    ...relevantCats.map((c) => ({ id: c.id, label: c.name }))
   ];
 
-  container.innerHTML = chips.map(chip => {
-    const isActive = filter === chip.id;
-    const activeClasses = 'bg-primary text-white font-bold shadow-sm';
-    const inactiveClasses = 'bg-surface-container text-on-surface-variant font-semibold border border-outline-variant';
-    
+  const clearChip = hasActiveFilters()
+    ? '<button type="button" onclick="clearAllFilters()" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant font-bold text-xs flex items-center gap-1 active:scale-95 transition-transform shrink-0"><span class="material-symbols-outlined text-[15px]">filter_alt_off</span>Reset</button>'
+    : '';
+
+  container.innerHTML = clearChip + chips.map((chip) => {
+    const isActive = categoryFilter === chip.id;
+    const classes = isActive
+      ? 'bg-primary text-on-primary border-primary font-bold shadow-sm'
+      : 'bg-surface-container text-on-surface-variant border-outline-variant/60 font-semibold';
     return \`
-      <button 
-        onclick="setFilter('\${chip.id}')"
-        class="whitespace-nowrap px-4 py-2 rounded-full transition-all active:scale-95 font-label-sm text-label-sm \${isActive ? activeClasses : inactiveClasses}"
-      >
-        \${escape(chip.label)}
-      </button>
+      <button type="button" aria-pressed="\${isActive}"
+        onclick="setCategoryFilter('\${escape(chip.id)}')"
+        class="no-min-touch whitespace-nowrap px-3.5 py-1.5 rounded-full border text-xs transition-all active:scale-95 shrink-0 \${classes}"
+      >\${escape(chip.label)}</button>
     \`;
   }).join('');
 };
 
-window.setFilter = (newFilter) => {
-  filter = newFilter;
+window.setCategoryFilter = (catId) => {
+  categoryFilter = catId || 'All';
+  visibleCount = PAGE_SIZE;
   renderChips();
   render();
 };
 
-const render=()=>{
-  const groups=data.groups.map((group)=>({
-    ...group,
-    items:group.items.filter((item)=>{
-      const matchesSearch=(item.title+' '+item.subtitle).toLowerCase().includes(search.toLowerCase());
-      const matchesFilter=filter==='All' || item.filter===filter || item.categoryId===filter;
-      
-      let matchesDate = true;
-      if (selectedDate) {
-        const itemLocal = new Date(item.date);
-        const itemDateStr = itemLocal.getFullYear() + '-' + String(itemLocal.getMonth() + 1).padStart(2, '0') + '-' + String(itemLocal.getDate()).padStart(2, '0');
-        matchesDate = itemDateStr === selectedDate;
+window.clearAllFilters = () => {
+  typeFilter = 'All';
+  categoryFilter = 'All';
+  search = '';
+  selectedDate = null;
+  visibleCount = PAGE_SIZE;
+  if (searchInput) searchInput.value = '';
+  if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
+  syncTypeTabs();
+  syncDateButton();
+  renderChips();
+  render();
+};
+
+window.__xpOpenRow = null;
+const closeRow = (row) => {
+  if (!row) return;
+  row.style.transition = 'transform 0.16s ease-out';
+  row.style.transform = 'translateX(0px)';
+  const del = row.parentElement && row.parentElement.querySelector('.tx-del');
+  if (del) del.style.opacity = '0';
+  if (window.__xpOpenRow === row) window.__xpOpenRow = null;
+};
+
+const matches = (item) => {
+  const q = search.trim().toLowerCase();
+  const matchesSearch = !q || (item.title + ' ' + item.subtitle + ' ' + (item.categoryName || '')).toLowerCase().includes(q);
+  const matchesType = typeFilter === 'All' || item.filter === typeFilter;
+  const matchesCat = categoryFilter === 'All' || item.categoryId === categoryFilter;
+  let matchesDate = true;
+  if (selectedDate) {
+    const d = new Date(item.date);
+    const s = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    matchesDate = s === selectedDate;
+  }
+  return matchesSearch && matchesType && matchesCat && matchesDate;
+};
+
+const rowHtml = (item) => {
+  const isIncome = item.kind === 'income';
+  const pal = getAdaptiveBadgePalette(item.foreground, item.background, item.foreground);
+  const amountStyle = isIncome ? 'color:var(--fin-income);' : '';
+  const amountClass = isIncome ? '' : 'text-on-surface';
+  return \`
+    <div class="relative overflow-hidden rounded-2xl tx-wrap">
+      <div class="tx-del absolute inset-0 bg-error flex items-center justify-end rounded-2xl z-0" style="opacity:0">
+        <button type="button" class="h-full px-6 text-white flex flex-col items-center justify-center gap-0.5 delete-trigger relative z-20" data-id="\${escape(item.id)}" aria-label="Delete transaction">
+          <span class="material-symbols-outlined text-[20px]">delete</span>
+          <span class="text-[10px] font-bold">Delete</span>
+        </button>
+      </div>
+      <div class="swipe-row theme-card relative bg-surface-container-lowest rounded-2xl px-3.5 py-3 shadow-sm flex items-center justify-between gap-3 z-10 border border-outline-variant/60" data-id="\${escape(item.id)}" style="transform: translateX(0px); touch-action: pan-y;">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border" style="background-color:\${pal.bg};color:\${pal.fg};border-color:\${pal.fg}26;">
+            <span class="material-symbols-outlined text-[20px]">\${escape(item.icon)}</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm font-bold text-on-surface truncate leading-snug">\${escape(item.title)}</h3>
+            <p class="text-[11px] font-medium text-on-surface-variant truncate mt-0.5">\${escape(item.subtitle)}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-sm font-extrabold tabular-nums \${amountClass}" style="\${amountStyle}">\${escape(item.amount)}</span>
+          <button type="button" class="tx-row-delete no-min-touch w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant/75 hover:bg-surface-container active:scale-90 transition-all" data-id="\${escape(item.id)}" aria-label="Delete transaction">
+            <span class="material-symbols-outlined text-[18px]">delete</span>
+          </button>
+        </div>
+      </div>
+    </div>\`;
+};
+
+const render = () => {
+  const container = document.getElementById('transactions-list-container');
+  if (!container) return;
+  window.__xpOpenRow = null;
+
+  let remaining = visibleCount;
+  let total = 0;
+  let sumIncome = 0;
+  let sumExpense = 0;
+  const groups = [];
+
+  for (const group of (data.groups || [])) {
+    const items = (group.items || []).filter(matches);
+    if (!items.length) continue;
+    let groupNet = 0;
+    for (const item of items) {
+      const val = Number(item.rawAmount) || 0;
+      if (item.kind === 'income') {
+        sumIncome += val;
+        groupNet += val;
+      } else {
+        sumExpense += val;
+        groupNet -= val;
       }
-      
-      return matchesSearch && matchesFilter && matchesDate;
-    })
-  })).filter((group)=>group.items.length>0);
-  
-  const container=document.getElementById('transactions-list-container');
-  if(!container) return;
-  
-  if (groups.length === 0) {
+    }
+    total += items.length;
+    if (remaining <= 0) continue;
+    const slice = items.slice(0, remaining);
+    remaining -= slice.length;
+    groups.push({ label: group.label, totalCount: items.length, groupNet, items: slice });
+  }
+
+  if (countPill) countPill.textContent = String(total);
+  if (sumIncomeNode) sumIncomeNode.textContent = formatMoney(sumIncome);
+  if (sumExpenseNode) sumExpenseNode.textContent = formatMoney(sumExpense);
+  if (sumNetNode) {
+    const net = sumIncome - sumExpense;
+    sumNetNode.textContent = (net > 0 ? '+' : '') + formatMoney(net);
+    sumNetNode.style.color = net > 0 ? 'var(--fin-income)' : '';
+  }
+
+  if (total === 0) {
     container.innerHTML = \`
-      <div class="text-center py-20 bg-surface-container-lowest rounded-[24px] border border-dashed border-outline-variant">
-          <div class="w-16 h-16 bg-surface-container-low rounded-full flex items-center justify-center mx-auto mb-4">
+      <div class="theme-card text-center py-14 px-6 bg-surface-container-lowest rounded-[24px] border border-dashed border-outline-variant">
+          <div class="w-14 h-14 bg-surface-container-low rounded-2xl flex items-center justify-center mx-auto mb-3.5">
               <span class="material-symbols-outlined text-outline text-3xl">receipt_long</span>
           </div>
-          <p class="text-on-surface-variant font-medium">No transactions found.</p>
-          <p class="text-xs text-outline mt-1">Your spending history will appear here.</p>
+          <p class="text-on-surface font-bold text-sm">No transactions found</p>
+          <p class="text-xs text-on-surface-variant mt-1">\${hasActiveFilters() ? 'Try adjusting or resetting your filters.' : 'Your recorded spending and income will appear here.'}</p>
+          \${hasActiveFilters() ? '<button type="button" onclick="clearAllFilters()" class="mt-4 px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-bold active:scale-95 transition-transform">Reset Filters</button>' : ''}
       </div>\`;
     return;
   }
-  
-  container.innerHTML=groups.map((group)=>\`
-    <div>
-      <h2 class="font-label-sm text-label-sm text-outline mb-3 uppercase tracking-wider">\${group.label}</h2>
-      <div class="space-y-3">
-        \${group.items.map((item)=>\`
-          <div class="relative overflow-hidden rounded-xl mb-3">
-            <!-- Delete Layer -->
-            <div class="absolute inset-0 bg-error flex items-center justify-end rounded-xl z-0">
-              <button class="h-full px-6 text-white flex flex-col items-center justify-center gap-1 active:bg-red-700 transition-colors delete-trigger relative z-20" data-id="\${item.id}">
-                <span class="material-symbols-outlined">delete</span>
-                <span class="text-[10px] font-bold">Delete</span>
-              </button>
-            </div>
-            <!-- Card Layer -->
-            <div class="relative bg-surface-container-lowest rounded-xl p-card-padding shadow-[0_4px_12px_rgba(0,0,0,0.04)] flex items-center justify-between group touch-manipulation transition-transform duration-200 swipe-row z-10 border border-surface-container-highest" data-id="\${item.id}" style="transform: translateX(0px);">
-              <div class="flex items-center gap-4">
-                <div class="w-12 h-12 rounded-full flex items-center justify-center" style="background-color:\${item.background};color:\${item.foreground};">
-                  <span class="material-symbols-outlined">\${escape(item.icon)}</span>
-                </div>
-                <div>
-                  <h3 class="font-title-lg text-[16px] text-on-surface">\${escape(item.title)}</h3>
-                  <p class="font-label-sm text-label-sm text-on-surface-variant">\${escape(item.subtitle)}</p>
-                </div>
-              </div>
-              <div class="text-right">
-                <span class="font-title-lg text-[16px] \${item.kind==='expense'?'text-error':'text-secondary'} font-bold">\${escape(item.amount)}</span>
-              </div>
-            </div>
-          </div>\`).join('')}
-      </div>
-    </div>\`).join('');
 
-  // Swipe Logic Implementation
-  let startX = 0;
-  let currentX = 0;
-  let activeRow = null;
+  const shown = visibleCount < total ? visibleCount : total;
+  container.innerHTML = groups.map((group) => {
+    const netText = (group.groupNet >= 0 ? '+' : '') + formatMoney(group.groupNet);
+    return \`
+      <div>
+        <div class="flex items-center justify-between px-1 mb-2.5">
+          <h2 class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">\${escape(group.label)}</h2>
+          <span class="text-[11px] font-semibold text-outline tabular-nums">\${group.totalCount} \${group.totalCount === 1 ? 'item' : 'items'} · \${escape(netText)}</span>
+        </div>
+        <div class="space-y-2.5">\${group.items.map(rowHtml).join('')}</div>
+      </div>\`;
+  }).join('') + (shown < total
+    ? \`<button type="button" id="tx-show-more" class="w-full py-3.5 rounded-2xl bg-surface-container border border-outline-variant/60 text-primary text-xs font-bold active:scale-[0.98] transition-transform">Show more (\${total - shown} remaining)</button>\`
+    : '');
+};
 
-  document.querySelectorAll('.swipe-row').forEach(row => {
-    row.addEventListener('touchstart', (e) => {
-      if(activeRow && activeRow !== row) {
-        activeRow.style.transition = 'transform 0.2s ease-out';
-        activeRow.style.transform = 'translateX(0px)';
-      }
-      startX = e.touches[0].clientX;
-      row.style.transition = 'none';
-      activeRow = null;
-    });
+// --- Swipe-to-reveal (delegated, direction-locked) ---
+(function setupSwipe() {
+  const container = document.getElementById('transactions-list-container');
+  if (!container) return;
+  let row = null, startX = 0, startY = 0, base = 0, axis = null, dx = 0;
 
-    row.addEventListener('touchmove', (e) => {
-      const diff = e.touches[0].clientX - startX;
-      if(diff < 0 && diff > -100) {
-        row.style.transform = \`translateX(\${diff}px)\`;
-        currentX = diff;
-      }
-    });
+  container.addEventListener('touchstart', (e) => {
+    const target = e.target.closest ? e.target.closest('.swipe-row') : null;
+    if (window.__xpOpenRow && window.__xpOpenRow !== target) closeRow(window.__xpOpenRow);
+    row = target;
+    if (!row) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    base = window.__xpOpenRow === row ? -REVEAL_WIDTH : 0;
+    axis = null; dx = 0;
+    row.style.transition = 'none';
+  }, { passive: true });
 
-    row.addEventListener('touchend', () => {
-      row.style.transition = 'transform 0.2s ease-out';
-      if(currentX < -50) {
-        row.style.transform = 'translateX(-80px)';
-        activeRow = row;
-      } else {
-        row.style.transform = 'translateX(0px)';
-        activeRow = null;
-      }
-      currentX = 0;
-    });
-  });
+  container.addEventListener('touchmove', (e) => {
+    if (!row) return;
+    const mx = e.touches[0].clientX - startX;
+    const my = e.touches[0].clientY - startY;
+    if (!axis) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      axis = Math.abs(mx) > Math.abs(my) * 1.2 ? 'x' : 'y';
+    }
+    if (axis !== 'x') return;
+    dx = Math.max(-REVEAL_WIDTH - 12, Math.min(0, base + mx));
+    row.style.transform = 'translateX(' + dx + 'px)';
+    const del = row.parentElement.querySelector('.tx-del');
+    if (del) del.style.opacity = String(Math.min(1, Math.abs(dx) / 48));
+  }, { passive: true });
 
-  // Delete Action Handlers
-  document.querySelectorAll('.delete-trigger').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+  const end = () => {
+    if (!row) return;
+    const r = row; row = null;
+    if (axis !== 'x') return;
+    r.style.transition = 'transform 0.16s ease-out';
+    if (dx < -REVEAL_WIDTH / 2) {
+      r.style.transform = 'translateX(-' + REVEAL_WIDTH + 'px)';
+      const del = r.parentElement.querySelector('.tx-del');
+      if (del) del.style.opacity = '1';
+      window.__xpOpenRow = r;
+    } else {
+      closeRow(r);
+    }
+  };
+  container.addEventListener('touchend', end, { passive: true });
+  container.addEventListener('touchcancel', end, { passive: true });
+
+  container.addEventListener('click', (e) => {
+    const more = e.target.closest && e.target.closest('#tx-show-more');
+    if (more) { visibleCount += PAGE_SIZE; render(); return; }
+    const btn = e.target.closest && e.target.closest('.delete-trigger, .tx-row-delete');
+    if (btn) {
       e.stopPropagation();
-      const id = btn.getAttribute('data-id');
-      confirmDeleteTransaction(id);
-    });
+      confirmDeleteTransaction(btn.getAttribute('data-id'));
+    }
   });
-}
+})();
 
-// --- Listeners ---
-const searchInput=document.querySelector('input[type="text"]');
-if(searchInput){
-  searchInput.addEventListener('input',(event)=>{
-    search=event.target.value||'';
+// --- Filter & Search Listeners ---
+typeTabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    typeFilter = btn.getAttribute('data-type-filter') || 'All';
+    visibleCount = PAGE_SIZE;
+    syncTypeTabs();
+    renderChips();
+    render();
+  });
+});
+
+if (searchInput) {
+  searchInput.addEventListener('input', (event) => {
+    search = event.target.value || '';
+    if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !search.trim());
+    visibleCount = PAGE_SIZE;
+    renderChips();
     render();
   });
 }
 
-document.getElementById('date-filter-btn')?.addEventListener('click', () => {
-  if (window.__stitchDatePicker) {
-    window.__stitchDatePicker({
-      value: selectedDate || '',
-      title: 'Filter by Date',
-      showPresets: true,
-      clearable: true,
-      onSelect: (iso) => {
-        selectedDate = iso;
-        const clearDateBtn = document.getElementById('clear-date-btn');
-        if (clearDateBtn) clearDateBtn.classList.remove('hidden');
-        render();
-      },
-      onClear: () => {
-        selectedDate = null;
-        const clearDateBtn = document.getElementById('clear-date-btn');
-        if (clearDateBtn) clearDateBtn.classList.add('hidden');
-        render();
-      }
-    });
-  }
-});
+if (clearSearchBtn && searchInput) {
+  clearSearchBtn.addEventListener('click', () => {
+    search = '';
+    searchInput.value = '';
+    clearSearchBtn.classList.add('hidden');
+    visibleCount = PAGE_SIZE;
+    renderChips();
+    render();
+    searchInput.focus();
+  });
+}
 
-document.getElementById('clear-date-btn')?.addEventListener('click', function() {
-  selectedDate = null;
-  this.classList.add('hidden');
+if (dateFilterBtn) {
+  dateFilterBtn.addEventListener('click', () => {
+    if (window.__stitchDatePicker) {
+      window.__stitchDatePicker({
+        value: selectedDate || '',
+        title: 'Filter by Date',
+        showPresets: true,
+        clearable: true,
+        onSelect: (iso) => {
+          selectedDate = iso;
+          visibleCount = PAGE_SIZE;
+          syncDateButton();
+          renderChips();
+          render();
+        },
+        onClear: () => {
+          selectedDate = null;
+          visibleCount = PAGE_SIZE;
+          syncDateButton();
+          renderChips();
+          render();
+        }
+      });
+    }
+  });
+}
+
+if (clearDateBtn) {
+  clearDateBtn.addEventListener('click', () => {
+    selectedDate = null;
+    visibleCount = PAGE_SIZE;
+    syncDateButton();
+    renderChips();
+    render();
+  });
+}
+
+document.addEventListener('xpense:theme-changed', () => {
+  syncTypeTabs();
+  renderChips();
   render();
 });
 
+syncTypeTabs();
+syncDateButton();
 renderChips();
 render();
 `;

@@ -6,13 +6,12 @@ import {
   buildCurrentYearTrend,
   findCategory,
   formatCurrency,
-  getCurrentMonthTransactions,
-  getCurrentWeekTransactions,
-  getCurrentYearTransactions,
-  getPreviousMonthTransactions,
-  getPreviousWeekTransactions,
-  getPreviousYearTransactions,
+  getDaysInMonth,
+  getPeriodRange,
   getSummaryForTransactions,
+  getTransactionsForPeriod,
+  isSamePeriod,
+  shiftPeriodAnchor,
 } from '../../lib/finance'
 import { getCategoryAppearance } from '../../lib/categoryAppearance'
 import type { Account, Transaction } from '../../types'
@@ -27,7 +26,7 @@ function getWeekRangeLabel(referenceDate = new Date()) {
   const end = new Date(start)
   end.setDate(start.getDate() + 6)
   const fmt = (d: Date) => d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
-  return `${fmt(start)} – ${fmt(end)} ${end.getFullYear()}`
+  return `${fmt(start)} â€“ ${fmt(end)} ${end.getFullYear()}`
 }
 
 function getMonthRangeLabel(referenceDate = new Date()) {
@@ -35,7 +34,7 @@ function getMonthRangeLabel(referenceDate = new Date()) {
 }
 
 function getYearRangeLabel(referenceDate = new Date()) {
-  return `Jan – Dec ${referenceDate.getFullYear()}`
+  return `Jan â€“ Dec ${referenceDate.getFullYear()}`
 }
 
 function getDayOfYear(date = new Date()) {
@@ -55,12 +54,21 @@ function computeDeltaPercent(current: number, previous: number): number | null {
   return Math.round(((current - previous) / previous) * 100)
 }
 
-export function buildAnalyticsPayload(account?: Account) {
-  if (!account) {
-    return {}
-  }
-
+export function buildAnalyticsView(account: Account, viewKey: ReportViewKey, anchor: Date = new Date()) {
   const now = new Date()
+  const isCurrent = isSamePeriod(viewKey, anchor, now)
+  const thisWord = isCurrent ? 'this' : 'that'
+  const lastWord = isCurrent ? 'last' : 'the prior'
+  const periodRange = getPeriodRange(viewKey, anchor)
+  const earliestTime = account.transactions.reduce(
+    (min, item) => Math.min(min, new Date(item.date).getTime()),
+    Number.POSITIVE_INFINITY,
+  )
+  const earliestDate = Number.isFinite(earliestTime) ? new Date(earliestTime) : null
+  const canGoPrevious = earliestDate
+    ? getPeriodRange(viewKey, earliestDate).start.getTime() < periodRange.start.getTime()
+    : false
+  const canGoNext = periodRange.end.getTime() <= now.getTime()
   const currency = account.settings.currency || 'KES'
   const currencyCodeDisplay = getDisplayCurrencyCode(currency)
   const budgetConfigured = Boolean(account.settings.budgetConfigured && Number(account.settings.monthlyBudget) > 0)
@@ -134,10 +142,10 @@ export function buildAnalyticsPayload(account?: Account) {
 
     const prevPeriodWord = periodLabel.toLowerCase()
     const comparisonText = previousSummary.expenses > 0
-      ? `${expenseDeltaPercent !== null && expenseDeltaPercent > 0 ? '+' : ''}${expenseDeltaPercent ?? 0}% vs last ${prevPeriodWord} (${formatCurrency(previousSummary.expenses, currency)})`
+      ? `${expenseDeltaPercent !== null && expenseDeltaPercent > 0 ? '+' : ''}${expenseDeltaPercent ?? 0}% vs ${lastWord} ${prevPeriodWord} (${formatCurrency(previousSummary.expenses, currency)})`
       : summary.expenses > 0
-        ? `No recorded spend last ${prevPeriodWord}`
-        : `No expenses recorded yet this ${prevPeriodWord}`
+        ? `No recorded spend ${lastWord} ${prevPeriodWord}`
+        : `No expenses recorded ${isCurrent ? 'yet this' : 'in that'} ${prevPeriodWord}`
 
     const categoryBudgetStatuses = (account.settings.categoryBudgets || [])
       .filter((item) => Number(item.amount) > 0)
@@ -190,6 +198,14 @@ export function buildAnalyticsPayload(account?: Account) {
       trendTitle,
       trendSubtitle,
       budgetScopeLabel,
+      isCurrent,
+      isEmpty: transactions.length === 0,
+      anchor: {
+        year: periodRange.start.getFullYear(),
+        month: periodRange.start.getMonth(),
+        day: periodRange.start.getDate(),
+      },
+      nav: { canGoPrevious, canGoNext },
       summary: {
         income: formatCurrency(summary.income, currency),
         expenses: formatCurrency(summary.expenses, currency),
@@ -210,12 +226,12 @@ export function buildAnalyticsPayload(account?: Account) {
       summaryCaption:
         summary.expenses === 0 && summary.income === 0
           ? `No activity recorded ${periodTitle.toLowerCase()}.`
-          : `${expenseTransactions.length} expense ${expenseTransactions.length === 1 ? 'entry' : 'entries'} across ${uniqueExpenseDays} active day${uniqueExpenseDays === 1 ? '' : 's'} · Avg ticket ${formatCurrency(avgTransactionAmount, currency)}`,
+          : `${expenseTransactions.length} expense ${expenseTransactions.length === 1 ? 'entry' : 'entries'} across ${uniqueExpenseDays} active day${uniqueExpenseDays === 1 ? '' : 's'} Â· Avg ticket ${formatCurrency(avgTransactionAmount, currency)}`,
       metrics: {
         income: formatCurrency(summary.income, currency),
         incomeCaption: incomeTransactions.length > 0
           ? `From ${incomeTransactions.length} income ${incomeTransactions.length === 1 ? 'entry' : 'entries'}`
-          : `No income logged this ${prevPeriodWord}`,
+          : `No income logged ${thisWord} ${prevPeriodWord}`,
         net: formatCurrency(summary.balance, currency),
         netCaption: summary.income > 0
           ? `${savingsRatePercent}% savings rate (${summary.balance >= 0 ? 'surplus' : 'deficit'})`
@@ -232,7 +248,7 @@ export function buildAnalyticsPayload(account?: Account) {
         average: formatCurrency(avgPerUnit, currency),
         averageLabel,
         averageCaption: viewKey === 'yearly'
-          ? `Per month · ${formatCurrency(avgDailySpend, currency)}/day`
+          ? `Per month Â· ${formatCurrency(avgDailySpend, currency)}/day`
           : averageUnitText,
       },
       signals: {
@@ -245,7 +261,7 @@ export function buildAnalyticsPayload(account?: Account) {
         largestExpenseNote: largestExpense?.note || '',
         largestExpenseAmount: largestExpense ? formatCurrency(largestExpense.amount, currency) : formatCurrency(0, currency),
         largestExpenseCaption: largestExpense
-          ? `${new Date(largestExpense.date).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: viewKey === 'yearly' ? 'numeric' : undefined })}${largestExpense.note ? ` · ${largestExpense.note}` : ''}`
+          ? `${new Date(largestExpense.date).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: viewKey === 'yearly' ? 'numeric' : undefined })}${largestExpense.note ? ` Â· ${largestExpense.note}` : ''}`
           : 'Your biggest expense will appear here',
       },
       trend: trendSource.map((item) => ({
@@ -287,98 +303,137 @@ export function buildAnalyticsPayload(account?: Account) {
     }
   }
 
-  const weeklyTransactions = getCurrentWeekTransactions(account, now)
-  const previousWeeklyTransactions = getPreviousWeekTransactions(account, now)
-  const elapsedWeekDays = ((now.getDay() + 6) % 7) + 1
+  const previousAnchor = shiftPeriodAnchor(viewKey, anchor, -1)
+  const transactions = getTransactionsForPeriod(account, viewKey, anchor)
+  const previousTransactions = getTransactionsForPeriod(account, viewKey, previousAnchor)
 
-  const monthlyTransactions = getCurrentMonthTransactions(account)
-  const previousMonthlyTransactions = getPreviousMonthTransactions(account, now)
-  const monthlyWeeklyView = buildView({
-    viewKey: 'monthly',
-    periodLabel: 'Month',
-    periodTitle: 'This Month',
-    dateRangeLabel: getMonthRangeLabel(now),
-    trendTitle: 'Monthly Spending & Income Trend',
-    trendSubtitle: 'Weekly blocks across the current month',
-    transactions: monthlyTransactions,
-    previousTransactions: previousMonthlyTransactions,
-    trendSource: buildCurrentMonthTrend(account, now),
-    periodDays: now.getDate(),
-    budgetFactor: 1,
-    budgetScopeLabel: 'Monthly Budget',
-    averageDivisor: now.getDate(),
-    averageLabel: 'Avg Daily Spend',
-    averageUnitText: `Across ${now.getDate()} elapsed day${now.getDate() === 1 ? '' : 's'}`,
-  })
-  const monthlyDailyView = buildView({
-    viewKey: 'monthly',
-    periodLabel: 'Month',
-    periodTitle: 'This Month',
-    dateRangeLabel: getMonthRangeLabel(now),
-    trendTitle: 'Daily Spending Breakdown',
-    trendSubtitle: 'Day-by-day activity this month',
-    transactions: monthlyTransactions,
-    previousTransactions: previousMonthlyTransactions,
-    trendSource: buildCurrentMonthDailyTrend(account, now),
-    periodDays: now.getDate(),
-    budgetFactor: 1,
-    budgetScopeLabel: 'Monthly Budget',
-    averageDivisor: now.getDate(),
-    averageLabel: 'Avg Daily Spend',
-    averageUnitText: `Across ${now.getDate()} elapsed day${now.getDate() === 1 ? '' : 's'}`,
-  })
+  if (viewKey === 'weekly') {
+    const elapsedWeekDays = isCurrent ? ((now.getDay() + 6) % 7) + 1 : 7
+    return buildView({
+      viewKey: 'weekly',
+      periodLabel: 'Week',
+      periodTitle: isCurrent ? 'This Week' : 'Selected Week',
+      dateRangeLabel: getWeekRangeLabel(anchor),
+      trendTitle: 'Weekly Daily Breakdown',
+      trendSubtitle: 'Mon – Sun expenses vs income',
+      transactions,
+      previousTransactions,
+      trendSource: buildCurrentWeekTrend(account, anchor),
+      periodDays: elapsedWeekDays,
+      budgetFactor: 12 / 52,
+      budgetScopeLabel: 'Weekly Pace',
+      averageDivisor: elapsedWeekDays,
+      averageLabel: 'Avg Daily Spend',
+      averageUnitText: `Across ${elapsedWeekDays} day${elapsedWeekDays === 1 ? '' : 's'} ${thisWord} week`,
+    })
+  }
 
-  const yearlyTransactions = getCurrentYearTransactions(account, now)
-  const previousYearlyTransactions = getPreviousYearTransactions(account, now)
-  const elapsedMonths = now.getMonth() + 1
+  if (viewKey === 'monthly') {
+    const elapsedDays = isCurrent ? now.getDate() : getDaysInMonth(anchor)
+    const shared = {
+      viewKey: 'monthly' as const,
+      periodLabel: 'Month',
+      periodTitle: isCurrent ? 'This Month' : 'Selected Month',
+      dateRangeLabel: getMonthRangeLabel(anchor),
+      transactions,
+      previousTransactions,
+      periodDays: elapsedDays,
+      budgetFactor: 1,
+      budgetScopeLabel: 'Monthly Budget',
+      averageDivisor: elapsedDays,
+      averageLabel: 'Avg Daily Spend',
+      averageUnitText: `Across ${elapsedDays} ${isCurrent ? 'elapsed ' : ''}day${elapsedDays === 1 ? '' : 's'}`,
+    }
+    const weeklyBlocks = buildView({
+      ...shared,
+      trendTitle: 'Monthly Spending & Income Trend',
+      trendSubtitle: isCurrent ? 'Weekly blocks across the current month' : 'Weekly blocks across the month',
+      trendSource: buildCurrentMonthTrend(account, anchor),
+    })
+    const dailyBlocks = buildView({
+      ...shared,
+      trendTitle: 'Daily Spending Breakdown',
+      trendSubtitle: isCurrent ? 'Day-by-day activity this month' : 'Day-by-day activity in the month',
+      trendSource: buildCurrentMonthDailyTrend(account, anchor),
+    })
+    return {
+      ...weeklyBlocks,
+      defaultTrendMode: 'weekly',
+      trendModes: {
+        weekly: weeklyBlocks.trend,
+        daily: dailyBlocks.trend,
+      },
+    }
+  }
+
+  const yearRange = getPeriodRange('yearly', anchor)
+  const daysInYear = Math.round((yearRange.end.getTime() - yearRange.start.getTime()) / 86400000)
+  const elapsedMonths = isCurrent ? now.getMonth() + 1 : 12
+  return buildView({
+    viewKey: 'yearly',
+    periodLabel: 'Year',
+    periodTitle: isCurrent ? 'This Year' : 'Selected Year',
+    dateRangeLabel: getYearRangeLabel(anchor),
+    trendTitle: 'Annual Monthly Report',
+    trendSubtitle: `Jan – Dec ${anchor.getFullYear()} cash flow & expenses`,
+    transactions,
+    previousTransactions,
+    trendSource: buildCurrentYearTrend(account, anchor),
+    periodDays: isCurrent ? getDayOfYear(now) : daysInYear,
+    budgetFactor: 12,
+    budgetScopeLabel: 'Annual Limit',
+    averageDivisor: elapsedMonths,
+    averageLabel: 'Avg Monthly Spend',
+    averageUnitText: `Across ${elapsedMonths} ${isCurrent ? 'elapsed ' : ''}month${elapsedMonths === 1 ? '' : 's'}`,
+  })
+}
+
+export function buildAnalyticsPayload(account?: Account) {
+  if (!account) {
+    return {}
+  }
+
+  const now = new Date()
+  const currency = account.settings.currency || 'KES'
+  const earliestTime = account.transactions.reduce(
+    (min, item) => Math.min(min, new Date(item.date).getTime()),
+    Number.POSITIVE_INFINITY,
+  )
 
   return {
     currency,
-    currencySymbol: currencyCodeDisplay,
+    currencySymbol: getDisplayCurrencyCode(currency),
     defaultView: 'monthly',
+    bounds: {
+      // Local calendar parts keep the WebView free of timezone arithmetic.
+      earliest: Number.isFinite(earliestTime)
+        ? { year: new Date(earliestTime).getFullYear(), month: new Date(earliestTime).getMonth(), day: new Date(earliestTime).getDate() }
+        : null,
+      now: { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() },
+    },
     views: {
-      weekly: buildView({
-        viewKey: 'weekly',
-        periodLabel: 'Week',
-        periodTitle: 'This Week',
-        dateRangeLabel: getWeekRangeLabel(now),
-        trendTitle: 'Weekly Daily Breakdown',
-        trendSubtitle: 'Mon – Sun expenses vs income',
-        transactions: weeklyTransactions,
-        previousTransactions: previousWeeklyTransactions,
-        trendSource: buildCurrentWeekTrend(account, now),
-        periodDays: elapsedWeekDays,
-        budgetFactor: 12 / 52,
-        budgetScopeLabel: 'Weekly Pace',
-        averageDivisor: elapsedWeekDays,
-        averageLabel: 'Avg Daily Spend',
-        averageUnitText: `Across ${elapsedWeekDays} day${elapsedWeekDays === 1 ? '' : 's'} this week`,
-      }),
-      monthly: {
-        ...monthlyWeeklyView,
-        defaultTrendMode: 'weekly',
-        trendModes: {
-          weekly: monthlyWeeklyView.trend,
-          daily: monthlyDailyView.trend,
-        },
-      },
-      yearly: buildView({
-        viewKey: 'yearly',
-        periodLabel: 'Year',
-        periodTitle: 'This Year',
-        dateRangeLabel: getYearRangeLabel(now),
-        trendTitle: 'Annual Monthly Report',
-        trendSubtitle: `Jan – Dec ${now.getFullYear()} cash flow & expenses`,
-        transactions: yearlyTransactions,
-        previousTransactions: previousYearlyTransactions,
-        trendSource: buildCurrentYearTrend(account, now),
-        periodDays: getDayOfYear(now),
-        budgetFactor: 12,
-        budgetScopeLabel: 'Annual Limit',
-        averageDivisor: elapsedMonths,
-        averageLabel: 'Avg Monthly Spend',
-        averageUnitText: `Across ${elapsedMonths} elapsed month${elapsedMonths === 1 ? '' : 's'}`,
-      }),
+      weekly: buildAnalyticsView(account, 'weekly', now),
+      monthly: buildAnalyticsView(account, 'monthly', now),
+      yearly: buildAnalyticsView(account, 'yearly', now),
     },
   }
+}
+
+const periodViewCache = new WeakMap<Account, Map<string, unknown>>()
+
+/** Cached historical period builder. The cache is keyed on the account object, so any edit to transactions or settings invalidates it. */
+export function getCachedAnalyticsView(account: Account, viewKey: ReportViewKey, year: number, month: number, day: number) {
+  let perAccount = periodViewCache.get(account)
+  if (!perAccount) {
+    perAccount = new Map()
+    periodViewCache.set(account, perAccount)
+  }
+  const anchor = new Date(year, month, day)
+  const periodStart = getPeriodRange(viewKey, anchor).start
+  const key = `${viewKey}:${periodStart.getTime()}:${isSamePeriod(viewKey, anchor, new Date()) ? 'now' : 'past'}`
+  const cached = perAccount.get(key)
+  if (cached) return cached
+  const built = buildAnalyticsView(account, viewKey, anchor)
+  perAccount.set(key, built)
+  return built
 }
