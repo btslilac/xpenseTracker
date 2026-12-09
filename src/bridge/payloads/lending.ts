@@ -7,8 +7,10 @@ import type {
 import {
   calculateAgreementBalances,
   calculateLendingSummary,
+  formatCalendarDayDisplay,
   formatStatusBadge,
   isCasualAgreement,
+  toNairobiCalendarDay,
 } from '../../lib/lendingFinance'
 import { formatCurrency } from '../../lib/finance'
 
@@ -157,7 +159,8 @@ export function buildAgreementDetailsPayload(
   account?: Account,
   agreements: LoanAgreement[] = [],
   payments: LoanPayment[] = [],
-  params?: Record<string, string>
+  params?: Record<string, string>,
+  profile?: LendingProfile | null
 ) {
   const currency = account?.settings.currency || 'KES'
   const hideSettledLoans = account?.settings.lending?.hideSettledLoans ?? false
@@ -201,6 +204,10 @@ export function buildAgreementDetailsPayload(
       counterparty: agreement.counterpartyName,
       counterpartyPhone: agreement.counterpartyPhone || '',
       counterpartyEmail: agreement.counterpartyEmail || '',
+      principalAmount: balances.principalAmount,
+      agreedInterestAmount: balances.agreedInterestAmount,
+      fullAmount: balances.principalAmount + balances.agreedInterestAmount,
+      eligibleFullAmount: balances.remainingPrincipal + balances.remainingInterest,
       principalFormatted: formatCurrency(balances.principalAmount, currency),
       interestFormatted: formatCurrency(balances.agreedInterestAmount, currency),
       penaltyFormatted: formatCurrency(balances.penaltyAmount, currency),
@@ -208,9 +215,14 @@ export function buildAgreementDetailsPayload(
       interestPaidFormatted: formatCurrency(balances.interestPaid, currency),
       penaltyPaidFormatted: formatCurrency(balances.penaltyPaid, currency),
       remainingFormatted: formatCurrency(balances.totalRemaining, currency),
+      remainingPrincipal: balances.remainingPrincipal,
+      remainingInterest: balances.remainingInterest,
+      remainingPenalty: balances.remainingPenalty,
       remainingPrincipalFormatted: formatCurrency(balances.remainingPrincipal, currency),
       remainingInterestFormatted: formatCurrency(balances.remainingInterest, currency),
       remainingPenaltyFormatted: formatCurrency(balances.remainingPenalty, currency),
+      eligiblePenaltyBalance: balances.eligiblePenaltyBalance,
+      eligiblePenaltyBalanceFormatted: formatCurrency(balances.eligiblePenaltyBalance, currency),
       totalPaidFormatted: formatCurrency(balances.totalPaid, currency),
       totalObligationFormatted: formatCurrency(balances.totalObligation, currency),
       penaltyType: agreement.penaltyType || 'none',
@@ -219,17 +231,94 @@ export function buildAgreementDetailsPayload(
       penaltyAmount: agreement.penaltyAmount || 0,
       suggestedPenalty: balances.suggestedPenalty,
       suggestedPenaltyFormatted: formatCurrency(balances.suggestedPenalty, currency),
+      hasActivePenaltySuggestion: balances.hasActivePenaltySuggestion,
+      penaltyDismissedAt: agreement.penaltyDismissedAt || null,
+      penaltyDismissedAmount: agreement.penaltyDismissedAmount ?? null,
       overdueDays: balances.overdueDays,
+      penaltyOverdueDays: balances.penaltyOverdueDays,
+      isInGracePeriod: balances.isInGracePeriod,
       isOverdue: balances.isOverdue,
+      rolloverEnabled: Boolean(agreement.rolloverEnabled),
+      renewalEnabled: !isCasual && Boolean(agreement.renewalEnabled || profile?.renewalEnabled),
+      canRenew: !isCasual && !balances.isSettled && !agreement.archivedAt && Boolean(agreement.renewalEnabled || profile?.renewalEnabled),
+      agreementVersion: agreement.agreementVersion || 1,
+      policyVersion: agreement.policyVersion || 1,
+      originalDueDateIso: balances.originalDueDateIso || '',
+      dueDateIso: toNairobiCalendarDay(agreement.dueDate)
+        ? `${toNairobiCalendarDay(agreement.dueDate)!.year}-${String(toNairobiCalendarDay(agreement.dueDate)!.month).padStart(2, '0')}-${String(toNairobiCalendarDay(agreement.dueDate)!.day).padStart(2, '0')}`
+        : '',
+      originalDueDateFormatted: formatCalendarDayDisplay(toNairobiCalendarDay(agreement.originalDueDate || agreement.dueDate)),
+      graceEndDateFormatted: balances.graceEndDateIso ? formatCalendarDayDisplay(toNairobiCalendarDay(balances.graceEndDateIso)) : '',
+      penaltyCommencementFormatted: balances.penaltyCommencementDateIso ? formatCalendarDayDisplay(toNairobiCalendarDay(balances.penaltyCommencementDateIso)) : '',
+      rolloverHistory: (agreement.rolloverHistory || []).map((rec) => ({
+        id: rec.id,
+        effectiveDate: rec.effectiveDate,
+        effectiveDateFormatted: formatCalendarDayDisplay(toNairobiCalendarDay(rec.effectiveDate)),
+        previousDueDateFormatted: formatCalendarDayDisplay(toNairobiCalendarDay(rec.previousDueDate)),
+        newDueDateFormatted: formatCalendarDayDisplay(toNairobiCalendarDay(rec.newDueDate)),
+        extension: rec.extension,
+        extensionLabel: rec.extension === '1_month' ? '+1 Month' : '+1 Week',
+        daysInput: rec.daysInput,
+        chargeMode: rec.chargeMode,
+        percentageBase: rec.percentageBase || null,
+        rateOrFee: rec.rateOrFee,
+        calculatedPenalty: rec.calculatedPenalty,
+        calculatedPenaltyFormatted: formatCurrency(rec.calculatedPenalty, currency),
+        calculationSummary: rec.calculationSummary,
+        reason: rec.reason || '',
+        isBackdated: Boolean(rec.isBackdated),
+        recordedAtFormatted: new Date(rec.recordedAt).toLocaleString('en-KE', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      })),
+      renewalHistory: (agreement.renewalHistory || []).map((rec) => ({
+        version: rec.version,
+        renewedAtFormatted: new Date(rec.renewedAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }),
+        previousDueDateFormatted: formatCalendarDayDisplay(toNairobiCalendarDay(rec.previousDueDate)),
+        newDueDateFormatted: formatCalendarDayDisplay(toNairobiCalendarDay(rec.newDueDate)),
+        remainingPrincipalFormatted: formatCurrency(rec.remainingPrincipalAtRenewal, currency),
+        accruedPenaltyFormatted: formatCurrency(rec.accruedPenaltyAtRenewal, currency),
+        waivedPenaltyFormatted: rec.waivedPenaltyAmount > 0 ? formatCurrency(rec.waivedPenaltyAmount, currency) : '',
+        waiverReason: rec.waiverReason || '',
+        additionalInterestFormatted: rec.additionalInterestAmount > 0 ? formatCurrency(rec.additionalInterestAmount, currency) : '',
+        notes: rec.notes || '',
+      })),
+      penaltyAuditLog: (agreement.penaltyAuditLog || []).slice(-10).reverse().map((entry) => ({
+        action: entry.action,
+        appliedFormatted: formatCurrency(entry.appliedAmount, currency),
+        previousFormatted: formatCurrency(entry.previousAmount, currency),
+        calculationDate: entry.calculationDate,
+        effectiveDateFormatted: entry.effectiveDate
+          ? formatCalendarDayDisplay(toNairobiCalendarDay(entry.effectiveDate))
+          : '',
+        isBackdated: Boolean(entry.isBackdated),
+        recordedAtFormatted: entry.recordedAt
+          ? new Date(entry.recordedAt).toLocaleString('en-KE', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : '',
+        reason: entry.reason || '',
+        createdAtFormatted: new Date(entry.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }),
+      })),
       progress: balances.progressPercent,
       status: balances.derivedStatus,
       statusLabel: badge.label,
       statusBg: badge.bg,
       statusText: badge.text,
       agreementDateFormatted: new Date(agreement.agreementDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }),
-      dueDateFormatted: agreement.dueDate ? new Date(agreement.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Flexible / None',
+      dueDateFormatted: formatCalendarDayDisplay(toNairobiCalendarDay(agreement.dueDate)),
+      frequencyRaw: agreement.repaymentFrequency || 'one_time',
       frequency: (agreement.repaymentFrequency || 'one_time').replace('_', ' ').toUpperCase(),
       notes: agreement.notes || '',
+      currency: currency === 'KES' ? 'KSh' : currency,
     },
     payments: agreementPayments,
   }
@@ -254,6 +343,8 @@ export function buildRecordPaymentPayload(
 
   return {
     currency,
+    defaultPaymentMethod: account?.settings.defaultPaymentMethod || 'MPESA',
+    mpesaNumber: account?.settings.mpesaNumber || '',
     agreementId: agreement.id,
     reference: agreement.agreementReference,
     counterparty: agreement.counterpartyName,
@@ -283,6 +374,10 @@ export function buildLendingProfilePayload(
     emailAddress: profile?.emailAddress || account?.settings.email || '',
     officeAddress: profile?.officeAddress || '',
     businessIdentifier: profile?.businessIdentifier || '',
+    defaultGracePeriodDays: Number(profile?.defaultGracePeriodDays) || 0,
+    rolloverEnabled: Boolean(profile?.rolloverEnabled),
+    renewalEnabled: Boolean(profile?.renewalEnabled),
+    policyVersion: Number(profile?.policyVersion) || 1,
   }
 }
 

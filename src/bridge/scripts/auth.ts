@@ -67,7 +67,6 @@ ${sharedScript()}
     inFlight = false;
     if (!res) return;
     if (authMode === 'signin') {
-      setLoading('btn-signin-submit', 'signin-submit-label', 'signin-submit-spinner', false, 'Sign In', 'Signing In...');
       var pwWrap = document.getElementById('signin-password-wrap');
       var pwInput = document.getElementById('signin-password');
       var pwErr = document.getElementById('signin-password-error');
@@ -76,6 +75,13 @@ ${sharedScript()}
       if (pwInput) pwInput.classList.remove('xp-input-error');
       if (pwWrap) pwWrap.classList.remove('xp-shake');
 
+      if (res.ok) {
+        setLoading('btn-signin-submit', 'signin-submit-label', 'signin-submit-spinner', true, 'Sign In', 'Opening Workspace...');
+        showBanner('auth-status-banner', 'success', 'Signed in — preparing your dashboard…');
+        return;
+      }
+
+      setLoading('btn-signin-submit', 'signin-submit-label', 'signin-submit-spinner', false, 'Sign In', 'Signing In...');
       if (!res.ok) {
         if (res.errorType === 'invalid_credentials') {
           if (pwInput) pwInput.classList.add('xp-input-error');
@@ -102,14 +108,19 @@ ${sharedScript()}
     }
 
     if (authMode === 'signup') {
-      setLoading('btn-signup-submit', 'signup-submit-label', 'signup-submit-spinner', false, 'Create Account', 'Creating Account...');
       if (res.ok) {
         if (res.requiresGuardianConsent) {
+          setLoading('btn-signup-submit', 'signup-submit-label', 'signup-submit-spinner', false, 'Create Account', 'Creating Account...');
           showBanner('auth-status-banner', 'warning', res.message);
         } else if (res.requiresEmailVerification) {
+          setLoading('btn-signup-submit', 'signup-submit-label', 'signup-submit-spinner', false, 'Create Account', 'Creating Account...');
           showBanner('auth-status-banner', 'success', res.message);
+        } else {
+          setLoading('btn-signup-submit', 'signup-submit-label', 'signup-submit-spinner', true, 'Create Account', 'Setting Up Workspace...');
+          showBanner('auth-status-banner', 'success', 'Account created — preparing your dashboard…');
         }
       } else {
+        setLoading('btn-signup-submit', 'signup-submit-label', 'signup-submit-spinner', false, 'Create Account', 'Creating Account...');
         showBanner('auth-status-banner', res.errorType === 'network' ? 'warning' : 'error', res.message || 'Could not create account.');
       }
       return;

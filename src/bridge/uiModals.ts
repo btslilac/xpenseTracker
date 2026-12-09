@@ -1,4 +1,6 @@
-// Shared Theme-Aware Modal, Sheet, Dropdown, DatePicker, Toast & Classification UI System
+// Shared Theme-Aware Modal, Sheet, Dropdown, DatePicker, Toast, Update & Classification UI System
+import { BRAND_LOGO_DATA_URI } from '../lib/brandLogo'
+
 export function getUiModalsScript(): string {
   return `
   (function() {
@@ -153,12 +155,12 @@ export function getUiModalsScript(): string {
         '}',
         '.xp-sheet-search-wrap { padding: 0 16px 10px; }',
         '.xp-sheet-search {',
-        '  width: 100%; height: 42px; border-radius: 14px; padding: 0 14px 0 38px;',
-        '  border: 1px solid var(--border-subtle, rgba(148,163,184,0.28));',
-        '  background: var(--surface-container, rgba(148,163,184,0.1));',
-        '  color: var(--text-primary, #0f172a); font-size: 13.5px; outline: none;',
+        '  width: 100%; height: 44px; border-radius: 14px; padding: 0 14px 0 38px;',
+        '  border: 1px solid var(--input-border, var(--border-subtle, rgba(148,163,184,0.28)));',
+        '  background: var(--input-bg, var(--surface-container, rgba(148,163,184,0.1)));',
+        '  color: var(--input-fg, var(--text-primary, #0f172a)); font-size: 13.5px; outline: none;',
         '}',
-        '.xp-sheet-search:focus { border-color: var(--action-primary, #4f46e5); }',
+        '.xp-sheet-search:focus { border-color: var(--input-focus-border, var(--action-primary, #4f46e5)); box-shadow: 0 0 0 3px var(--input-focus-ring, rgba(79,70,229,0.18)); }',
         '.xp-select-native-hidden {',
         '  position: absolute !important; opacity: 0 !important; width: 1px !important; height: 1px !important;',
         '  pointer-events: none !important; overflow: hidden !important; clip: rect(0 0 0 0) !important;',
@@ -166,12 +168,26 @@ export function getUiModalsScript(): string {
         '.xp-select-trigger {',
         '  width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px;',
         '  padding: 10px 14px; border-radius: 14px;',
-        '  border: 1px solid var(--border-subtle, rgba(148,163,184,0.3));',
-        '  background: var(--surface-container-low, rgba(148,163,184,0.08));',
-        '  color: var(--text-primary, #0f172a); font-size: 13px; font-weight: 600;',
-        '  cursor: pointer; text-align: left; transition: border-color 0.15s ease, transform 0.12s ease;',
+        '  border: 1px solid var(--input-border, var(--border-subtle, rgba(148,163,184,0.3)));',
+        '  background: var(--input-bg, var(--surface-container-low, rgba(148,163,184,0.08)));',
+        '  color: var(--input-fg, var(--text-primary, #0f172a)); font-size: 13px; font-weight: 600;',
+        '  cursor: pointer; text-align: left; transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;',
         '}',
+        '.xp-select-trigger:focus { outline: none; border-color: var(--input-focus-border, var(--action-primary)); box-shadow: 0 0 0 3px var(--input-focus-ring, rgba(79,70,229,0.18)); }',
         '.xp-select-trigger:active { transform: scale(0.99); }',
+        '.xp-modal-field-label {',
+        '  display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;',
+        '  color: var(--input-label, var(--text-secondary, #64748b)); margin-bottom: 6px;',
+        '}',
+        '.xp-modal-field-input {',
+        '  width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 14px;',
+        '  border: 1px solid var(--input-border, var(--border-subtle));',
+        '  background: var(--input-bg, var(--surface-container-low));',
+        '  color: var(--input-fg, var(--text-primary)); font-size: 13.5px; font-weight: 600;',
+        '}',
+        '.xp-modal-field-helper { margin: 5px 0 0; font-size: 11px; line-height: 1.4; color: var(--text-muted, #64748b); }',
+        '.xp-modal-field-error { margin: 5px 0 0; font-size: 11.5px; font-weight: 700; color: var(--input-error, #dc2626); display: none; }',
+        '.xp-modal-field-error.visible { display: block; }',
         '.xp-dp-head {',
         '  padding: 16px 18px; display: flex; justify-content: space-between; align-items: center;',
         '  background: var(--action-primary, #4f46e5); color: var(--action-primary-text, #ffffff);',
@@ -204,7 +220,10 @@ export function getUiModalsScript(): string {
         '  transition: opacity 0.2s ease, transform 0.2s var(--motion-curve, ease);',
         '  font-family: Inter, -apple-system, sans-serif; font-size: 13px; font-weight: 600;',
         '}',
-        '.xp-toast-pill.visible { opacity: 1; transform: translateY(0) scale(1); }'
+        '.xp-toast-pill.visible { opacity: 1; transform: translateY(0) scale(1); }',
+        '@keyframes xpUpdateSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }',
+        '.xp-update-bar-indet { width: 35%; animation: xpUpdateSlide 1.4s ease-in-out infinite; }',
+        '.reduced-motion .xp-update-bar-indet { animation: none; width: 100%; opacity: 0.65; }'
       ].join('\\n');
       document.head.appendChild(style);
     }
@@ -696,7 +715,7 @@ export function getUiModalsScript(): string {
       var scope = root || document;
       var selects = scope.querySelectorAll('select:not([data-native-select="true"])');
       selects.forEach(function(sel) {
-        if (sel.__xpEnhanced || sel.closest('#stitch-modal-root')) return;
+        if (sel.__xpEnhanced || (!root && sel.closest('#stitch-modal-root'))) return;
         sel.__xpEnhanced = true;
 
         var trigger = document.createElement('button');
@@ -1011,16 +1030,20 @@ export function getUiModalsScript(): string {
       return dismiss;
     };
 
-    // ── 7. Themed Late Penalty Modal ───────────────────────────────────────────
+    // ── 7. Shared Custom Late Payment Penalty Rule Modal (Create & Edit) ───────
     window.__stitchPenaltyModal = function(options) {
       options = options || {};
       var agreement = options.agreement || {};
+      var isRuleMode = options.mode === 'rule';
       var onSave = options.onSave;
 
-      var currentType = agreement.penaltyType || 'none';
+      var validTypes = ['none', 'fixed', 'percentage', 'daily'];
+      var currentType = validTypes.indexOf(agreement.penaltyType) !== -1 ? agreement.penaltyType : 'none';
       var currentRate = Number(agreement.penaltyRate) || 0;
       var currentGrace = Number(agreement.penaltyGraceDays) || 0;
-      var currentManual = Number(agreement.penaltyAmount) || 0;
+      var currentManual = options.initialManualAmount !== undefined
+        ? Number(options.initialManualAmount) || 0
+        : (Number(agreement.penaltyAmount) || 0);
       var currency = agreement.currency || 'KSh';
 
       var shell = createModalShell({ sheet: true, dismissible: true });
@@ -1031,31 +1054,44 @@ export function getUiModalsScript(): string {
         '<div class="stitch-modal-header" style="padding-top:10px;">' +
           '<div class="stitch-modal-badge tone-warning"><span class="material-symbols-outlined text-[22px]">gavel</span></div>' +
           '<div style="flex:1;min-width:0;">' +
-            '<h3 class="stitch-modal-title">Late Payment Penalty</h3>' +
-            '<p class="stitch-modal-sub">Adjust terms for ' + escapeHtml(agreement.counterpartyName || 'Agreement') + '</p>' +
+            '<h3 class="stitch-modal-title">' + escapeHtml(options.title || (isRuleMode ? 'Late Payment Penalty Rule' : 'Late Payment Penalty')) + '</h3>' +
+            '<p class="stitch-modal-sub">' + escapeHtml(isRuleMode ? 'Configure late fee calculation & grace period for this agreement' : ('Adjust rule or assessed penalty for ' + (agreement.counterparty || agreement.counterpartyName || 'Agreement'))) + '</p>' +
           '</div>' +
-          '<button type="button" class="stitch-btn-icon" data-p-close><span class="material-symbols-outlined text-[18px]">close</span></button>' +
+          '<button type="button" class="stitch-btn-icon" data-p-close aria-label="Close"><span class="material-symbols-outlined text-[18px]">close</span></button>' +
         '</div>' +
-        '<div class="stitch-modal-body" style="display:flex;flex-direction:column;gap:12px;">' +
-          '<div>' +
-            '<label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px;">Penalty Type</label>' +
-            '<select id="p-type-select" style="width:100%;">' +
-              '<option value="none">No Penalty</option>' +
-              '<option value="daily_fixed">Daily Fixed Amount (' + escapeHtml(currency) + '/day)</option>' +
-              '<option value="daily_percent">Daily Percentage (% of unpaid/day)</option>' +
-              '<option value="one_time_percent">One-Time Percentage (% on overdue)</option>' +
-            '</select>' +
+        '<div class="stitch-modal-body" style="display:flex;flex-direction:column;gap:14px;">' +
+          '<div style="padding:12px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:12px;">' +
+            '<div>' +
+              '<label for="p-type-select" class="xp-modal-field-label">Penalty Rule *</label>' +
+              '<select id="p-type-select" aria-label="Penalty Rule" style="width:100%;">' +
+                '<option value="none" data-icon="block" data-subtitle="No late charges will be suggested">No Penalty</option>' +
+                '<option value="fixed" data-icon="payments" data-subtitle="Flat fee after grace period ends">Fixed Late Fee (' + escapeHtml(currency) + ')</option>' +
+                '<option value="percentage" data-icon="percent" data-subtitle="Calculated on unpaid principal only">Percentage (% of unpaid principal)</option>' +
+                '<option value="daily" data-icon="today" data-subtitle="Accrues per calendar day past grace period">Daily Accrual (' + escapeHtml(currency) + '/day overdue)</option>' +
+              '</select>' +
+            '</div>' +
+            '<div id="p-dynamic-fields" style="display:flex;flex-direction:column;gap:10px;"></div>' +
+            '<p id="p-rule-error" class="xp-modal-field-error" role="alert"></p>' +
           '</div>' +
-          '<div id="p-dynamic-fields" style="display:flex;flex-direction:column;gap:10px;"></div>' +
-          '<div style="padding-top:10px;border-top:1px solid var(--border-subtle);">' +
-            '<label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Manual Penalty Override (' + escapeHtml(currency) + ')</label>' +
-            '<input id="p-manual-amount" type="text" inputmode="decimal" value="' + currentManual + '" style="width:100%;padding:11px 14px;border-radius:14px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:13.5px;font-weight:700;" />' +
-            '<p style="margin:4px 0 0;font-size:11px;color:var(--text-muted);">Accumulated late charges apply before interest and principal on repayments.</p>' +
-          '</div>' +
+          (isRuleMode ? '' : (
+            '<div style="padding:12px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px;">' +
+              '<div>' +
+                '<label for="p-manual-amount" class="xp-modal-field-label">Applied Penalty Amount (' + escapeHtml(currency) + ')</label>' +
+                '<input id="p-manual-amount" type="text" inputmode="decimal" value="' + currentManual + '" class="xp-modal-field-input" />' +
+                '<p class="xp-modal-field-helper">Penalties settle first in the repayment waterfall. Reducing an existing amount is logged as an auditable waiver.</p>' +
+                '<p id="p-manual-error" class="xp-modal-field-error" role="alert"></p>' +
+              '</div>' +
+              '<div>' +
+                '<label for="p-reason-input" class="xp-modal-field-label">Audit Note / Reason (Optional)</label>' +
+                '<input id="p-reason-input" type="text" placeholder="e.g. Partial waiver agreed with borrower" class="xp-modal-field-input" style="font-weight:500;" />' +
+              '</div>' +
+            '</div>'
+          )) +
+          '<p class="xp-modal-field-helper" style="margin:0;">Rule updates apply going forward and never silently alter previously recorded payments or historical penalties.</p>' +
         '</div>' +
         '<div class="stitch-modal-footer">' +
           '<button type="button" class="stitch-btn stitch-btn-secondary" data-p-cancel>Cancel</button>' +
-          '<button type="button" class="stitch-btn stitch-btn-primary" data-p-save>Save Terms</button>' +
+          '<button type="button" class="stitch-btn stitch-btn-primary" data-p-save>' + (isRuleMode ? 'Apply Rule' : 'Save Penalty') + '</button>' +
         '</div>';
 
       shell.backdrop.appendChild(card);
@@ -1063,30 +1099,45 @@ export function getUiModalsScript(): string {
       var typeSelect = card.querySelector('#p-type-select');
       var dynEl = card.querySelector('#p-dynamic-fields');
       var manualEl = card.querySelector('#p-manual-amount');
+      var reasonEl = card.querySelector('#p-reason-input');
+      var ruleErrEl = card.querySelector('#p-rule-error');
+      var manualErrEl = card.querySelector('#p-manual-error');
+      var saveBtn = card.querySelector('[data-p-save]');
+      var submitting = false;
+
       typeSelect.value = currentType;
       window.__stitchEnhanceSelects(card);
       if (window.__stitchSetupNumericInput && manualEl) {
         window.__stitchSetupNumericInput(manualEl);
       }
 
+      function clearErrors() {
+        if (ruleErrEl) { ruleErrEl.textContent = ''; ruleErrEl.classList.remove('visible'); }
+        if (manualErrEl) { manualErrEl.textContent = ''; manualErrEl.classList.remove('visible'); }
+        card.querySelectorAll('.xp-input-error').forEach(function(el) { el.classList.remove('xp-input-error'); });
+      }
+
       function renderDyn() {
+        clearErrors();
         var val = typeSelect.value;
         if (val === 'none') {
           dynEl.innerHTML = '';
           return;
         }
-        var rateLabel = val === 'daily_fixed' ? 'Daily Fee (' + currency + ')' : val === 'daily_percent' ? 'Daily Rate (%)' : 'One-Time Rate (%)';
+        var rateLabel = val === 'fixed' ? 'Fixed Fee (' + currency + ') *' : val === 'percentage' ? 'Penalty Rate (%) *' : 'Daily Fee (' + currency + '/day) *';
+        var ratePlaceholder = val === 'percentage' ? 'e.g. 5' : val === 'daily' ? 'e.g. 50' : 'e.g. 500';
         dynEl.innerHTML =
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
             '<div>' +
-              '<label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">' + escapeHtml(rateLabel) + '</label>' +
-              '<input id="p-rate-input" type="text" inputmode="decimal" value="' + currentRate + '" style="width:100%;padding:10px 12px;border-radius:14px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:13px;font-weight:700;" />' +
+              '<label for="p-rate-input" class="xp-modal-field-label">' + escapeHtml(rateLabel) + '</label>' +
+              '<input id="p-rate-input" type="text" inputmode="decimal" value="' + (currentRate || '') + '" placeholder="' + ratePlaceholder + '" class="xp-modal-field-input" />' +
             '</div>' +
             '<div>' +
-              '<label style="display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Grace Days</label>' +
-              '<input id="p-grace-input" type="text" inputmode="numeric" value="' + currentGrace + '" style="width:100%;padding:10px 12px;border-radius:14px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:13px;font-weight:700;" />' +
+              '<label for="p-grace-input" class="xp-modal-field-label">Grace Days</label>' +
+              '<input id="p-grace-input" type="text" inputmode="numeric" value="' + currentGrace + '" placeholder="0" class="xp-modal-field-input" />' +
             '</div>' +
-          '</div>';
+          '</div>' +
+          '<p class="xp-modal-field-helper" style="margin:0;">Grace days extend penalty commencement without altering the original due date.</p>';
         if (window.__stitchSetupNumericInput) {
           window.__stitchSetupNumericInput(dynEl.querySelector('#p-rate-input'));
           window.__stitchSetupNumericInput(dynEl.querySelector('#p-grace-input'));
@@ -1097,23 +1148,798 @@ export function getUiModalsScript(): string {
       typeSelect.addEventListener('change', renderDyn);
       card.querySelector('[data-p-close]').addEventListener('click', function() { shell.close(true); });
       card.querySelector('[data-p-cancel]').addEventListener('click', function() { shell.close(true); });
-      card.querySelector('[data-p-save]').addEventListener('click', function() {
+      saveBtn.addEventListener('click', function() {
+        if (submitting) return;
+        clearErrors();
         var parseNum = window.__stitchParseNumeric || function(s) { return parseFloat(String(s || '0').replace(/,/g, '')) || 0; };
         var rInput = dynEl.querySelector('#p-rate-input');
         var gInput = dynEl.querySelector('#p-grace-input');
+        var pType = typeSelect.value;
         var rate = rInput ? parseNum(rInput.value) : 0;
-        var grace = gInput ? parseInt(String(gInput.value || '0').replace(/,/g, ''), 10) || 0 : 0;
+        var grace = gInput ? parseInt(String(gInput.value || '0').replace(/,/g, ''), 10) : 0;
+        if (isNaN(grace)) grace = 0;
         var manual = manualEl ? parseNum(manualEl.value) : 0;
+        var reason = reasonEl ? String(reasonEl.value || '').trim() : '';
+
+        // Field-level validation (preserve entered data, keep modal open on invalid entry)
+        if (pType !== 'none' && !(rate > 0)) {
+          if (rInput) { rInput.classList.add('xp-input-error'); rInput.focus(); }
+          if (ruleErrEl) { ruleErrEl.textContent = 'Enter a penalty rate or fee greater than 0.'; ruleErrEl.classList.add('visible'); }
+          return;
+        }
+        if (pType === 'percentage' && rate > 100) {
+          if (rInput) { rInput.classList.add('xp-input-error'); rInput.focus(); }
+          if (ruleErrEl) { ruleErrEl.textContent = 'Percentage penalty rate cannot exceed 100%.'; ruleErrEl.classList.add('visible'); }
+          return;
+        }
+        if (grace < 0 || grace > 365) {
+          if (gInput) { gInput.classList.add('xp-input-error'); gInput.focus(); }
+          if (ruleErrEl) { ruleErrEl.textContent = 'Grace period must be between 0 and 365 calendar days.'; ruleErrEl.classList.add('visible'); }
+          return;
+        }
+        if (!isRuleMode && manual < 0) {
+          if (manualEl) { manualEl.classList.add('xp-input-error'); manualEl.focus(); }
+          if (manualErrEl) { manualErrEl.textContent = 'Applied penalty amount cannot be negative.'; manualErrEl.classList.add('visible'); }
+          return;
+        }
+
+        submitting = true;
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
         shell.close(false);
         if (typeof onSave === 'function') {
           onSave({
-            penaltyType: typeSelect.value,
-            penaltyRate: rate,
-            penaltyGraceDays: grace,
-            penaltyAmount: manual,
+            penaltyType: pType,
+            penaltyRate: pType === 'none' ? 0 : rate,
+            penaltyGraceDays: pType === 'none' ? 0 : grace,
+            penaltyAmount: isRuleMode ? (pType === 'fixed' ? rate : 0) : manual,
+            reason: reason,
           });
         }
       });
+      return shell.close;
+    };
+
+    // ── 7b. Penalty Suggestion Decision Popup (Apply / Modify / Ignore) ────────
+    window.__stitchPenaltySuggestionModal = function(options) {
+      options = options || {};
+      var agr = options.agreement || {};
+      var onApply = options.onApply;
+      var onModify = options.onModify;
+      var onIgnore = options.onIgnore;
+
+      var suggestedLabel = agr.suggestedPenaltyFormatted || 'KSh 0';
+      var eligibleLabel = agr.eligiblePenaltyBalanceFormatted || agr.remainingPrincipalFormatted || 'KSh 0';
+      var graceEnd = agr.graceEndDateFormatted || '';
+      var commencement = agr.penaltyCommencementFormatted || '';
+      var overdueNote = Number(agr.penaltyOverdueDays) > 0
+        ? (agr.penaltyOverdueDays + ' day' + (Number(agr.penaltyOverdueDays) === 1 ? '' : 's') + ' past grace period')
+        : 'Past due date';
+
+      var shell = createModalShell({ sheet: true, dismissible: true });
+      var card = document.createElement('div');
+      card.className = 'stitch-modal-card';
+      card.innerHTML =
+        '<div class="stitch-modal-handle"></div>' +
+        '<div class="stitch-modal-header" style="padding-top:10px;">' +
+          '<div class="stitch-modal-badge tone-warning"><span class="material-symbols-outlined text-[22px]">gavel</span></div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<h3 class="stitch-modal-title">Suggested Penalty Ready</h3>' +
+            '<p class="stitch-modal-sub">' + escapeHtml(agr.counterparty || 'Loan Agreement') + ' &bull; ' + escapeHtml(overdueNote) + '</p>' +
+          '</div>' +
+          '<button type="button" class="stitch-btn-icon" data-ps-close aria-label="Close"><span class="material-symbols-outlined text-[18px]">close</span></button>' +
+        '</div>' +
+        '<div class="stitch-modal-body" style="display:flex;flex-direction:column;gap:12px;">' +
+          '<div style="padding:14px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);text-align:center;">' +
+            '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);">Suggested Late Penalty</div>' +
+            '<div style="font-size:26px;font-weight:900;color:var(--fin-warning,#d97706);margin-top:4px;font-variant-numeric:tabular-nums;">' + escapeHtml(suggestedLabel) + '</div>' +
+            '<div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">Calculated on unpaid principal of <strong>' + escapeHtml(eligibleLabel) + '</strong></div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;">' +
+            '<div style="padding:10px 12px;border-radius:12px;background:var(--surface-container-low);border:1px solid var(--border-subtle);">' +
+              '<div style="color:var(--text-muted);font-size:10px;font-weight:700;text-transform:uppercase;">Original Due</div>' +
+              '<div style="color:var(--text-primary);font-weight:700;margin-top:2px;">' + escapeHtml(agr.originalDueDateFormatted || agr.dueDateFormatted || '-') + '</div>' +
+            '</div>' +
+            '<div style="padding:10px 12px;border-radius:12px;background:var(--surface-container-low);border:1px solid var(--border-subtle);">' +
+              '<div style="color:var(--text-muted);font-size:10px;font-weight:700;text-transform:uppercase;">Penalties Start</div>' +
+              '<div style="color:var(--text-primary);font-weight:700;margin-top:2px;">' + escapeHtml(commencement || graceEnd || '-') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<p style="margin:0;font-size:11.5px;line-height:1.45;color:var(--text-secondary);">Choose whether to apply this penalty immediately, modify the amount or rule, or ignore the suggestion. Nothing is charged until you decide.</p>' +
+        '</div>' +
+        '<div class="stitch-modal-footer" style="flex-direction:column;gap:8px;">' +
+          '<button type="button" class="stitch-btn stitch-btn-primary" style="width:100%;" data-ps-apply>' +
+            '<span class="material-symbols-outlined text-[18px]">check_circle</span> Apply ' + escapeHtml(suggestedLabel) + ' Immediately' +
+          '</button>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">' +
+            '<button type="button" class="stitch-btn stitch-btn-secondary" data-ps-modify>' +
+              '<span class="material-symbols-outlined text-[16px]">tune</span> Modify' +
+            '</button>' +
+            '<button type="button" class="stitch-btn stitch-btn-secondary" data-ps-ignore>' +
+              '<span class="material-symbols-outlined text-[16px]">do_not_disturb_on</span> Ignore' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+
+      shell.backdrop.appendChild(card);
+
+      card.querySelector('[data-ps-close]').addEventListener('click', function() { shell.close(true); });
+      card.querySelector('[data-ps-apply]').addEventListener('click', function() {
+        shell.close(false);
+        if (typeof onApply === 'function') onApply(Number(agr.suggestedPenalty) || 0);
+      });
+      card.querySelector('[data-ps-modify]').addEventListener('click', function() {
+        shell.close(false);
+        if (typeof onModify === 'function') onModify();
+      });
+      card.querySelector('[data-ps-ignore]').addEventListener('click', function() {
+        shell.close(false);
+        if (typeof onIgnore === 'function') onIgnore(Number(agr.suggestedPenalty) || 0);
+      });
+      return shell.close;
+    };
+
+    // ── 7c. Unified Rollover & Renewal Configuration Modal ─────────────────────
+    window.__stitchRolloverRenewalModal = function(options) {
+      options = options || {};
+      var graceDays = Math.max(0, Math.floor(Number(options.defaultGracePeriodDays) || 0));
+      var rollover = Boolean(options.rolloverEnabled);
+      var renewal = Boolean(options.renewalEnabled);
+      var onSave = options.onSave;
+
+      function formatPreviewDate(offset) {
+        var base = new Date(Date.UTC(2026, 11, 1 + offset, 12, 0, 0));
+        return base.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      }
+
+      var shell = createModalShell({ sheet: true, dismissible: true });
+      var card = document.createElement('div');
+      card.className = 'stitch-modal-card';
+      card.style.maxHeight = '88vh';
+      card.style.display = 'flex';
+      card.style.flexDirection = 'column';
+
+      card.innerHTML =
+        '<div class="stitch-modal-handle"></div>' +
+        '<div class="stitch-modal-header" style="padding-top:10px;">' +
+          '<div class="stitch-modal-badge tone-primary"><span class="material-symbols-outlined text-[22px]">autorenew</span></div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<h3 class="stitch-modal-title">Rollover &amp; Renewal</h3>' +
+            '<p class="stitch-modal-sub">Configure grace-period extension &amp; formal agreement renewal</p>' +
+          '</div>' +
+          '<button type="button" class="stitch-btn-icon" data-rr-close aria-label="Close"><span class="material-symbols-outlined text-[18px]">close</span></button>' +
+        '</div>' +
+        '<div class="stitch-modal-body" style="display:flex;flex-direction:column;gap:14px;overflow-y:auto;">' +
+          // Section A: Rollover
+          '<div style="padding:14px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+              '<div style="min-width:0;">' +
+                '<div style="font-size:13px;font-weight:800;color:var(--text-primary);">Section A &mdash; Rollover (Grace Extension)</div>' +
+                '<div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Uses your configured profile grace period before penalties commence.</div>' +
+              '</div>' +
+              '<label style="position:relative;display:inline-flex;align-items:center;width:48px;height:28px;cursor:pointer;flex-shrink:0;">' +
+                '<input id="rr-rollover-toggle" type="checkbox"' + (rollover ? ' checked' : '') + ' style="position:absolute;opacity:0;width:0;height:0;" />' +
+                '<span id="rr-rollover-track" style="position:absolute;inset:0;border-radius:9999px;transition:background 160ms ease;background:' + (rollover ? 'var(--action-primary)' : 'var(--surface-container-high)') + ';border:1px solid var(--outline-variant);"></span>' +
+                '<span id="rr-rollover-thumb" style="position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:9999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.25);transition:transform 160ms ease;transform:' + (rollover ? 'translateX(20px)' : 'translateX(0)') + ';"></span>' +
+              '</label>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:12px;background:var(--surface-container);font-size:11.5px;">' +
+              '<span style="color:var(--text-secondary);font-weight:600;">Profile Grace Period</span>' +
+              '<span style="color:var(--text-primary);font-weight:800;">' + graceDays + ' calendar day' + (graceDays === 1 ? '' : 's') + '</span>' +
+            '</div>' +
+            '<p style="margin:0;font-size:11px;line-height:1.45;color:var(--text-secondary);">' +
+              'Original contractual due dates are never altered. Example: if due <strong>1 Dec 2026</strong>' +
+              (graceDays > 0
+                ? ', grace ends <strong>' + escapeHtml(formatPreviewDate(graceDays)) + '</strong> and penalties may start on <strong>' + escapeHtml(formatPreviewDate(graceDays + 1)) + '</strong>.'
+                : ', set a grace period above 0 days in Lending Profile to add penalty-free rollover days (currently penalties start on <strong>2 Dec 2026</strong>).') +
+            '</p>' +
+          '</div>' +
+
+          // Section B: Renewal
+          '<div style="padding:14px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+              '<div style="min-width:0;">' +
+                '<div style="font-size:13px;font-weight:800;color:var(--text-primary);">Section B &mdash; Formal Renewal</div>' +
+                '<div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Allow renewing an active Loan Agreement under a revised schedule.</div>' +
+              '</div>' +
+              '<label style="position:relative;display:inline-flex;align-items:center;width:48px;height:28px;cursor:pointer;flex-shrink:0;">' +
+                '<input id="rr-renewal-toggle" type="checkbox"' + (renewal ? ' checked' : '') + ' style="position:absolute;opacity:0;width:0;height:0;" />' +
+                '<span id="rr-renewal-track" style="position:absolute;inset:0;border-radius:9999px;transition:background 160ms ease;background:' + (renewal ? 'var(--action-primary)' : 'var(--surface-container-high)') + ';border:1px solid var(--outline-variant);"></span>' +
+                '<span id="rr-renewal-thumb" style="position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:9999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.25);transition:transform 160ms ease;transform:' + (renewal ? 'translateX(20px)' : 'translateX(0)') + ';"></span>' +
+              '</label>' +
+            '</div>' +
+            '<p style="margin:0;font-size:11px;line-height:1.45;color:var(--text-secondary);">' +
+              'Renewal is always an explicit separate action on the agreement details screen &mdash; never automatic. ' +
+              'Prior principal, payments, original due date, and accrued penalties remain preserved and itemized unless explicitly paid or waived with a recorded reason.' +
+            '</p>' +
+          '</div>' +
+
+          // Section C: Configuration Summary
+          '<div id="rr-summary-box" style="padding:14px;border-radius:16px;background:var(--primary-container);color:var(--on-primary-container);border:1px solid var(--border-subtle);">' +
+            '<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;opacity:0.85;">Section C &mdash; Configuration Summary</div>' +
+            '<div id="rr-summary-title" style="font-size:13px;font-weight:800;margin-top:4px;"></div>' +
+            '<p id="rr-summary-desc" style="margin:4px 0 0;font-size:11.5px;line-height:1.45;opacity:0.92;"></p>' +
+          '</div>' +
+          '<p style="margin:0;font-size:10.5px;color:var(--text-muted);line-height:1.4;">Changes apply to new formal Loan Agreements and policy availability after saving. Existing historical agreements retain their original contractual due dates and prior penalty records.</p>' +
+        '</div>' +
+        '<div class="stitch-modal-footer">' +
+          '<button type="button" class="stitch-btn stitch-btn-secondary" data-rr-cancel>Cancel</button>' +
+          '<button type="button" class="stitch-btn stitch-btn-primary" data-rr-save>Save Policy</button>' +
+        '</div>';
+
+      shell.backdrop.appendChild(card);
+
+      var rollChk = card.querySelector('#rr-rollover-toggle');
+      var renChk = card.querySelector('#rr-renewal-toggle');
+      var rollTrack = card.querySelector('#rr-rollover-track');
+      var rollThumb = card.querySelector('#rr-rollover-thumb');
+      var renTrack = card.querySelector('#rr-renewal-track');
+      var renThumb = card.querySelector('#rr-renewal-thumb');
+      var sumTitle = card.querySelector('#rr-summary-title');
+      var sumDesc = card.querySelector('#rr-summary-desc');
+
+      function syncSummary() {
+        var rOn = !!(rollChk && rollChk.checked);
+        var nOn = !!(renChk && renChk.checked);
+        if (rollTrack) rollTrack.style.background = rOn ? 'var(--action-primary)' : 'var(--surface-container-high)';
+        if (rollThumb) rollThumb.style.transform = rOn ? 'translateX(20px)' : 'translateX(0)';
+        if (renTrack) renTrack.style.background = nOn ? 'var(--action-primary)' : 'var(--surface-container-high)';
+        if (renThumb) renThumb.style.transform = nOn ? 'translateX(20px)' : 'translateX(0)';
+
+        if (rOn && nOn) {
+          sumTitle.textContent = 'Both Rollover & Renewal Enabled';
+          sumDesc.textContent = 'The ' + graceDays + '-day grace period applies first as a penalty-free extension without changing the original due date. Formal renewal remains available separately as an explicit agreement update.';
+        } else if (rOn && !nOn) {
+          sumTitle.textContent = 'Rollover Only Enabled';
+          sumDesc.textContent = 'Your ' + graceDays + '-day grace period extends the penalty-free window after the original due date. Formal agreement renewal is disabled.';
+        } else if (!rOn && nOn) {
+          sumTitle.textContent = 'Renewal Only Enabled';
+          sumDesc.textContent = 'Standard penalty timing applies without automatic profile rollover. You can explicitly renew active Loan Agreements under revised repayment terms.';
+        } else {
+          sumTitle.textContent = 'Standard Behaviour (Both Disabled)';
+          sumDesc.textContent = 'Existing penalty and repayment behaviour is preserved exactly as configured on each agreement. Neither rollover nor renewal is enabled.';
+        }
+      }
+
+      syncSummary();
+      rollChk.addEventListener('change', syncSummary);
+      renChk.addEventListener('change', syncSummary);
+      card.querySelector('[data-rr-close]').addEventListener('click', function() { shell.close(true); });
+      card.querySelector('[data-rr-cancel]').addEventListener('click', function() { shell.close(true); });
+      card.querySelector('[data-rr-save]').addEventListener('click', function() {
+        var nextRollover = !!(rollChk && rollChk.checked);
+        var nextRenewal = !!(renChk && renChk.checked);
+        shell.close(false);
+        if (typeof onSave === 'function') {
+          onSave({ rolloverEnabled: nextRollover, renewalEnabled: nextRenewal });
+        }
+      });
+      return shell.close;
+    };
+
+    // ── 7d. Formal Agreement Renewal Modal ─────────────────────────────────────
+    window.__stitchRenewalModal = function(options) {
+      options = options || {};
+      var agr = options.agreement || {};
+      var onConfirm = options.onConfirm;
+      var currency = agr.currency || 'KSh';
+
+      var remPrincipal = Number(agr.remainingPrincipal) || 0;
+      var remInterest = Number(agr.remainingInterest) || 0;
+      var remPenalty = Number(agr.remainingPenalty) || 0;
+      var nextVer = (Number(agr.agreementVersion) || 1) + 1;
+
+      var defaultDate = new Date();
+      defaultDate.setDate(defaultDate.getDate() + 30);
+      var baseDue = agr.dueDateIso ? new Date(agr.dueDateIso + 'T12:00:00Z') : null;
+      if (baseDue && !isNaN(baseDue.getTime()) && baseDue.getTime() >= defaultDate.getTime()) {
+        defaultDate = new Date(baseDue.getTime() + 30 * 86400000);
+      }
+      var defaultIso = defaultDate.getFullYear() + '-' + String(defaultDate.getMonth() + 1).padStart(2, '0') + '-' + String(defaultDate.getDate()).padStart(2, '0');
+
+      var shell = createModalShell({ sheet: true, dismissible: true });
+      var card = document.createElement('div');
+      card.className = 'stitch-modal-card';
+      card.style.maxHeight = '90vh';
+      card.style.display = 'flex';
+      card.style.flexDirection = 'column';
+
+      function fmtMoney(n) {
+        var num = Math.max(0, Number(n) || 0);
+        return currency + ' ' + num.toLocaleString('en-KE', { maximumFractionDigits: 2 });
+      }
+
+      card.innerHTML =
+        '<div class="stitch-modal-handle"></div>' +
+        '<div class="stitch-modal-header" style="padding-top:10px;">' +
+          '<div class="stitch-modal-badge tone-primary"><span class="material-symbols-outlined text-[22px]">update</span></div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<h3 class="stitch-modal-title">Renew Loan Agreement</h3>' +
+            '<p class="stitch-modal-sub">' + escapeHtml(agr.counterparty || 'Agreement') + ' &bull; Version ' + (Number(agr.agreementVersion) || 1) + ' &rarr; v' + nextVer + '</p>' +
+          '</div>' +
+          '<button type="button" class="stitch-btn-icon" data-rn-close aria-label="Close"><span class="material-symbols-outlined text-[18px]">close</span></button>' +
+        '</div>' +
+        '<div class="stitch-modal-body" style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;">' +
+          // Current Financial Position
+          '<div style="padding:12px;border-radius:14px;background:var(--surface-container-low);border:1px solid var(--border-subtle);">' +
+            '<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:8px;">Current Position (Preserved)</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:11.5px;">' +
+              '<div style="color:var(--text-secondary);">Original Principal</div><div style="text-align:right;font-weight:700;color:var(--text-primary);">' + escapeHtml(agr.principalFormatted || fmtMoney(0)) + '</div>' +
+              '<div style="color:var(--text-secondary);">Paid So Far</div><div style="text-align:right;font-weight:700;color:var(--fin-income,#16a34a);">' + escapeHtml(agr.totalPaidFormatted || fmtMoney(0)) + '</div>' +
+              '<div style="color:var(--text-secondary);">Outstanding Principal</div><div style="text-align:right;font-weight:700;color:var(--text-primary);">' + escapeHtml(agr.remainingPrincipalFormatted || fmtMoney(remPrincipal)) + '</div>' +
+              '<div style="color:var(--text-secondary);">Outstanding Interest</div><div style="text-align:right;font-weight:700;color:var(--text-primary);">' + escapeHtml(agr.remainingInterestFormatted || fmtMoney(remInterest)) + '</div>' +
+              '<div style="color:var(--text-secondary);">Unpaid Penalties</div><div style="text-align:right;font-weight:700;color:var(--fin-warning,#d97706);">' + escapeHtml(agr.remainingPenaltyFormatted || fmtMoney(remPenalty)) + '</div>' +
+              '<div style="color:var(--text-secondary);">Original Due Date</div><div style="text-align:right;font-weight:700;color:var(--text-primary);">' + escapeHtml(agr.originalDueDateFormatted || agr.dueDateFormatted || '-') + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          // Revised Terms Inputs
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            '<div>' +
+              '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">New Due Date *</label>' +
+              '<input id="rn-due-date" type="date" value="' + escapeHtml(defaultIso) + '" style="width:100%;padding:10px 10px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:12.5px;font-weight:700;" />' +
+            '</div>' +
+            '<div>' +
+              '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Schedule</label>' +
+              '<select id="rn-frequency" style="width:100%;">' +
+                '<option value="one_time">One-Time</option>' +
+                '<option value="weekly">Weekly</option>' +
+                '<option value="biweekly">Biweekly</option>' +
+                '<option value="monthly">Monthly</option>' +
+                '<option value="custom">Custom</option>' +
+              '</select>' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            '<div>' +
+              '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Added Interest (' + escapeHtml(currency) + ')</label>' +
+              '<input id="rn-extra-interest" type="text" inputmode="decimal" value="0" style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:12.5px;font-weight:700;" />' +
+            '</div>' +
+            '<div>' +
+              '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Penalty Waiver (' + escapeHtml(currency) + ')</label>' +
+              '<input id="rn-waiver-amount" type="text" inputmode="decimal" value="0"' + (remPenalty <= 0 ? ' disabled' : '') + ' style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:12.5px;font-weight:700;" />' +
+            '</div>' +
+          '</div>' +
+
+          '<div id="rn-waiver-reason-wrap" style="display:none;">' +
+            '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Waiver Reason (Required for Audit) *</label>' +
+            '<input id="rn-waiver-reason" type="text" placeholder="e.g. Good faith partial settlement agreed" style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:12px;" />' +
+          '</div>' +
+
+          '<div>' +
+            '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Renewal Notes (Optional)</label>' +
+            '<input id="rn-notes" type="text" placeholder="Summary of agreed revised repayment terms" style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-container-low);color:var(--text-primary);font-size:12px;" />' +
+          '</div>' +
+
+          // Live Financial Impact Preview
+          '<div style="padding:12px 14px;border-radius:14px;background:var(--primary-container);color:var(--on-primary-container);border:1px solid var(--border-subtle);">' +
+            '<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;opacity:0.85;">Financial Impact Preview</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">' +
+              '<span style="font-size:12px;font-weight:600;">Total Expected to Repay</span>' +
+              '<span id="rn-preview-total" style="font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;">' + escapeHtml(fmtMoney(remPrincipal + remInterest + remPenalty)) + '</span>' +
+            '</div>' +
+            '<div id="rn-preview-sub" style="font-size:11px;margin-top:4px;opacity:0.9;"></div>' +
+          '</div>' +
+          '<div id="rn-error" style="display:none;padding:10px 12px;border-radius:12px;background:rgba(239,68,68,0.12);color:#dc2626;font-size:11.5px;font-weight:700;"></div>' +
+          '<p style="margin:0;font-size:10.5px;line-height:1.4;color:var(--text-muted);">Original due date and full payment history stay intact. Penalties are never capitalized into principal. This records your updated terms in ExpenseTracker and does not represent the other party&#39;s digital signature.</p>' +
+        '</div>' +
+        '<div class="stitch-modal-footer">' +
+          '<button type="button" class="stitch-btn stitch-btn-secondary" data-rn-cancel>Cancel</button>' +
+          '<button type="button" class="stitch-btn stitch-btn-primary" data-rn-confirm>Confirm Renewal</button>' +
+        '</div>';
+
+      shell.backdrop.appendChild(card);
+
+      var dueInput = card.querySelector('#rn-due-date');
+      var freqSelect = card.querySelector('#rn-frequency');
+      var extraIntInput = card.querySelector('#rn-extra-interest');
+      var waiverInput = card.querySelector('#rn-waiver-amount');
+      var waiverReasonWrap = card.querySelector('#rn-waiver-reason-wrap');
+      var waiverReasonInput = card.querySelector('#rn-waiver-reason');
+      var notesInput = card.querySelector('#rn-notes');
+      var totalEl = card.querySelector('#rn-preview-total');
+      var subEl = card.querySelector('#rn-preview-sub');
+      var errEl = card.querySelector('#rn-error');
+
+      if (freqSelect && agr.frequencyRaw) freqSelect.value = agr.frequencyRaw;
+      window.__stitchEnhanceSelects(card);
+      if (window.__stitchSetupNumericInput) {
+        window.__stitchSetupNumericInput(extraIntInput);
+        window.__stitchSetupNumericInput(waiverInput);
+      }
+
+      var parseNum = window.__stitchParseNumeric || function(s) { return parseFloat(String(s || '0').replace(/,/g, '')) || 0; };
+
+      function syncPreview() {
+        var extraInt = Math.max(0, parseNum(extraIntInput.value));
+        var waiver = Math.min(remPenalty, Math.max(0, parseNum(waiverInput.value)));
+        var keptPen = Math.max(0, remPenalty - waiver);
+        var total = remPrincipal + remInterest + extraInt + keptPen;
+        if (waiverReasonWrap) waiverReasonWrap.style.display = waiver > 0 ? 'block' : 'none';
+        if (totalEl) totalEl.textContent = fmtMoney(total);
+        if (subEl) {
+          subEl.textContent = 'Principal ' + fmtMoney(remPrincipal) + ' + Interest ' + fmtMoney(remInterest + extraInt) + ' + Preserved Penalty ' + fmtMoney(keptPen);
+        }
+        if (errEl) errEl.style.display = 'none';
+      }
+
+      syncPreview();
+      extraIntInput.addEventListener('input', syncPreview);
+      waiverInput.addEventListener('input', syncPreview);
+
+      card.querySelector('[data-rn-close]').addEventListener('click', function() { shell.close(true); });
+      card.querySelector('[data-rn-cancel]').addEventListener('click', function() { shell.close(true); });
+      card.querySelector('[data-rn-confirm]').addEventListener('click', function() {
+        var newDue = String((dueInput && dueInput.value) || '').trim();
+        var extraInt = Math.max(0, parseNum(extraIntInput.value));
+        var waiverRaw = Math.max(0, parseNum(waiverInput.value));
+        var waiverReason = String((waiverReasonInput && waiverReasonInput.value) || '').trim();
+        var notes = String((notesInput && notesInput.value) || '').trim();
+
+        var errMsg = '';
+        var todayIso = new Date().toISOString().slice(0, 10);
+        if (!newDue || newDue <= todayIso) {
+          errMsg = 'Select a new due date after today.';
+        } else if (agr.dueDateIso && newDue <= agr.dueDateIso) {
+          errMsg = 'New due date must be later than the current due date (' + agr.dueDateIso + ').';
+        } else if (waiverRaw > remPenalty + 0.001) {
+          errMsg = 'Penalty waiver cannot exceed unpaid penalty (' + fmtMoney(remPenalty) + ').';
+        } else if (waiverRaw > 0 && !waiverReason) {
+          errMsg = 'Enter a reason for the penalty waiver so it can be audited.';
+        }
+
+        if (errMsg) {
+          if (errEl) { errEl.textContent = errMsg; errEl.style.display = 'block'; }
+          return;
+        }
+
+        shell.close(false);
+        if (typeof onConfirm === 'function') {
+          onConfirm({
+            newDueDate: newDue,
+            revisedFrequency: freqSelect ? freqSelect.value : 'one_time',
+            additionalInterestAmount: extraInt,
+            waivedPenaltyAmount: Math.min(waiverRaw, remPenalty),
+            waiverReason: waiverReason,
+            notes: notes,
+          });
+        }
+      });
+      return shell.close;
+    };
+
+    // ── 7e. Add Penalty & Rollover Modal (Fixed / % of Full or Principal + 1w/1m Rollover + Backdate) ──
+    window.__stitchAddPenaltyRolloverModal = function(options) {
+      options = options || {};
+      var agr = options.agreement || {};
+      var onConfirm = options.onConfirm;
+      var currency = agr.currency || 'KSh';
+
+      var basePrincipal = Number(agr.remainingPrincipal) > 0
+        ? Number(agr.remainingPrincipal)
+        : (Number(agr.principalAmount) || 0);
+      var baseFull = Number(agr.eligibleFullAmount) > 0
+        ? Number(agr.eligibleFullAmount)
+        : (Number(agr.fullAmount) || basePrincipal);
+      var existingPenalty = Number(agr.penaltyAmount) || 0;
+      var defaultDays = Math.max(1, Math.floor(Number(agr.overdueDays) || 1));
+
+      var today = new Date();
+      var todayIso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+      var existingRolloverCount = Array.isArray(agr.rolloverHistory) ? agr.rolloverHistory.length : 0;
+
+      var chargeMode = 'fixed';
+      var percentageBase = 'full_amount';
+      var extension = '1_month';
+
+      function fmtMoney(n) {
+        var num = Math.max(0, Number(n) || 0);
+        return currency + ' ' + num.toLocaleString('en-KE', { maximumFractionDigits: 2 });
+      }
+
+      function computeNextDueIso(fromIso, ext) {
+        var parts = String(fromIso || todayIso).split('-');
+        var y = parseInt(parts[0], 10) || today.getFullYear();
+        var m = parseInt(parts[1], 10) || (today.getMonth() + 1);
+        var d = parseInt(parts[2], 10) || today.getDate();
+        var next;
+        if (ext === '1_month') {
+          var totalM = y * 12 + (m - 1) + 1;
+          var ty = Math.floor(totalM / 12);
+          var tm = totalM % 12;
+          var maxD = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+          next = new Date(Date.UTC(ty, tm, Math.min(d, maxD), 12, 0, 0));
+        } else {
+          next = new Date(Date.UTC(y, m - 1, d + 7, 12, 0, 0));
+        }
+        return next.getUTCFullYear() + '-' + String(next.getUTCMonth() + 1).padStart(2, '0') + '-' + String(next.getUTCDate()).padStart(2, '0');
+      }
+
+      function formatIsoDisplay(iso) {
+        if (!iso) return '-';
+        var dt = new Date(iso + 'T12:00:00Z');
+        if (isNaN(dt.getTime())) return iso;
+        return dt.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      }
+
+      var shell = createModalShell({ sheet: true, dismissible: true });
+      var card = document.createElement('div');
+      card.className = 'stitch-modal-card';
+      card.style.maxHeight = '90vh';
+      card.style.display = 'flex';
+      card.style.flexDirection = 'column';
+
+      card.innerHTML =
+        '<div class="stitch-modal-handle"></div>' +
+        '<div class="stitch-modal-header" style="padding-top:10px;">' +
+          '<div class="stitch-modal-badge tone-warning"><span class="material-symbols-outlined text-[22px]">add_alert</span></div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<h3 class="stitch-modal-title">Add Penalty &amp; Rollover</h3>' +
+            '<p class="stitch-modal-sub">' + escapeHtml(agr.counterparty || 'Agreement') + ' &bull; Rollover #' + (existingRolloverCount + 1) + ' &bull; Preserves original due date</p>' +
+          '</div>' +
+          '<button type="button" class="stitch-btn-icon" data-apr-close aria-label="Close"><span class="material-symbols-outlined text-[18px]">close</span></button>' +
+        '</div>' +
+        '<div class="stitch-modal-body" style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;">' +
+          // Penalty Method Segmented Control
+          '<div>' +
+            '<span class="xp-modal-field-label">Penalty Calculation Method *</span>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<button type="button" data-apr-mode="fixed" class="stitch-btn stitch-btn-primary" style="min-height:40px;padding:8px 10px;font-size:12px;">Fixed Fee (' + escapeHtml(currency) + ')</button>' +
+              '<button type="button" data-apr-mode="percentage" class="stitch-btn stitch-btn-secondary" style="min-height:40px;padding:8px 10px;font-size:12px;">Percentage (%)</button>' +
+            '</div>' +
+          '</div>' +
+
+          // Percentage Base Selector (shown only for percentage mode)
+          '<div id="apr-base-wrap" style="display:none;">' +
+            '<span class="xp-modal-field-label">Calculate Percentage On *</span>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<button type="button" data-apr-base="full_amount" class="stitch-btn stitch-btn-primary" style="min-height:46px;padding:6px 10px;flex-direction:column;gap:1px;">' +
+                '<span style="font-size:12px;font-weight:800;">Full Amount</span>' +
+                '<span style="font-size:10px;opacity:0.85;">' + escapeHtml(fmtMoney(baseFull)) + '</span>' +
+              '</button>' +
+              '<button type="button" data-apr-base="principal" class="stitch-btn stitch-btn-secondary" style="min-height:46px;padding:6px 10px;flex-direction:column;gap:1px;">' +
+                '<span style="font-size:12px;font-weight:800;">Principal Only</span>' +
+                '<span style="font-size:10px;opacity:0.85;">' + escapeHtml(fmtMoney(basePrincipal)) + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+
+          // Rate/Fee + Overdue Days Inputs
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            '<div>' +
+              '<label id="apr-rate-label" for="apr-rate" class="xp-modal-field-label">Penalty Fee (' + escapeHtml(currency) + ') *</label>' +
+              '<input id="apr-rate" type="text" inputmode="decimal" placeholder="e.g. 500" class="xp-modal-field-input" />' +
+            '</div>' +
+            '<div>' +
+              '<label for="apr-days" class="xp-modal-field-label">Overdue Days *</label>' +
+              '<input id="apr-days" type="text" inputmode="numeric" value="' + defaultDays + '" placeholder="e.g. 5" class="xp-modal-field-input" />' +
+            '</div>' +
+          '</div>' +
+
+          // Rollover Extension Selector
+          '<div>' +
+            '<span class="xp-modal-field-label">Rollover Active Due Date By *</span>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<button type="button" data-apr-ext="1_week" class="stitch-btn stitch-btn-secondary" style="min-height:42px;padding:8px 10px;font-size:12px;">' +
+                '<span class="material-symbols-outlined text-[16px]">date_range</span> +1 Week' +
+              '</button>' +
+              '<button type="button" data-apr-ext="1_month" class="stitch-btn stitch-btn-primary" style="min-height:42px;padding:8px 10px;font-size:12px;">' +
+                '<span class="material-symbols-outlined text-[16px]">calendar_month</span> +1 Month' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+
+          // Backdating Section
+          '<div style="padding:12px;border-radius:14px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<label for="apr-effective-date" class="xp-modal-field-label" style="margin:0;">Effective Penalty Date (Backdate Optional)</label>' +
+              '<span id="apr-backdate-pill" style="display:none;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--fin-warning-bg);color:var(--fin-warning);">Backdated</span>' +
+            '</div>' +
+            '<input id="apr-effective-date" type="text" readonly value="' + escapeHtml(todayIso) + '" class="xp-modal-field-input" style="cursor:pointer;" />' +
+            '<p class="xp-modal-field-helper" style="margin:0;">The rollover due date is calculated from this Effective Penalty Date. Forgot to add earlier? Pick the actual effective date (private audit only).</p>' +
+          '</div>' +
+
+          // Optional Reason
+          '<div>' +
+            '<label for="apr-reason" class="xp-modal-field-label">Note / Reason (Optional)</label>' +
+            '<input id="apr-reason" type="text" placeholder="e.g. Late payment rollover agreed" class="xp-modal-field-input" style="font-weight:500;" />' +
+          '</div>' +
+
+          // Live Preview Box
+          '<div style="padding:12px 14px;border-radius:14px;background:var(--primary-container);color:var(--on-primary-container);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:6px;font-size:11.5px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+              '<span style="opacity:0.85;font-weight:600;">Penalty Added</span>' +
+              '<strong id="apr-prev-penalty" style="font-size:15px;font-weight:900;">' + escapeHtml(fmtMoney(0)) + '</strong>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+              '<span style="opacity:0.85;font-weight:600;">Total Accrued Penalties</span>' +
+              '<strong id="apr-prev-total-pen">' + escapeHtml(fmtMoney(existingPenalty)) + '</strong>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+              '<span style="opacity:0.85;font-weight:600;">New Rolled-Over Due Date</span>' +
+              '<strong id="apr-prev-new-due">-</strong>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px dashed currentColor;opacity:0.9;">' +
+              '<span style="font-weight:600;">Original Due Date (Protected)</span>' +
+              '<strong>' + escapeHtml(agr.originalDueDateFormatted || agr.dueDateFormatted || '-') + '</strong>' +
+            '</div>' +
+          '</div>' +
+
+          '<p id="apr-error" class="xp-modal-field-error" role="alert" style="margin:0;"></p>' +
+        '</div>' +
+        '<div class="stitch-modal-footer">' +
+          '<button type="button" class="stitch-btn stitch-btn-secondary" data-apr-cancel>Cancel</button>' +
+          '<button type="button" class="stitch-btn stitch-btn-primary" data-apr-save>Add Penalty &amp; Rollover</button>' +
+        '</div>';
+
+      shell.backdrop.appendChild(card);
+
+      var modeBtns = card.querySelectorAll('[data-apr-mode]');
+      var baseWrap = card.querySelector('#apr-base-wrap');
+      var baseBtns = card.querySelectorAll('[data-apr-base]');
+      var extBtns = card.querySelectorAll('[data-apr-ext]');
+      var rateLabel = card.querySelector('#apr-rate-label');
+      var rateInput = card.querySelector('#apr-rate');
+      var daysInputEl = card.querySelector('#apr-days');
+      var effDateInput = card.querySelector('#apr-effective-date');
+      var backdatePill = card.querySelector('#apr-backdate-pill');
+      var reasonInput = card.querySelector('#apr-reason');
+      var prevPenaltyEl = card.querySelector('#apr-prev-penalty');
+      var prevTotalPenEl = card.querySelector('#apr-prev-total-pen');
+      var prevNewDueEl = card.querySelector('#apr-prev-new-due');
+      var errEl = card.querySelector('#apr-error');
+      var saveBtn = card.querySelector('[data-apr-save]');
+      var submitting = false;
+
+      if (window.__stitchSetupNumericInput) {
+        window.__stitchSetupNumericInput(rateInput);
+        window.__stitchSetupNumericInput(daysInputEl);
+      }
+
+      if (effDateInput) {
+        effDateInput.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (window.__stitchDatePicker) {
+            window.__stitchDatePicker({
+              inputEl: effDateInput,
+              value: effDateInput.value || todayIso,
+              title: 'Effective Penalty Date',
+              maxDate: todayIso + 'T23:59:59',
+              showPresets: true,
+              onSelect: function(iso) {
+                effDateInput.value = iso;
+                syncPreview();
+              }
+            });
+          }
+        });
+      }
+
+      function clearErr() {
+        if (errEl) { errEl.textContent = ''; errEl.classList.remove('visible'); }
+        card.querySelectorAll('.xp-input-error').forEach(function(el) { el.classList.remove('xp-input-error'); });
+      }
+
+      function parseNum(v) {
+        return window.__stitchParseNumeric
+          ? window.__stitchParseNumeric(v)
+          : (parseFloat(String(v || '0').replace(/,/g, '')) || 0);
+      }
+
+      function syncModeUI() {
+        modeBtns.forEach(function(b) {
+          var active = b.getAttribute('data-apr-mode') === chargeMode;
+          b.className = 'stitch-btn ' + (active ? 'stitch-btn-primary' : 'stitch-btn-secondary');
+        });
+        if (baseWrap) baseWrap.style.display = chargeMode === 'percentage' ? 'block' : 'none';
+        if (rateLabel) {
+          rateLabel.textContent = chargeMode === 'percentage' ? 'Penalty Rate (%) *' : ('Penalty Fee (' + currency + ') *');
+        }
+        if (rateInput) {
+          rateInput.placeholder = chargeMode === 'percentage' ? 'e.g. 10' : 'e.g. 500';
+        }
+        baseBtns.forEach(function(b) {
+          var active = b.getAttribute('data-apr-base') === percentageBase;
+          b.className = 'stitch-btn ' + (active ? 'stitch-btn-primary' : 'stitch-btn-secondary');
+        });
+        extBtns.forEach(function(b) {
+          var active = b.getAttribute('data-apr-ext') === extension;
+          b.className = 'stitch-btn ' + (active ? 'stitch-btn-primary' : 'stitch-btn-secondary');
+        });
+        syncPreview();
+      }
+
+      function syncPreview() {
+        clearErr();
+        var rawRate = Math.max(0, parseNum(rateInput ? rateInput.value : 0));
+        var computed = chargeMode === 'percentage'
+          ? Math.round(((percentageBase === 'full_amount' ? baseFull : basePrincipal) * rawRate)) / 100
+          : Math.round(rawRate * 100) / 100;
+        var effVal = effDateInput ? String(effDateInput.value || todayIso) : todayIso;
+        var nextIso = computeNextDueIso(effVal, extension);
+        if (prevPenaltyEl) prevPenaltyEl.textContent = fmtMoney(computed);
+        if (prevTotalPenEl) prevTotalPenEl.textContent = fmtMoney(existingPenalty + computed);
+        if (prevNewDueEl) prevNewDueEl.textContent = formatIsoDisplay(nextIso) + (extension === '1_month' ? ' (+1 mo)' : ' (+1 wk)');
+        if (backdatePill) backdatePill.style.display = effVal < todayIso ? 'inline-block' : 'none';
+      }
+
+      modeBtns.forEach(function(b) {
+        b.addEventListener('click', function() {
+          chargeMode = b.getAttribute('data-apr-mode') || 'fixed';
+          syncModeUI();
+        });
+      });
+      baseBtns.forEach(function(b) {
+        b.addEventListener('click', function() {
+          percentageBase = b.getAttribute('data-apr-base') || 'full_amount';
+          syncModeUI();
+        });
+      });
+      extBtns.forEach(function(b) {
+        b.addEventListener('click', function() {
+          extension = b.getAttribute('data-apr-ext') || '1_month';
+          syncModeUI();
+        });
+      });
+      if (rateInput) rateInput.addEventListener('input', syncPreview);
+      if (daysInputEl) daysInputEl.addEventListener('input', syncPreview);
+
+      syncModeUI();
+
+      card.querySelector('[data-apr-close]').addEventListener('click', function() { shell.close(true); });
+      card.querySelector('[data-apr-cancel]').addEventListener('click', function() { shell.close(true); });
+      saveBtn.addEventListener('click', function() {
+        if (submitting) return;
+        clearErr();
+        var rate = parseNum(rateInput ? rateInput.value : 0);
+        var days = Math.floor(parseNum(daysInputEl ? daysInputEl.value : 0));
+        var effDate = effDateInput ? String(effDateInput.value || todayIso).trim() : todayIso;
+        var reason = reasonInput ? String(reasonInput.value || '').trim() : '';
+
+        if (!(rate > 0)) {
+          if (rateInput) { rateInput.classList.add('xp-input-error'); rateInput.focus(); }
+          if (errEl) {
+            errEl.textContent = chargeMode === 'percentage'
+              ? 'Enter a penalty percentage greater than 0.'
+              : 'Enter a fixed penalty fee greater than 0.';
+            errEl.classList.add('visible');
+          }
+          return;
+        }
+        if (chargeMode === 'percentage' && rate > 100) {
+          if (rateInput) { rateInput.classList.add('xp-input-error'); rateInput.focus(); }
+          if (errEl) { errEl.textContent = 'Percentage penalty rate cannot exceed 100%.'; errEl.classList.add('visible'); }
+          return;
+        }
+        if (!(days >= 1)) {
+          if (daysInputEl) { daysInputEl.classList.add('xp-input-error'); daysInputEl.focus(); }
+          if (errEl) { errEl.textContent = 'Enter overdue days of at least 1 day.'; errEl.classList.add('visible'); }
+          return;
+        }
+        if (effDate > todayIso) {
+          if (errEl) { errEl.textContent = 'Effective penalty date cannot be in the future.'; errEl.classList.add('visible'); }
+          return;
+        }
+
+        submitting = true;
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Applying...';
+        shell.close(false);
+        if (typeof onConfirm === 'function') {
+          onConfirm({
+            chargeMode: chargeMode,
+            percentageBase: chargeMode === 'percentage' ? percentageBase : undefined,
+            rateOrFee: rate,
+            daysInput: days,
+            extension: extension,
+            effectiveDate: effDate,
+            reason: reason,
+          });
+        }
+      });
+
       return shell.close;
     };
 
@@ -1501,6 +2327,175 @@ export function getUiModalsScript(): string {
       return shell.close;
     };
 
+    // ── 9. Themed Android In-App Update Modal (Available / Downloading / Ready) ──
+    var activeUpdateModal = null;
+
+    function renderUpdateModalContent(card, snap) {
+      snap = snap || {};
+      var state = snap.state || 'UPDATE_AVAILABLE';
+      var isDownloading = state === 'DOWNLOADING' || state === 'PENDING' || state === 'USER_ACCEPTED' || state === 'INSTALLING';
+      var isReady = state === 'DOWNLOADED' || state === 'INSTALL_CONFIRMATION';
+      var isFailed = state === 'FAILED';
+      var isExternal = snap.channel === 'external_release';
+      var curVer = String(snap.currentVersion || '').replace(/^v/i, '');
+      var newVer = String(snap.availableVersion || '').replace(/^v/i, '');
+      var prog = snap.progress || {};
+      var pct = typeof prog.percent === 'number' ? prog.percent : null;
+      var sizeLine = prog.downloadedLabel && prog.totalLabel
+        ? (prog.downloadedLabel + ' / ' + prog.totalLabel)
+        : (prog.downloadedLabel ? (prog.downloadedLabel + ' downloaded') : '');
+
+      var titleText = isReady
+        ? 'Update ready'
+        : isDownloading
+          ? (state === 'INSTALLING' ? 'Installing update…' : 'Updating ExpenseTracker')
+          : isFailed
+            ? 'Update could not finish'
+            : 'A new version is available';
+      var subText = newVer ? ('Version ' + newVer + (curVer ? ' · Current v' + curVer : '')) : (curVer ? 'Current v' + curVer : '');
+
+      var bodyHtml = '';
+      var footerHtml = '';
+
+      if (isDownloading) {
+        var barHtml = (!prog.indeterminate && pct !== null)
+          ? '<div style="height:100%;border-radius:999px;background:var(--action-primary);width:' + pct + '%;transition:width 180ms ease;"></div>'
+          : '<div class="xp-update-bar-indet" style="height:100%;border-radius:999px;background:var(--action-primary);"></div>';
+
+        bodyHtml =
+          '<div style="padding:14px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px;">' +
+            '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">' +
+              '<span style="font-size:12.5px;font-weight:700;color:var(--text-primary);">' + escapeHtml(snap.statusMessage || 'Downloading update via Google Play…') + '</span>' +
+              (pct !== null ? '<span style="font-size:13px;font-weight:900;color:var(--action-primary);font-variant-numeric:tabular-nums;">' + pct + '%</span>' : '') +
+            '</div>' +
+            '<div style="width:100%;height:8px;border-radius:999px;background:var(--surface-container-high);overflow:hidden;">' + barHtml + '</div>' +
+            (sizeLine ? '<div style="font-size:11px;font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums;">' + escapeHtml(sizeLine) + '</div>' : '') +
+          '</div>' +
+          '<p style="margin:0;font-size:11.5px;line-height:1.45;color:var(--text-secondary);">You can keep using ExpenseTracker while Google Play downloads in the background. We will ask before installing.</p>';
+
+        footerHtml =
+          '<button type="button" class="stitch-btn stitch-btn-secondary" style="width:100%;" data-upd-minimize>' +
+            '<span class="material-symbols-outlined text-[18px]">minimize</span> Continue in Background' +
+          '</button>';
+      } else if (isReady) {
+        bodyHtml =
+          '<div style="padding:14px;border-radius:16px;background:var(--fin-income-bg);border:1px solid var(--border-subtle);display:flex;align-items:center;gap:12px;">' +
+            '<span class="material-symbols-outlined" style="font-size:26px;color:var(--fin-income);">check_circle</span>' +
+            '<div style="min-width:0;">' +
+              '<div style="font-size:13px;font-weight:800;color:var(--text-primary);">Download complete</div>' +
+              '<div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">ExpenseTracker has downloaded the latest version successfully.</div>' +
+            '</div>' +
+          '</div>' +
+          '<p style="margin:0;font-size:11.5px;line-height:1.45;color:var(--text-secondary);">Tap Install Now to apply the update through Google Play. ExpenseTracker will restart briefly to finish installing.</p>';
+
+        footerHtml =
+          '<button type="button" class="stitch-btn stitch-btn-secondary" data-upd-later>Later</button>' +
+          '<button type="button" class="stitch-btn stitch-btn-primary" data-upd-install>' +
+            '<span class="material-symbols-outlined text-[18px]">install_mobile</span> Install Now' +
+          '</button>';
+      } else if (isFailed) {
+        bodyHtml =
+          '<div style="padding:12px 14px;border-radius:14px;background:var(--fin-expense-bg);color:var(--fin-expense);font-size:12.5px;font-weight:600;line-height:1.45;">' +
+            escapeHtml(snap.statusMessage || 'The update could not be completed. Check your connection or free storage and try again.') +
+          '</div>';
+        footerHtml =
+          '<button type="button" class="stitch-btn stitch-btn-secondary" data-upd-later>Close</button>' +
+          '<button type="button" class="stitch-btn stitch-btn-primary" data-upd-start>Try Again</button>';
+      } else {
+        bodyHtml =
+          '<div style="padding:12px 14px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="font-size:12px;font-weight:800;color:var(--text-primary);">' + escapeHtml(snap.releaseTitle || 'What&#39;s new') + '</div>' +
+            '<p style="margin:0;font-size:12px;line-height:1.5;color:var(--text-secondary);">' + escapeHtml(snap.releaseNotes || 'Bug fixes, dark mode improvements, and stability updates.') + '</p>' +
+          '</div>' +
+          '<p style="margin:0;font-size:11px;line-height:1.45;color:var(--text-muted);">' +
+            escapeHtml(snap.statusMessage || (isExternal ? 'Installed outside Google Play. Review the official release page to install.' : 'Downloads securely in-app through Google Play.')) +
+          '</p>';
+
+        footerHtml =
+          (snap.isMandatory ? '' : '<button type="button" class="stitch-btn stitch-btn-secondary" data-upd-later>Later</button>') +
+          (isExternal
+            ? '<button type="button" class="stitch-btn stitch-btn-primary" data-upd-external><span class="material-symbols-outlined text-[18px]">open_in_new</span> View Official Release</button>'
+            : '<button type="button" class="stitch-btn stitch-btn-primary" data-upd-start><span class="material-symbols-outlined text-[18px]">download</span> Update Now</button>');
+      }
+
+      card.innerHTML =
+        '<div class="stitch-modal-handle"></div>' +
+        '<div class="stitch-modal-header" style="padding-top:10px;align-items:center;">' +
+          '<img src="' + ${JSON.stringify(BRAND_LOGO_DATA_URI)} + '" alt="ExpenseTracker" style="width:44px;height:44px;border-radius:14px;object-fit:contain;flex-shrink:0;" />' +
+          '<div style="flex:1;min-width:0;">' +
+            '<h3 class="stitch-modal-title">' + escapeHtml(titleText) + '</h3>' +
+            '<p class="stitch-modal-sub">' + escapeHtml(subText) + '</p>' +
+          '</div>' +
+          (snap.isMandatory && !isDownloading && !isReady
+            ? ''
+            : '<button type="button" class="stitch-btn-icon" data-upd-close aria-label="Close"><span class="material-symbols-outlined text-[18px]">close</span></button>') +
+        '</div>' +
+        '<div class="stitch-modal-body" style="display:flex;flex-direction:column;gap:12px;">' + bodyHtml + '</div>' +
+        '<div class="stitch-modal-footer">' + footerHtml + '</div>';
+
+      var closeBtn = card.querySelector('[data-upd-close]');
+      var minBtn = card.querySelector('[data-upd-minimize]');
+      var laterBtn = card.querySelector('[data-upd-later]');
+      var startBtn = card.querySelector('[data-upd-start]');
+      var installBtn = card.querySelector('[data-upd-install]');
+      var extBtn = card.querySelector('[data-upd-external]');
+
+      function dismissOnly() {
+        if (activeUpdateModal) {
+          var s = activeUpdateModal.shell;
+          activeUpdateModal = null;
+          s.close(false);
+        }
+      }
+
+      if (closeBtn) closeBtn.addEventListener('click', dismissOnly);
+      if (minBtn) minBtn.addEventListener('click', dismissOnly);
+      if (laterBtn) laterBtn.addEventListener('click', function() {
+        dismissOnly();
+        postBridge({ type: 'updates.later', version: newVer });
+      });
+      if (startBtn) startBtn.addEventListener('click', function() {
+        startBtn.disabled = true;
+        startBtn.textContent = 'Starting…';
+        postBridge({ type: 'updates.start', flowType: snap.flowType || 'flexible', version: newVer });
+      });
+      if (installBtn) installBtn.addEventListener('click', function() {
+        installBtn.disabled = true;
+        installBtn.textContent = 'Installing…';
+        postBridge({ type: 'updates.install', version: newVer });
+      });
+      if (extBtn) extBtn.addEventListener('click', function() {
+        dismissOnly();
+        postBridge({ type: 'updates.open_external', storeUrl: snap.storeUrl || '', version: newVer });
+      });
+    }
+
+    window.__stitchUpdateModal = function(snap) {
+      if (activeUpdateModal && activeUpdateModal.card) {
+        renderUpdateModalContent(activeUpdateModal.card, snap);
+        return activeUpdateModal.shell.close;
+      }
+      var shell = createModalShell({
+        sheet: true,
+        dismissible: !(snap && snap.isMandatory && snap.state === 'UPDATE_AVAILABLE'),
+        onDismiss: function() { activeUpdateModal = null; }
+      });
+      var card = document.createElement('div');
+      card.className = 'stitch-modal-card';
+      shell.backdrop.appendChild(card);
+      activeUpdateModal = { shell: shell, card: card };
+      renderUpdateModalContent(card, snap);
+      return shell.close;
+    };
+
+    window.__stitchUpdateModalSync = function(snap) {
+      if (activeUpdateModal && activeUpdateModal.card) {
+        renderUpdateModalContent(activeUpdateModal.card, snap);
+      } else if (snap && (snap.state === 'INSTALL_CONFIRMATION' || snap.state === 'DOWNLOADED')) {
+        window.__stitchUpdateModal(snap);
+      }
+    };
+
     window.__stitchUI = {
       feedback: window.__stitchFeedback,
       alert: window.__stitchAlert,
@@ -1511,6 +2506,8 @@ export function getUiModalsScript(): string {
       datePicker: window.__stitchDatePicker,
       toast: window.__stitchToast,
       penaltyModal: window.__stitchPenaltyModal,
+      addPenaltyRolloverModal: window.__stitchAddPenaltyRolloverModal,
+      updateModal: window.__stitchUpdateModal,
       smsClassification: window.__stitchSmsClassification,
       manualSmsImport: window.__stitchManualSmsImportModal,
       enhanceSelects: window.__stitchEnhanceSelects,

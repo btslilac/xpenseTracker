@@ -68,7 +68,10 @@ export function updateCenterScript(): string {
       window.__stitchUpdateDownloadState = function(stateLabel) {
         if (!btnDownload) return;
         btnDownload.disabled = false;
-        btnDownload.textContent = stateLabel === 'opened' ? 'Opened Installer Link' : 'Download Update';
+        if (stateLabel === 'ready') btnDownload.textContent = 'Install Now';
+        else if (stateLabel === 'downloading') btnDownload.textContent = 'View Download Progress';
+        else if (stateLabel === 'opened') btnDownload.textContent = 'View Official Release';
+        else btnDownload.textContent = 'Update Now';
       };
 
       if (latestRelease) {
@@ -96,8 +99,6 @@ export function updateCenterScript(): string {
 
       if (btnDownload) {
         btnDownload.addEventListener('click', function() {
-          btnDownload.disabled = true;
-          btnDownload.textContent = 'Opening download...';
           var payload = {
             type: 'updates.download',
             version: latestRelease ? latestRelease.version : '',
@@ -108,10 +109,6 @@ export function updateCenterScript(): string {
           else if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
             window.ReactNativeWebView.postMessage(JSON.stringify(payload));
           }
-          setTimeout(function() {
-            btnDownload.disabled = false;
-            btnDownload.textContent = 'Download Update';
-          }, 3000);
         });
       }
 

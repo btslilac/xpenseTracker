@@ -213,7 +213,7 @@ export const profile = `<!DOCTYPE html>
         </div>
         <div class="flex-1 min-w-0">
           <p class="text-[14px] font-bold text-[var(--text-primary)]">Personal Information</p>
-          <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">Name, email, phone &amp; date of birth</p>
+          <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">Identity, currency, payment defaults, goals &amp; security</p>
         </div>
         <span class="material-symbols-outlined text-[20px] text-[var(--text-muted)]">chevron_right</span>
       </button>

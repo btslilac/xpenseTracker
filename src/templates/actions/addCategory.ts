@@ -93,8 +93,8 @@ export const addCategory = `<!DOCTYPE html>
         }
     </style>
 </head>
-<body class="bg-background text-on-background font-body-base antialiased min-h-screen flex flex-col relative selection:bg-primary-fixed selection:text-on-primary-fixed">
-    <header class="bg-white/80 backdrop-blur-lg sticky top-0 w-full z-50 shadow-sm px-5 h-16 flex items-center">
+<body class="bg-background text-on-background font-body-base antialiased min-h-screen pt-16 flex flex-col relative selection:bg-primary-fixed selection:text-on-primary-fixed">
+    <header class="bg-white/80 backdrop-blur-lg fixed top-0 left-0 w-full z-50 shadow-sm px-5 h-16 flex items-center">
         <div class="w-full max-w-xl md:max-w-2xl mx-auto flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <button class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors">
@@ -108,7 +108,7 @@ export const addCategory = `<!DOCTYPE html>
         </div>
     </header>
 
-    <main class="w-full max-w-xl md:max-w-2xl mx-auto flex-1 overflow-y-auto px-container-margin py-gutter pb-[40px] flex flex-col gap-gutter">
+    <main class="w-full max-w-xl md:max-w-2xl mx-auto flex-1 px-container-margin py-gutter pb-[40px] flex flex-col gap-gutter">
         <section class="bg-surface-container-lowest rounded-xl shadow-sm p-card-padding flex flex-col gap-6">
             <div class="flex p-1 bg-surface-container rounded-lg">
                 <button class="flex-1 py-2 px-4 rounded-md font-label-sm text-label-sm transition-all">Expense</button>

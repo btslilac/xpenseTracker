@@ -83,9 +83,9 @@ export const categories = `<!DOCTYPE html>
   body { min-height: max(884px, 100dvh); }
 </style>
 </head>
-<body class="bg-background text-on-background min-h-screen pb-24">
+<body class="bg-background text-on-background min-h-screen pb-24 pt-16">
 <!-- Top App Bar -->
-<header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md docked full-width top-0 sticky z-50 border-b border-gray-200 dark:border-gray-800 shadow-sm flex items-center px-5 h-16 w-full">
+<header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md fixed top-0 left-0 z-50 border-b border-gray-200 dark:border-gray-800 shadow-sm flex items-center px-5 h-16 w-full">
   <div class="w-full max-w-xl md:max-w-4xl mx-auto flex items-center justify-between">
     <div class="flex items-center">
       <button class="text-indigo-900 dark:text-indigo-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors active:opacity-70 p-2 -ml-2 rounded-full mr-3 flex items-center justify-center" onclick="window.__stitchPost({type:'back'})">

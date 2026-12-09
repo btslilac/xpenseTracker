@@ -18,15 +18,15 @@ import type { Account, Transaction } from '../../types'
 
 type ReportViewKey = 'weekly' | 'monthly' | 'yearly'
 
-function getWeekRangeLabel(referenceDate = new Date()) {
+function getWeekRangeLabel(referenceDate = new Date(), weekStartDay: 'monday' | 'sunday' = 'monday') {
   const start = new Date(referenceDate)
   const day = start.getDay()
-  const diff = day === 0 ? -6 : 1 - day
+  const diff = weekStartDay === 'sunday' ? -day : (day === 0 ? -6 : 1 - day)
   start.setDate(start.getDate() + diff)
   const end = new Date(start)
   end.setDate(start.getDate() + 6)
   const fmt = (d: Date) => d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
-  return `${fmt(start)} â€“ ${fmt(end)} ${end.getFullYear()}`
+  return `${fmt(start)} – ${fmt(end)} ${end.getFullYear()}`
 }
 
 function getMonthRangeLabel(referenceDate = new Date()) {
@@ -56,17 +56,18 @@ function computeDeltaPercent(current: number, previous: number): number | null {
 
 export function buildAnalyticsView(account: Account, viewKey: ReportViewKey, anchor: Date = new Date()) {
   const now = new Date()
-  const isCurrent = isSamePeriod(viewKey, anchor, now)
+  const weekStartDay = account.settings.weekStartDay || 'monday'
+  const isCurrent = isSamePeriod(viewKey, anchor, now, weekStartDay)
   const thisWord = isCurrent ? 'this' : 'that'
   const lastWord = isCurrent ? 'last' : 'the prior'
-  const periodRange = getPeriodRange(viewKey, anchor)
+  const periodRange = getPeriodRange(viewKey, anchor, weekStartDay)
   const earliestTime = account.transactions.reduce(
     (min, item) => Math.min(min, new Date(item.date).getTime()),
     Number.POSITIVE_INFINITY,
   )
   const earliestDate = Number.isFinite(earliestTime) ? new Date(earliestTime) : null
   const canGoPrevious = earliestDate
-    ? getPeriodRange(viewKey, earliestDate).start.getTime() < periodRange.start.getTime()
+    ? getPeriodRange(viewKey, earliestDate, weekStartDay).start.getTime() < periodRange.start.getTime()
     : false
   const canGoNext = periodRange.end.getTime() <= now.getTime()
   const currency = account.settings.currency || 'KES'
@@ -303,7 +304,7 @@ export function buildAnalyticsView(account: Account, viewKey: ReportViewKey, anc
     }
   }
 
-  const previousAnchor = shiftPeriodAnchor(viewKey, anchor, -1)
+  const previousAnchor = shiftPeriodAnchor(viewKey, anchor, -1, weekStartDay)
   const transactions = getTransactionsForPeriod(account, viewKey, anchor)
   const previousTransactions = getTransactionsForPeriod(account, viewKey, previousAnchor)
 
@@ -313,7 +314,7 @@ export function buildAnalyticsView(account: Account, viewKey: ReportViewKey, anc
       viewKey: 'weekly',
       periodLabel: 'Week',
       periodTitle: isCurrent ? 'This Week' : 'Selected Week',
-      dateRangeLabel: getWeekRangeLabel(anchor),
+      dateRangeLabel: getWeekRangeLabel(anchor, weekStartDay),
       trendTitle: 'Weekly Daily Breakdown',
       trendSubtitle: 'Mon – Sun expenses vs income',
       transactions,

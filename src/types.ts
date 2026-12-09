@@ -1,10 +1,18 @@
 export type TransactionType = 'expense' | 'income'
 
+export type ReminderFrequency = 'daily' | 'weekly' | 'important_only'
+
 export type NotificationSettings = {
   billReminders: boolean
   weeklyDigest: boolean
   unusualSpendAlerts: boolean
   loanReminders?: boolean
+  monthlySummary?: boolean
+  reminderFrequency?: ReminderFrequency
+  quietHoursEnabled?: boolean
+  quietHoursStart?: string // HH:MM (24h, e.g. '22:00')
+  quietHoursEnd?: string   // HH:MM (24h, e.g. '07:00')
+  snoozedUntil?: string    // ISO timestamp
 }
 
 export type VisualStyle = 'liquid-glass' | 'material-expressive' | 'material'
@@ -19,6 +27,47 @@ export type AppearanceSettings = {
   colorTheme?: ColorThemeId
   reducedMotion?: boolean
   updatedAt?: string
+}
+
+export type NativeDynamicMonetColors = {
+  accent1_100: string
+  accent1_200: string
+  accent1_500: string
+  accent1_600: string
+  accent1_700: string
+  accent1_800: string
+  accent1_900: string
+  accent2_100: string
+  accent2_200: string
+  accent2_500: string
+  accent2_600: string
+  accent2_700: string
+  accent2_900: string
+  accent3_100: string
+  accent3_200: string
+  accent3_600: string
+  accent3_700: string
+  accent3_900: string
+  neutral1_10: string
+  neutral1_50: string
+  neutral1_100: string
+  neutral1_800: string
+  neutral1_900: string
+  neutral1_1000: string
+  neutral2_100: string
+  neutral2_200: string
+  neutral2_400: string
+  neutral2_500: string
+  neutral2_700: string
+  neutral2_800: string
+  neutral2_900: string
+}
+
+export type DynamicColorPayload = {
+  supported: boolean
+  sdkInt?: number
+  reason?: string
+  colors?: NativeDynamicMonetColors
 }
 
 export type SyncMetadata = {
@@ -107,19 +156,44 @@ export type Transaction = {
   recurring: boolean
 }
 
+export type WeekStartDay = 'monday' | 'sunday'
+export type DefaultPaymentMethod = 'MPESA' | 'Cash' | 'Bank' | 'Card'
+
+export type EmergencyContact = {
+  name?: string
+  phone?: string
+  relationship?: string
+}
+
+export type BudgetExpenseClass = 'fixed' | 'flexible'
+
+export type CategoryBudget = {
+  categoryId: string
+  amount: number
+  expenseClass?: BudgetExpenseClass
+  rollover?: boolean
+}
+
 export type UserSettings = {
   fullName: string
   email: string
   avatarDataUrl?: string
   currency: string
+  weekStartDay?: WeekStartDay
+  defaultPaymentMethod?: DefaultPaymentMethod
+  mpesaNumber?: string
+  emergencyContact?: EmergencyContact
   monthlyBudget: number
   budgetConfigured?: boolean
+  budgetAlertThresholds?: number[]
+  budgetCycleStartDay?: number
+  budgetRolloverEnabled?: boolean
   monthlyIncomeGoal: number
   savingsGoal: number
   phoneNumber?: string
   dob?: string
   notifications: NotificationSettings
-  categoryBudgets?: { categoryId: string; amount: number }[]
+  categoryBudgets?: CategoryBudget[]
   appearance?: AppearanceSettings
   lending?: LendingSettings
   smsTransactionDetection?: boolean
@@ -165,6 +239,85 @@ export type LoanStatus =
   | 'cancelled'
   | 'written_off'
 
+export type PenaltyAuditAction = 'applied' | 'modified' | 'waived' | 'ignored' | 'rollover_applied'
+export type RolloverExtension = '1_week' | '1_month'
+export type PenaltyChargeMode = 'fixed' | 'percentage'
+export type PenaltyPercentageBase = 'principal' | 'full_amount'
+
+export type LoanRolloverRecord = {
+  id: string
+  /** Effective date shown on customer-facing statements (YYYY-MM-DD, may be backdated) */
+  effectiveDate: string
+  /** Active due date immediately prior to this rollover (YYYY-MM-DD) */
+  previousDueDate?: string
+  /** New active due date after pushing +1 week or +1 month (YYYY-MM-DD) */
+  newDueDate: string
+  /** Original contractual due date (never altered) (YYYY-MM-DD) */
+  originalDueDate?: string
+  extension: RolloverExtension
+  daysInput: number
+  chargeMode: PenaltyChargeMode
+  percentageBase?: PenaltyPercentageBase
+  rateOrFee: number
+  calculatedPenalty: number
+  calculationSummary: string
+  reason?: string
+  /** Internal audit fields — excluded from customer-facing statements & PDFs */
+  recordedAt: string
+  isBackdated: boolean
+  authorizedBy: string
+}
+
+export type PenaltyAuditEntry = {
+  id: string
+  agreementId: string
+  agreementVersion: number
+  originalDueDate?: string
+  graceDays: number
+  penaltyCommencementDate?: string
+  eligibleBalance: number
+  calculationDate: string
+  /** Customer-facing effective date (YYYY-MM-DD); may be backdated */
+  effectiveDate?: string
+  /** Internal wall-clock timestamp when user entered this penalty (never shown on statements/PDFs) */
+  recordedAt?: string
+  isBackdated?: boolean
+  chargeMode?: PenaltyChargeMode
+  percentageBase?: PenaltyPercentageBase
+  rateOrFee?: number
+  daysInput?: number
+  rolloverExtension?: RolloverExtension
+  newDueDate?: string
+  previousAmount: number
+  appliedAmount: number
+  action: PenaltyAuditAction
+  reason?: string
+  authorizedBy: string
+  policyVersion: number
+  createdAt: string
+}
+
+export type LoanRenewalRecord = {
+  version: number
+  renewedAt: string
+  effectiveDate: string
+  previousDueDate?: string
+  newDueDate: string
+  originalDueDate?: string
+  previousPrincipal: number
+  remainingPrincipalAtRenewal: number
+  remainingInterestAtRenewal: number
+  accruedPenaltyAtRenewal: number
+  waivedPenaltyAmount: number
+  waiverReason?: string
+  additionalInterestAmount: number
+  revisedFrequency: RepaymentFrequency
+  notes?: string
+  confirmationMode: 'single_party_record'
+  authorizedBy: string
+  policyVersion: number
+}
+
 export type LoanAgreement = {
   id: string
   userId: string
@@ -178,6 +331,7 @@ export type LoanAgreement = {
   principalAmount: number
   currencyCode: string
   agreementDate: string
+  originalDueDate?: string
   dueDate?: string
   repaymentFrequency: RepaymentFrequency
   interestType: InterestType
@@ -188,6 +342,15 @@ export type LoanAgreement = {
   penaltyRate?: number
   penaltyAmount?: number
   penaltyGraceDays?: number
+  rolloverEnabled?: boolean
+  renewalEnabled?: boolean
+  policyVersion?: number
+  agreementVersion?: number
+  rolloverHistory?: LoanRolloverRecord[]
+  renewalHistory?: LoanRenewalRecord[]
+  penaltyAuditLog?: PenaltyAuditEntry[]
+  penaltyDismissedAt?: string
+  penaltyDismissedAmount?: number
   notes?: string
   status: LoanStatus
   createdAt: string
@@ -244,6 +407,10 @@ export type LendingProfile = {
   officeAddress?: string
   businessIdentifier?: string
   logoPath?: string
+  defaultGracePeriodDays?: number
+  rolloverEnabled?: boolean
+  renewalEnabled?: boolean
+  policyVersion?: number
   createdAt: string
   updatedAt: string
 }

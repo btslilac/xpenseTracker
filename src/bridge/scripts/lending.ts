@@ -494,6 +494,14 @@ export function createAgreementScript(): string {
         inputDate.value = new Date().toISOString().split('T')[0];
       }
 
+      var selectMethod = document.getElementById('select-payment-method');
+      if (selectMethod && data.defaultPaymentMethod) {
+        var methodMap = { MPESA: 'MPESA', Cash: 'Cash', Bank: 'Bank Transfer', Card: 'Card' };
+        var mapped = methodMap[data.defaultPaymentMethod] || 'MPESA';
+        selectMethod.value = mapped;
+        if (window.__stitchSyncSelectUI) window.__stitchSyncSelectUI(selectMethod);
+      }
+
       if (inputCurrency && data.currency) {
         inputCurrency.value = data.currency;
       }
@@ -717,34 +725,56 @@ export function createAgreementScript(): string {
         });
       });
 
-      var penaltyRadios = document.querySelectorAll('input[name="penaltyType"]');
-      var fieldPenaltyConfig = document.getElementById('field-penalty-config');
-      var labelPenaltyRate = document.getElementById('label-penalty-rate');
-      var inputPenaltyRate = document.getElementById('input-penalty-rate');
-      var inputPenaltyGrace = document.getElementById('input-penalty-grace');
+      var defaultGraceFromProfile = (!data.editAgreement && data.profilePolicy && data.profilePolicy.rolloverEnabled)
+        ? (Number(data.profilePolicy.defaultGracePeriodDays) || 0)
+        : 0;
+      var penaltyRuleState = {
+        penaltyType: (data.editAgreement && data.editAgreement.penaltyType) || 'none',
+        penaltyRate: Number((data.editAgreement && data.editAgreement.penaltyRate) || 0),
+        penaltyGraceDays: data.editAgreement ? Number(data.editAgreement.penaltyGraceDays || 0) : defaultGraceFromProfile,
+      };
+      var penaltyRuleSummary = document.getElementById('penalty-rule-summary');
+      var btnConfigPenalty = document.getElementById('btn-configure-penalty-rule');
+      var btnConfigPenaltyLabel = document.getElementById('btn-configure-penalty-label');
 
-      penaltyRadios.forEach(function(pr) {
-        pr.addEventListener('change', function() {
-          if (!fieldPenaltyConfig) return;
-          if (pr.value === 'none') {
-            fieldPenaltyConfig.classList.add('hidden');
-          } else {
-            fieldPenaltyConfig.classList.remove('hidden');
-            if (labelPenaltyRate) {
-              if (pr.value === 'percentage') {
-                labelPenaltyRate.textContent = "Percentage Rate (%) *";
-                if (inputPenaltyRate) inputPenaltyRate.placeholder = "5";
-              } else if (pr.value === 'daily') {
-                labelPenaltyRate.textContent = "Daily Late Fee (Amount) *";
-                if (inputPenaltyRate) inputPenaltyRate.placeholder = "50";
-              } else {
-                labelPenaltyRate.textContent = "Fixed Late Fee *";
-                if (inputPenaltyRate) inputPenaltyRate.placeholder = "500";
+      function syncPenaltyRuleCard() {
+        var cur = (data.currency === 'KES' || !data.currency) ? 'KSh' : data.currency;
+        var summaryText = 'No late penalty configured';
+        var hasRule = penaltyRuleState.penaltyType && penaltyRuleState.penaltyType !== 'none';
+        if (penaltyRuleState.penaltyType === 'fixed') {
+          summaryText = 'Fixed ' + cur + ' ' + penaltyRuleState.penaltyRate + ' · ' + penaltyRuleState.penaltyGraceDays + 'd grace';
+        } else if (penaltyRuleState.penaltyType === 'percentage') {
+          summaryText = penaltyRuleState.penaltyRate + '% of unpaid principal · ' + penaltyRuleState.penaltyGraceDays + 'd grace';
+        } else if (penaltyRuleState.penaltyType === 'daily') {
+          summaryText = cur + ' ' + penaltyRuleState.penaltyRate + '/day overdue · ' + penaltyRuleState.penaltyGraceDays + 'd grace';
+        }
+        if (penaltyRuleSummary) penaltyRuleSummary.textContent = summaryText;
+        if (btnConfigPenaltyLabel) btnConfigPenaltyLabel.textContent = hasRule ? 'Edit Rule' : 'Add Rule';
+      }
+      syncPenaltyRuleCard();
+
+      if (btnConfigPenalty) {
+        btnConfigPenalty.addEventListener('click', function() {
+          if (window.__stitchPenaltyModal) {
+            window.__stitchPenaltyModal({
+              mode: 'rule',
+              title: penaltyRuleState.penaltyType === 'none' ? 'Add Late Payment Penalty Rule' : 'Edit Late Payment Penalty Rule',
+              agreement: {
+                penaltyType: penaltyRuleState.penaltyType,
+                penaltyRate: penaltyRuleState.penaltyRate,
+                penaltyGraceDays: penaltyRuleState.penaltyGraceDays,
+                currency: (data.currency === 'KES' || !data.currency) ? 'KSh' : data.currency,
+              },
+              onSave: function(rule) {
+                penaltyRuleState.penaltyType = rule.penaltyType || 'none';
+                penaltyRuleState.penaltyRate = Number(rule.penaltyRate) || 0;
+                penaltyRuleState.penaltyGraceDays = Number(rule.penaltyGraceDays) || 0;
+                syncPenaltyRuleCard();
               }
-            }
+            });
           }
         });
-      });
+      }
 
       if (form) {
         var isSubmitting = false;
@@ -782,14 +812,9 @@ export function createAgreementScript(): string {
             var interestPeriod = (selectInterestPeriod && selectInterestPeriod.value) || 'per_month';
             var notes = String((inputNotes && inputNotes.value) || '').trim();
 
-            var selectedPenalty = document.querySelector('input[name="penaltyType"]:checked');
-            var penaltyType = currentMode === 'formal' && selectedPenalty ? selectedPenalty.value : 'none';
-            var pRate = currentMode === 'formal'
-              ? (window.__stitchParseNumeric ? window.__stitchParseNumeric((inputPenaltyRate || {}).value) : Number(String((inputPenaltyRate || {}).value || 0).replace(/,/g, '')))
-              : 0;
-            var pGrace = currentMode === 'formal'
-              ? (window.__stitchParseNumeric ? window.__stitchParseNumeric((inputPenaltyGrace || {}).value) : Number(String((inputPenaltyGrace || {}).value || 0).replace(/,/g, '')))
-              : 0;
+            var penaltyType = currentMode === 'formal' ? (penaltyRuleState.penaltyType || 'none') : 'none';
+            var pRate = currentMode === 'formal' ? (Number(penaltyRuleState.penaltyRate) || 0) : 0;
+            var pGrace = currentMode === 'formal' ? (Number(penaltyRuleState.penaltyGraceDays) || 0) : 0;
 
             if (!name) {
               showAlert(
@@ -899,6 +924,7 @@ export function agreementDetailsScript(): string {
       var badgePen = document.getElementById('penalty-rule-badge');
       var accruedPen = document.getElementById('label-accrued-penalty');
       var unpaidPen = document.getElementById('label-unpaid-penalty');
+      var btnAddPen = document.getElementById('btn-add-penalty');
       var btnAdjustPen = document.getElementById('btn-adjust-penalty');
 
       var dateAgr = document.getElementById('date-agreed');
@@ -946,26 +972,34 @@ export function agreementDetailsScript(): string {
 
       var hasAssessedPenalty = Number(agr.penaltyAmount) > 0;
       var hasSuggestedPenalty = Number(agr.suggestedPenalty) > 0;
+      var hasActiveSuggestion = Boolean(agr.hasActivePenaltySuggestion) || (!hasAssessedPenalty && hasSuggestedPenalty && Number(agr.penaltyDismissedAmount) !== Number(agr.suggestedPenalty));
 
       if (accruedPen) {
         if (hasAssessedPenalty) {
           accruedPen.textContent = agr.penaltyFormatted || 'KSh 0';
-        } else if (hasSuggestedPenalty) {
+        } else if (hasActiveSuggestion) {
           accruedPen.textContent = 'None applied (Suggested: ' + (agr.suggestedPenaltyFormatted || 'KSh 0') + ')';
+        } else if (hasSuggestedPenalty && agr.penaltyDismissedAt) {
+          accruedPen.textContent = 'Suggestion ignored (' + (agr.suggestedPenaltyFormatted || 'KSh 0') + ')';
+        } else if (agr.isInGracePeriod && agr.penaltyCommencementFormatted) {
+          accruedPen.textContent = 'In grace period (starts ' + agr.penaltyCommencementFormatted + ')';
         } else {
           accruedPen.textContent = 'None applied';
         }
       }
       if (unpaidPen) unpaidPen.textContent = agr.remainingPenaltyFormatted || 'KSh 0';
 
+      if (btnAddPen && agr.isSettled) {
+        btnAddPen.classList.add('hidden');
+      }
       if (btnAdjustPen) {
-        if (!hasAssessedPenalty && hasSuggestedPenalty) {
-          btnAdjustPen.innerHTML = '<span class="material-symbols-outlined text-[15px]">gavel</span>Assess Penalty';
-          btnAdjustPen.className = 'py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold active:scale-95 transition-all shadow-sm flex items-center gap-1';
+        if (hasActiveSuggestion) {
+          btnAdjustPen.innerHTML = '<span class="material-symbols-outlined text-[15px]">gavel</span>Assess';
+          btnAdjustPen.className = 'py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold active:scale-95 transition-all shadow-sm flex items-center justify-center gap-1';
         } else if (hasAssessedPenalty) {
           btnAdjustPen.innerHTML = '<span class="material-symbols-outlined text-[15px]">tune</span>Adjust';
         } else {
-          btnAdjustPen.innerHTML = '<span class="material-symbols-outlined text-[15px]">add</span>Assess';
+          btnAdjustPen.innerHTML = '<span class="material-symbols-outlined text-[15px]">tune</span>Rule';
         }
       }
       if (badgePen) {
@@ -982,6 +1016,133 @@ export function agreementDetailsScript(): string {
       if (dateAgr) dateAgr.textContent = agr.agreementDateFormatted || '-';
       if (dateDue) dateDue.textContent = agr.dueDateFormatted || '-';
       if (textFreq) textFreq.textContent = agr.frequency || '-';
+
+      // Rollover / Renewal lifecycle metadata strip
+      var metaStrip = document.getElementById('lifecycle-meta-strip');
+      var origWrap = document.getElementById('original-due-wrap');
+      var origDueEl = document.getElementById('date-original-due');
+      var graceWrap = document.getElementById('grace-schedule-wrap');
+      var penStartEl = document.getElementById('date-penalty-start');
+      var verBadge = document.getElementById('agreement-version-badge');
+      var dueHeading = document.getElementById('label-due-heading');
+      var showMeta = false;
+      var rollHistory = Array.isArray(agr.rolloverHistory) ? agr.rolloverHistory : [];
+      if (agr.originalDueDateFormatted && agr.originalDueDateFormatted !== agr.dueDateFormatted && (Number(agr.agreementVersion) > 1 || rollHistory.length > 0)) {
+        if (dueHeading) dueHeading.textContent = Number(agr.agreementVersion) > 1 ? 'Renewed Due Date' : 'Rolled-Over Due Date';
+        if (origDueEl) origDueEl.textContent = agr.originalDueDateFormatted;
+        if (origWrap) origWrap.classList.remove('hidden');
+        showMeta = true;
+      }
+      if (Number(agr.penaltyGraceDays) > 0 && agr.penaltyCommencementFormatted && agr.agreementCategory === 'formal') {
+        if (penStartEl) penStartEl.textContent = agr.penaltyCommencementFormatted + ' (' + agr.penaltyGraceDays + 'd grace)';
+        if (graceWrap) graceWrap.classList.remove('hidden');
+        showMeta = true;
+      }
+      if (Number(agr.agreementVersion) > 1 && verBadge) {
+        verBadge.textContent = 'Version ' + agr.agreementVersion;
+        verBadge.classList.remove('hidden');
+        showMeta = true;
+      }
+      if (showMeta && metaStrip) metaStrip.classList.remove('hidden');
+
+      // Renew Agreement CTA (shown only when enabled and agreement is formal & unsettled)
+      var btnRenew = document.getElementById('btn-renew-agreement');
+      if (btnRenew && agr.canRenew) {
+        btnRenew.classList.remove('hidden');
+        btnRenew.addEventListener('click', function() {
+          if (window.__stitchRenewalModal) {
+            window.__stitchRenewalModal({
+              agreement: agr,
+              onConfirm: function(proposal) {
+                if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                  window.ReactNativeWebView.postMessage(JSON.stringify({
+                    type: 'lending.agreement.renew',
+                    id: agr.id,
+                    newDueDate: proposal.newDueDate,
+                    revisedFrequency: proposal.revisedFrequency,
+                    additionalInterestAmount: proposal.additionalInterestAmount,
+                    waivedPenaltyAmount: proposal.waivedPenaltyAmount,
+                    waiverReason: proposal.waiverReason,
+                    notes: proposal.notes,
+                  }));
+                }
+              }
+            });
+          }
+        });
+      }
+
+      // Render Rollover History if present
+      var rollSec = document.getElementById('rollover-history-section');
+      var rollCount = document.getElementById('rollover-history-count');
+      var rollList = document.getElementById('rollover-history-list');
+      if (rollHistory.length > 0 && rollSec && rollList) {
+        rollSec.classList.remove('hidden');
+        if (rollCount) rollCount.textContent = rollHistory.length + (rollHistory.length === 1 ? ' rollover' : ' rollovers');
+        rollList.innerHTML = rollHistory.slice().reverse().map(function(rec) {
+          var backdateNote = rec.isBackdated
+            ? '<div class="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">Internal Audit: Backdated entry (logged ' + escapeHtml(rec.recordedAtFormatted || '') + ' — hidden from statement)</div>'
+            : '';
+          return '<div class="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex flex-col gap-1">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="font-bold text-slate-800 dark:text-slate-100">+' + escapeHtml(rec.calculatedPenaltyFormatted || 'KSh 0') + ' &bull; ' + escapeHtml(rec.extensionLabel || '+1 Week') + '</span>' +
+              '<span class="text-[10px] text-slate-400 shrink-0">' + escapeHtml(rec.effectiveDateFormatted || '') + '</span>' +
+            '</div>' +
+            '<div class="text-[11px] text-slate-500 dark:text-slate-400">Due: ' + escapeHtml(rec.previousDueDateFormatted || '-') + ' &rarr; <strong class="text-slate-800 dark:text-slate-200">' + escapeHtml(rec.newDueDateFormatted || '-') + '</strong></div>' +
+            '<div class="text-[11px] text-slate-500 dark:text-slate-400">' + escapeHtml(rec.calculationSummary || '') + '</div>' +
+            (rec.reason ? '<div class="text-[11px] text-slate-500 dark:text-slate-400 italic">' + escapeHtml(rec.reason) + '</div>' : '') +
+            backdateNote +
+          '</div>';
+        }).join('');
+      }
+
+      // Render Renewal History if present
+      var renHistory = Array.isArray(agr.renewalHistory) ? agr.renewalHistory : [];
+      var renSec = document.getElementById('renewal-history-section');
+      var renCount = document.getElementById('renewal-history-count');
+      var renList = document.getElementById('renewal-history-list');
+      if (renHistory.length > 0 && renSec && renList) {
+        renSec.classList.remove('hidden');
+        if (renCount) renCount.textContent = renHistory.length + (renHistory.length === 1 ? ' renewal' : ' renewals');
+        renList.innerHTML = renHistory.slice().reverse().map(function(rec) {
+          var extras = [];
+          if (rec.additionalInterestFormatted) extras.push('+' + rec.additionalInterestFormatted + ' interest');
+          if (rec.waivedPenaltyFormatted) extras.push('Waived ' + rec.waivedPenaltyFormatted + (rec.waiverReason ? ' (' + rec.waiverReason + ')' : ''));
+          return '<div class="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex flex-col gap-1">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="font-bold text-slate-800 dark:text-slate-100">Version ' + rec.version + ' &bull; New Due: ' + (rec.newDueDateFormatted || '-') + '</span>' +
+              '<span class="text-[10px] text-slate-400">' + (rec.renewedAtFormatted || '') + '</span>' +
+            '</div>' +
+            '<div class="text-[11px] text-slate-500 dark:text-slate-400">Prior due: ' + (rec.previousDueDateFormatted || '-') + ' &bull; Principal at renewal: ' + (rec.remainingPrincipalFormatted || '-') + '</div>' +
+            (extras.length ? '<div class="text-[11px] text-amber-600 dark:text-amber-400 font-medium">' + extras.join(' &bull; ') + '</div>' : '') +
+            (rec.notes ? '<div class="text-[11px] text-slate-500 dark:text-slate-400 italic">' + rec.notes + '</div>' : '') +
+          '</div>';
+        }).join('');
+      }
+
+      // Render Penalty Audit Trail if present
+      var auditList = Array.isArray(agr.penaltyAuditLog) ? agr.penaltyAuditLog : [];
+      var auditSec = document.getElementById('penalty-audit-section');
+      var auditCount = document.getElementById('penalty-audit-count');
+      var auditContainer = document.getElementById('penalty-audit-list');
+      if (auditList.length > 0 && auditSec && auditContainer) {
+        auditSec.classList.remove('hidden');
+        if (auditCount) auditCount.textContent = auditList.length + (auditList.length === 1 ? ' event' : ' events');
+        auditContainer.innerHTML = auditList.map(function(ev) {
+          var verb = ev.action === 'rollover_applied' ? 'Penalty + Rollover' : ev.action === 'applied' ? 'Applied' : ev.action === 'waived' ? 'Waived / Reduced' : ev.action === 'ignored' ? 'Suggestion Ignored' : 'Modified';
+          var backdateLine = ev.isBackdated
+            ? '<span class="text-[10px] text-amber-600 dark:text-amber-400 block font-semibold">Effective: ' + escapeHtml(ev.effectiveDateFormatted || ev.calculationDate || '') + ' &bull; Logged: ' + escapeHtml(ev.recordedAtFormatted || ev.createdAtFormatted || '') + ' (private audit)</span>'
+            : '';
+          return '<div class="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<span class="font-bold text-slate-800 dark:text-slate-100 block">' + verb + ' &bull; ' + (ev.appliedFormatted || 'KSh 0') + '</span>' +
+              (ev.reason ? '<span class="text-[10px] text-slate-500 dark:text-slate-400 block truncate">' + escapeHtml(ev.reason) + '</span>' : '') +
+              backdateLine +
+            '</div>' +
+            '<span class="text-[10px] text-slate-400 shrink-0">' + (ev.createdAtFormatted || '') + '</span>' +
+          '</div>';
+        }).join('');
+      }
 
       if (countEl) countEl.textContent = payments.length + (payments.length === 1 ? ' payment' : ' payments');
 
@@ -1008,27 +1169,84 @@ export function agreementDetailsScript(): string {
         });
       }
 
-      if (btnAdjustPen) {
-        btnAdjustPen.addEventListener('click', function() {
-          if (window.__stitchPenaltyModal) {
-            window.__stitchPenaltyModal({
+      function openManualPenaltyModal(prefillAmount) {
+        if (!window.__stitchPenaltyModal) return;
+        window.__stitchPenaltyModal({
+          agreement: agr,
+          initialManualAmount: prefillAmount,
+          title: prefillAmount !== undefined ? 'Modify Suggested Penalty' : 'Late Payment Penalty',
+          onSave: function(penaltyData) {
+            if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+              window.ReactNativeWebView.postMessage(JSON.stringify({
+                type: 'lending.penalty.update',
+                id: agr.id,
+                penaltyType: penaltyData.penaltyType,
+                penaltyRate: penaltyData.penaltyRate,
+                penaltyGraceDays: penaltyData.penaltyGraceDays,
+                penaltyAmount: penaltyData.penaltyAmount,
+                reason: penaltyData.reason || '',
+              }));
+            }
+          }
+        });
+      }
+
+      if (btnAddPen) {
+        btnAddPen.addEventListener('click', function() {
+          if (window.__stitchAddPenaltyRolloverModal) {
+            window.__stitchAddPenaltyRolloverModal({
               agreement: agr,
-              onSave: function(penaltyData) {
+              onConfirm: function(res) {
                 if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
                   window.ReactNativeWebView.postMessage(JSON.stringify({
-                    type: 'lending.penalty.update',
+                    type: 'lending.penalty.rollover.add',
                     id: agr.id,
-                    penaltyType: penaltyData.penaltyType,
-                    penaltyRate: penaltyData.penaltyRate,
-                    penaltyGraceDays: penaltyData.penaltyGraceDays,
-                    penaltyAmount: penaltyData.penaltyAmount,
+                    chargeMode: res.chargeMode,
+                    percentageBase: res.percentageBase,
+                    rateOrFee: res.rateOrFee,
+                    daysInput: res.daysInput,
+                    extension: res.extension,
+                    effectiveDate: res.effectiveDate,
+                    reason: res.reason,
                   }));
                 }
-                var showAlert = window.__stitchAlert;
-                if (showAlert) showAlert('Penalty terms updated.');
               }
             });
           }
+        });
+      }
+
+      if (btnAdjustPen) {
+        btnAdjustPen.addEventListener('click', function() {
+          // When a suggested penalty is available and not yet assessed, trigger the 3-way decision popup
+          if (!hasAssessedPenalty && hasSuggestedPenalty && window.__stitchPenaltySuggestionModal) {
+            window.__stitchPenaltySuggestionModal({
+              agreement: agr,
+              onApply: function(suggestedAmt) {
+                if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                  window.ReactNativeWebView.postMessage(JSON.stringify({
+                    type: 'lending.penalty.apply',
+                    id: agr.id,
+                    amount: suggestedAmt,
+                  }));
+                }
+              },
+              onModify: function() {
+                openManualPenaltyModal(Number(agr.suggestedPenalty) || 0);
+              },
+              onIgnore: function(suggestedAmt) {
+                if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                  window.ReactNativeWebView.postMessage(JSON.stringify({
+                    type: 'lending.penalty.ignore',
+                    id: agr.id,
+                    suggestedAmount: suggestedAmt,
+                  }));
+                }
+              },
+            });
+            return;
+          }
+          openManualPenaltyModal(undefined);
         });
       }
 
@@ -1047,13 +1265,32 @@ export function agreementDetailsScript(): string {
       if (btnStatement) {
         btnStatement.addEventListener('click', function() {
           var showFeedback = window.__stitchFeedback || window.__stitchAlert;
+          var rolloverLine = rollHistory.length > 0
+            ? ('\\nRollovers Applied: ' + rollHistory.length + ' (Original Due: ' + (agr.originalDueDateFormatted || '-') + ' -> Current Due: ' + (agr.dueDateFormatted || '-') + ')')
+            : ('\\nDue Date: ' + (agr.dueDateFormatted || '-'));
           if (showFeedback) {
             showFeedback({
               variant: 'info',
+              icon: 'picture_as_pdf',
               title: 'Agreement Statement',
               subtitle: (agr.reference || '') + ' • ' + (agr.counterparty || ''),
-              message: 'Principal: ' + (agr.principalFormatted || '-') + '\\nInterest: ' + (agr.interestFormatted || '0') + '\\nPenalties: ' + (agr.penaltyFormatted || '0') + '\\nTotal Paid: ' + (agr.totalPaidFormatted || '0') + '\\nRemaining Balance: ' + (agr.remainingFormatted || '0'),
-              primaryLabel: 'Close'
+              message:
+                'Principal: ' + (agr.principalFormatted || '-') +
+                '\\nInterest: ' + (agr.interestFormatted || '0') +
+                '\\nPenalties: ' + (agr.penaltyFormatted || '0') +
+                '\\nTotal Paid: ' + (agr.totalPaidFormatted || '0') +
+                '\\nRemaining Balance: ' + (agr.remainingFormatted || '0') +
+                rolloverLine,
+              primaryLabel: 'Download A4 PDF',
+              secondaryLabel: 'Close',
+              onPrimary: function() {
+                if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                  window.ReactNativeWebView.postMessage(JSON.stringify({
+                    type: 'lending.statement.pdf',
+                    id: agr.id
+                  }));
+                }
+              }
             });
           }
         });
@@ -1183,6 +1420,14 @@ export function recordPaymentScript(): string {
 
       if (inputDate) {
         inputDate.value = new Date().toISOString().split('T')[0];
+      }
+
+      var selectMethod = document.getElementById('select-payment-method');
+      if (selectMethod && data.defaultPaymentMethod) {
+        var methodMap = { MPESA: 'MPESA', Cash: 'Cash', Bank: 'Bank Transfer', Card: 'Card' };
+        var mapped = methodMap[data.defaultPaymentMethod] || 'MPESA';
+        selectMethod.value = mapped;
+        if (window.__stitchSyncSelectUI) window.__stitchSyncSelectUI(selectMethod);
       }
 
       if (labelCounterparty) labelCounterparty.textContent = (data.direction === 'lent' ? 'Borrower: ' : 'Lender: ') + (data.counterparty || '-');
@@ -1384,7 +1629,14 @@ export function lendingProfileScript(): string {
       var inputEmail = document.getElementById('input-email');
       var inputAddress = document.getElementById('input-address');
       var inputTax = document.getElementById('input-tax-id');
+      var inputGraceDays = document.getElementById('input-grace-days');
+      var btnRolloverRenewal = document.getElementById('btn-open-rollover-renewal');
+      var rrBadge = document.getElementById('rollover-renewal-badge');
+      var rrDesc = document.getElementById('rollover-renewal-desc');
       var form = document.getElementById('lending-profile-form');
+
+      var rolloverEnabled = Boolean(data.rolloverEnabled);
+      var renewalEnabled = Boolean(data.renewalEnabled);
 
       if (inputOwner) inputOwner.value = data.ownerName || '';
       if (inputCompany) inputCompany.value = data.companyName || '';
@@ -1392,6 +1644,66 @@ export function lendingProfileScript(): string {
       if (inputEmail) inputEmail.value = data.emailAddress || '';
       if (inputAddress) inputAddress.value = data.officeAddress || '';
       if (inputTax) inputTax.value = data.businessIdentifier || '';
+      if (inputGraceDays) inputGraceDays.value = String(Number(data.defaultGracePeriodDays) || 0);
+
+      function syncPolicySummaryUI() {
+        var gDays = Math.max(0, parseInt(String((inputGraceDays && inputGraceDays.value) || '0'), 10) || 0);
+        if (rrBadge) {
+          if (rolloverEnabled && renewalEnabled) {
+            rrBadge.textContent = 'Rollover + Renewal';
+            rrBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--primary-container)] text-[var(--on-primary-container)]';
+          } else if (rolloverEnabled) {
+            rrBadge.textContent = 'Rollover Only';
+            rrBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--primary-container)] text-[var(--on-primary-container)]';
+          } else if (renewalEnabled) {
+            rrBadge.textContent = 'Renewal Only';
+            rrBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--primary-container)] text-[var(--on-primary-container)]';
+          } else {
+            rrBadge.textContent = 'Standard';
+            rrBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--surface-container)] text-[var(--text-secondary)]';
+          }
+        }
+        if (rrDesc) {
+          if (rolloverEnabled && renewalEnabled) {
+            rrDesc.textContent = gDays + '-day grace rollover applies first; explicit renewal is also enabled.';
+          } else if (rolloverEnabled) {
+            rrDesc.textContent = gDays + '-day grace period extends penalty commencement without altering due dates.';
+          } else if (renewalEnabled) {
+            rrDesc.textContent = 'Standard penalty timing; formal agreement renewal is enabled.';
+          } else {
+            rrDesc.textContent = 'Both disabled — existing lending & penalty behaviour preserved.';
+          }
+        }
+      }
+
+      syncPolicySummaryUI();
+      if (inputGraceDays) inputGraceDays.addEventListener('input', syncPolicySummaryUI);
+
+      if (btnRolloverRenewal) {
+        btnRolloverRenewal.addEventListener('click', function() {
+          var gDays = Math.max(0, parseInt(String((inputGraceDays && inputGraceDays.value) || '0'), 10) || 0);
+          if (window.__stitchRolloverRenewalModal) {
+            window.__stitchRolloverRenewalModal({
+              defaultGracePeriodDays: gDays,
+              rolloverEnabled: rolloverEnabled,
+              renewalEnabled: renewalEnabled,
+              onSave: function(policy) {
+                rolloverEnabled = Boolean(policy.rolloverEnabled);
+                renewalEnabled = Boolean(policy.renewalEnabled);
+                syncPolicySummaryUI();
+                if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                  window.ReactNativeWebView.postMessage(JSON.stringify({
+                    type: 'lending.profile.policy.save',
+                    defaultGracePeriodDays: gDays,
+                    rolloverEnabled: rolloverEnabled,
+                    renewalEnabled: renewalEnabled,
+                  }));
+                }
+              }
+            });
+          }
+        });
+      }
 
       function updateTypeUI() {
         if (profileType === 'individual') {
@@ -1448,6 +1760,9 @@ export function lendingProfileScript(): string {
               emailAddress: email,
               officeAddress: address,
               businessIdentifier: tax,
+              defaultGracePeriodDays: Math.max(0, parseInt(String((inputGraceDays && inputGraceDays.value) || '0'), 10) || 0),
+              rolloverEnabled: rolloverEnabled,
+              renewalEnabled: renewalEnabled,
             }));
           }
         });

@@ -207,45 +207,24 @@ tailwind.config = {
           </div>
         </div>
 
-        <!-- Late Payment Penalty Settings (Formal Mode Only) -->
+        <!-- Late Payment Penalty Rule (Formal Mode Only — Shared Custom Modal) -->
         <div id="card-penalty-terms" class="theme-card p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3 hidden">
-          <div class="flex items-center justify-between">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Late Payment Penalty</h2>
-            <span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">Waterfall Priority #1</span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <label class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-2 cursor-pointer bg-slate-50 dark:bg-slate-900/40">
-              <input type="radio" name="penaltyType" value="none" checked class="text-indigo-600 focus:ring-indigo-500"/>
-              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">No Penalty</span>
-            </label>
-            <label class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-2 cursor-pointer bg-slate-50 dark:bg-slate-900/40">
-              <input type="radio" name="penaltyType" value="fixed" class="text-indigo-600 focus:ring-indigo-500"/>
-              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Fixed Late Fee</span>
-            </label>
-            <label class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-2 cursor-pointer bg-slate-50 dark:bg-slate-900/40">
-              <input type="radio" name="penaltyType" value="percentage" class="text-indigo-600 focus:ring-indigo-500"/>
-              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">% of Principal</span>
-            </label>
-            <label class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-2 cursor-pointer bg-slate-50 dark:bg-slate-900/40">
-              <input type="radio" name="penaltyType" value="daily" class="text-indigo-600 focus:ring-indigo-500"/>
-              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Daily Late Fee</span>
-            </label>
-          </div>
-
-          <div id="field-penalty-config" class="hidden flex flex-col gap-3 pt-1">
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label id="label-penalty-rate" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Fee / Rate *</label>
-                <input id="input-penalty-rate" type="text" inputmode="decimal" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-[var(--fin-warning-bg)] text-[var(--fin-warning)] flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[19px]">gavel</span>
               </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Grace Period (Days)</label>
-                <input id="input-penalty-grace" type="text" inputmode="decimal" value="0" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+              <div class="min-w-0">
+                <h2 class="text-xs font-bold text-[var(--text-primary)]">Late Payment Penalty Rule</h2>
+                <p id="penalty-rule-summary" class="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">No penalty configured</p>
               </div>
             </div>
-            <p class="text-[10px] text-slate-400">Grace period allows days after due date before the penalty starts calculating.</p>
+            <button id="btn-configure-penalty-rule" type="button" class="shrink-0 py-2 px-3.5 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] border border-[var(--border-subtle)] text-xs font-bold active:scale-95 transition-transform flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px]">add_circle</span>
+              <span id="btn-configure-penalty-label">Add Rule</span>
+            </button>
           </div>
+          <p class="text-[10.5px] text-[var(--text-muted)]">Waterfall Priority #1 &bull; Penalties only apply past the due date and configured grace period.</p>
         </div>
 
         <!-- Notes & Reference -->

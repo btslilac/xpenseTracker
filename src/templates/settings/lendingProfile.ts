@@ -92,6 +92,31 @@ tailwind.config = {
         <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Tax / Business ID (Optional)</label>
         <input id="input-tax-id" type="text" placeholder="e.g. P051234567Z" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
       </div>
+
+      <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60">
+        <label for="input-grace-days" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Default Grace Period (Calendar Days)</label>
+        <input id="input-grace-days" type="number" min="0" max="90" inputmode="numeric" value="0" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Penalty-free calendar days after a formal agreement&#39;s original due date. Used by Rollover when enabled.</p>
+      </div>
+    </div>
+
+    <!-- Rollover & Renewal Unified Policy Setting -->
+    <div class="theme-card p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between gap-3">
+      <div class="flex items-start gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]">autorenew</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-xs font-bold text-slate-900 dark:text-slate-100">Rollover &amp; Renewal</h2>
+            <span id="rollover-renewal-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--surface-container)] text-[var(--text-secondary)]">Standard</span>
+          </div>
+          <p id="rollover-renewal-desc" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">Configure grace-period rollover and formal loan renewal policies.</p>
+        </div>
+      </div>
+      <button id="btn-open-rollover-renewal" type="button" class="shrink-0 py-2 px-3.5 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold active:scale-95 transition-transform shadow-sm">
+        Configure
+      </button>
     </div>
 
     <!-- Save Details Button -->

@@ -319,22 +319,6 @@ export const appearance = `<!DOCTYPE html>
           Personal Finance
         </h2>
         <div class="m3-group-list">
-          <button id="btn-currency-picker" type="button" class="m3-group-row">
-            <div class="flex items-center gap-3.5 min-w-0 flex-1">
-              <div class="m3-icon-tile tile-income">
-                <span class="material-symbols-outlined text-[21px]">payments</span>
-              </div>
-              <div class="min-w-0 flex-1">
-                <p class="text-[14px] font-bold leading-tight">Preferred Currency</p>
-                <p id="currency-active-desc" class="text-xs text-[var(--text-secondary)] mt-0.5">KES &mdash; Kenyan Shilling</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span id="currency-code-pill" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[var(--surface-container-high)]">KES</span>
-              <span class="material-symbols-outlined text-[var(--text-muted)] text-[20px]">chevron_right</span>
-            </div>
-          </button>
-
           <button type="button" data-stitch-route="budget" class="m3-group-row">
             <div class="flex items-center gap-3.5 min-w-0 flex-1">
               <div class="m3-icon-tile">

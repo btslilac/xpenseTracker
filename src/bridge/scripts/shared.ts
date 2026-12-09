@@ -35,7 +35,12 @@ document.querySelectorAll('[data-stitch-route]').forEach((node)=>{
     event.stopPropagation();
     const route=node.getAttribute('data-stitch-route');
     if(route){
-      post({type:'navigate',route});
+      const payload={type:'navigate',route};
+      const ws=node.getAttribute('data-stitch-workspace');
+      if(ws) payload.workspace=ws;
+      const flt=node.getAttribute('data-filter');
+      if(flt) payload.filter=flt;
+      post(payload);
     }
   });
 });

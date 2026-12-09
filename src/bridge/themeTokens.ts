@@ -171,6 +171,21 @@ export function generateThemeCss(
   --elevated-shadow: ${elevatedShadow};
   --motion-duration: ${motionDuration};
   --motion-curve: ${expressCurve};
+  /* Centralized Semantic Form & Input Tokens */
+  color-scheme: ${isDark ? 'dark' : 'light'};
+  --input-bg: ${isDark ? (resolved.pureBlackActive ? '#121218' : (isGlass ? 'rgba(30, 41, 59, 0.72)' : t.surfaceContainerHigh)) : (isGlass ? 'rgba(255, 255, 255, 0.84)' : t.surfaceContainerLow)};
+  --input-fg: ${t.textPrimary};
+  --input-placeholder: ${t.textMuted};
+  --input-label: ${t.textSecondary};
+  --input-border: ${isDark ? 'rgba(148, 163, 184, 0.28)' : (isGlass ? 'rgba(15, 23, 42, 0.14)' : t.outlineVariant)};
+  --input-focus-border: ${t.primary};
+  --input-focus-ring: ${t.focusRing};
+  --input-error: ${t.finExpense};
+  --input-error-bg: ${t.finExpenseBg};
+  --input-disabled-bg: ${t.disabledBg};
+  --input-disabled-fg: ${t.disabledText};
+  --input-readonly-bg: ${isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.14)'};
+  --input-selected-bg: ${t.primaryContainer};
 }
 
 html, body {
@@ -178,7 +193,7 @@ html, body {
   background-color: var(--bg-canvas) !important;
   color: var(--text-primary) !important;
   -webkit-tap-highlight-color: transparent;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color var(--motion-duration) ease, color var(--motion-duration) ease;
 }
 
@@ -624,49 +639,148 @@ a.m3-group-row:active,
   color: var(--fab-text) !important;
 }
 
-/* Form Inputs Contrast & Focus */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+/* =========================================================
+   CENTRALIZED THEMED FORM & INPUT SYSTEM (All 19 Screens)
+   Guarantees visible typed text, placeholders, autofill,
+   selects, dates, focus rings, disabled & readonly states
+   across Light, Dark, Pure Black, Liquid Glass & M3 themes.
+   ========================================================= */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
 select,
 textarea {
-  color: var(--text-primary);
-  caret-color: var(--action-primary);
+  color-scheme: ${isDark ? 'dark' : 'light'};
+  color: var(--input-fg) !important;
+  -webkit-text-fill-color: var(--input-fg) !important;
+  caret-color: var(--action-primary) !important;
+  background-color: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  transition: border-color var(--motion-duration) ease, box-shadow var(--motion-duration) ease, background-color var(--motion-duration) ease;
 }
-${isDark ? `
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-select,
-textarea {
-  background-color: var(--surface-container-high);
-  border-color: var(--outline-variant);
-}
-input::placeholder,
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])::placeholder,
 textarea::placeholder {
-  color: var(--text-muted);
+  color: var(--input-placeholder) !important;
+  -webkit-text-fill-color: var(--input-placeholder) !important;
+  opacity: 1 !important;
 }
-` : ''}
-input:focus, select:focus, textarea:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-ring);
+
+select option,
+select optgroup {
+  background-color: var(--surface-card-strong) !important;
+  color: var(--input-fg) !important;
 }
-/* Seamless inline inputs inside cards/rows */
+
+/* Native date/time picker indicator visibility in dark mode */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: ${isDark ? 'invert(0.92) brightness(1.1)' : 'none'};
+  opacity: 0.78;
+  cursor: pointer;
+}
+
+/* Prevent browser autofill from painting bright yellow/white boxes with invisible text */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--input-fg) !important;
+  caret-color: var(--action-primary) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  transition: background-color 9999s ease-out 0s;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--input-focus-border) !important;
+  box-shadow: 0 0 0 3px var(--input-focus-ring) !important;
+}
+
+/* Disabled & Read-only states remain clearly legible */
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background-color: var(--input-disabled-bg) !important;
+  color: var(--input-disabled-fg) !important;
+  -webkit-text-fill-color: var(--input-disabled-fg) !important;
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+input[readonly]:not(.xp-inline-input):not(.bg-transparent),
+textarea[readonly]:not(.xp-inline-input):not(.bg-transparent) {
+  background-color: var(--input-readonly-bg) !important;
+  color: var(--text-secondary) !important;
+  -webkit-text-fill-color: var(--text-secondary) !important;
+  border-style: dashed !important;
+}
+
+/* Invalid / Error states */
+input.xp-input-error,
+select.xp-input-error,
+textarea.xp-input-error,
+[aria-invalid="true"] {
+  border-color: var(--input-error) !important;
+  box-shadow: 0 0 0 3px var(--input-error-bg) !important;
+}
+
+/* Seamless inline inputs inside pill/card wrappers (Amount, Notes, Personal Info, etc.) */
 input.xp-inline-input,
-textarea.xp-inline-input {
+textarea.xp-inline-input,
+input.bg-transparent,
+textarea.bg-transparent {
   background-color: transparent !important;
-  border: none !important;
+  border-color: transparent !important;
   box-shadow: none !important;
   outline: none !important;
-  color: var(--text-primary) !important;
+  color: var(--input-fg) !important;
+  -webkit-text-fill-color: var(--input-fg) !important;
 }
 input.xp-inline-input::placeholder,
-textarea.xp-inline-input::placeholder {
-  color: var(--text-muted) !important;
+textarea.xp-inline-input::placeholder,
+input.bg-transparent::placeholder,
+textarea.bg-transparent::placeholder {
+  color: var(--input-placeholder) !important;
+  -webkit-text-fill-color: var(--input-placeholder) !important;
 }
 input.xp-inline-input:focus,
-textarea.xp-inline-input:focus {
+textarea.xp-inline-input:focus,
+input.bg-transparent:focus,
+textarea.bg-transparent:focus {
+  background: transparent !important;
+  background-color: transparent !important;
   box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
   outline: none !important;
+  border-color: transparent !important;
 }
+
+/* Checkboxes, Radios & Range sliders */
+input[type="checkbox"],
+input[type="radio"],
 input[type="range"] {
   accent-color: var(--action-primary);
+}
+input[type="radio"]:not(.sr-only),
+input[type="checkbox"]:not(.sr-only) {
+  border-color: var(--input-border);
+  background-color: var(--input-bg);
+}
+input[type="radio"]:checked:not(.sr-only),
+input[type="checkbox"]:checked:not(.sr-only) {
+  background-color: var(--action-primary);
+  border-color: var(--action-primary);
+}
+
+/* Selection readability */
+::selection {
+  background-color: var(--selection-bg);
+  color: var(--text-primary);
 }
 
 /* Semantic Financial Helpers */
@@ -675,13 +789,33 @@ input[type="range"] {
 .fin-warning-text { color: var(--fin-warning) !important; }
 .fin-info-text { color: var(--fin-info) !important; }
 
-/* Navigation Bar & Header Chrome */
+/* Navigation Bar & Header Chrome — pinned to visual viewport top even while soft keyboard is open */
 #xpense-top-header {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  z-index: 60 !important;
+  transform: translate3d(0, var(--xp-vv-top, 0px), 0);
+  will-change: transform;
   background-color: var(--header-bg) !important;
   backdrop-filter: ${isGlass ? 'var(--glass-blur)' : 'none'} !important;
   -webkit-backdrop-filter: ${isGlass ? 'var(--glass-blur)' : 'none'} !important;
   border-bottom: 1px solid ${isGlass ? 'var(--border-subtle)' : 'var(--outline-variant)'};
-  transition: background-color var(--motion-duration) ease, border-color var(--motion-duration) ease;
+  transition: background-color var(--motion-duration) ease, border-color var(--motion-duration) ease !important;
+}
+
+html {
+  scroll-padding-top: calc(4.75rem + var(--safe-area-top, 0px));
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+textarea,
+select,
+[contenteditable="true"] {
+  scroll-margin-top: calc(5rem + var(--safe-area-top, 0px));
+  scroll-margin-bottom: 24px;
 }
 
 #xpense-bottom-nav-wrap {

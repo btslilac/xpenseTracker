@@ -138,18 +138,35 @@ export const notifications = `<!DOCTYPE html>
         </label>
       </div>
 
-      <div class="flex items-start justify-between gap-4" data-notification-row>
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant/30" data-notification-row>
         <div class="flex min-w-0 flex-1 items-start gap-3">
           <div class="bg-primary-fixed p-2 rounded-xl text-on-primary-fixed flex items-center justify-center mt-0.5 shrink-0">
             <span class="material-symbols-outlined text-[20px]">summarize</span>
           </div>
           <div class="min-w-0">
             <h3 class="text-[15px] font-bold text-on-surface">Weekly Spending Digest</h3>
-            <p class="text-xs leading-5 text-on-surface-variant">Receive a weekly summary of your cashflow and top spending categories.</p>
+            <p class="text-xs leading-5 text-on-surface-variant">Optional weekly summary of your cashflow and top spending categories.</p>
           </div>
         </div>
         <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle2">
           <input class="peer sr-only" id="toggle2" type="checkbox"/>
+          <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
+          <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+        </label>
+      </div>
+
+      <div class="flex items-start justify-between gap-4" data-notification-row>
+        <div class="flex min-w-0 flex-1 items-start gap-3">
+          <div class="bg-primary-fixed p-2 rounded-xl text-on-primary-fixed flex items-center justify-center mt-0.5 shrink-0">
+            <span class="material-symbols-outlined text-[20px]">calendar_month</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-[15px] font-bold text-on-surface">Monthly Financial Summary</h3>
+            <p class="text-xs leading-5 text-on-surface-variant">Optional end-of-month recap comparing income, expenses, and savings progress.</p>
+          </div>
+        </div>
+        <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle-monthly-summary">
+          <input class="peer sr-only" id="toggle-monthly-summary" type="checkbox"/>
           <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
           <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
         </label>
@@ -175,6 +192,63 @@ export const notifications = `<!DOCTYPE html>
         <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
         <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
       </label>
+    </div>
+  </section>
+
+  <!-- Group 2b: Quiet Hours, Frequency & Snooze -->
+  <section class="flex flex-col gap-2">
+    <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant px-1">Reminder Schedule &amp; Quiet Hours</h2>
+    <div class="bg-surface-container-lowest rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.04)] border border-outline-variant/40 p-4 flex flex-col gap-4">
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-on-surface">Reminder Frequency</span>
+          <span class="text-[11px] text-on-surface-variant">Optional summaries &amp; tips</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surface-container border border-outline-variant/40" role="radiogroup" aria-label="Reminder frequency">
+          <button type="button" data-freq-opt="important_only" class="freq-opt-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Important Only</button>
+          <button type="button" data-freq-opt="weekly" class="freq-opt-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Weekly</button>
+          <button type="button" data-freq-opt="daily" class="freq-opt-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Daily</button>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-outline-variant/30 flex flex-col gap-3">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex min-w-0 flex-1 items-start gap-3">
+            <div class="bg-surface-container p-2 rounded-xl text-on-surface-variant flex items-center justify-center mt-0.5 shrink-0">
+              <span class="material-symbols-outlined text-[20px]">bedtime</span>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-[15px] font-bold text-on-surface">Quiet Hours</h3>
+              <p class="text-xs leading-5 text-on-surface-variant">Pause optional alerts during rest hours so reminders never disturb you.</p>
+            </div>
+          </div>
+          <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle-quiet-hours">
+            <input class="peer sr-only" id="toggle-quiet-hours" type="checkbox"/>
+            <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
+            <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+          </label>
+        </div>
+        <div id="quiet-hours-range" class="hidden grid grid-cols-2 gap-3 pl-1">
+          <div>
+            <label for="quiet-start-time" class="block text-[10px] font-bold uppercase tracking-wider text-on-surface-variant mb-1">Start</label>
+            <input id="quiet-start-time" type="time" value="22:00" class="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-bold text-on-surface"/>
+          </div>
+          <div>
+            <label for="quiet-end-time" class="block text-[10px] font-bold uppercase tracking-wider text-on-surface-variant mb-1">End</label>
+            <input id="quiet-end-time" type="time" value="07:00" class="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-bold text-on-surface"/>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-outline-variant/30 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-on-surface">Snooze Optional Reminders</p>
+          <p id="snooze-status-label" class="text-[11px] text-on-surface-variant">Pause optional reminders for 24 hours without disabling them permanently.</p>
+        </div>
+        <button id="btn-snooze-reminders" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-surface-container text-on-surface text-xs font-bold border border-outline-variant/50 active:scale-95 transition-transform">
+          Snooze 24h
+        </button>
+      </div>
     </div>
   </section>
 

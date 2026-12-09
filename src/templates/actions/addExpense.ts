@@ -1,10 +1,10 @@
 export const addExpense = `<!DOCTYPE html>
-
-<html lang="en"><head>
+<html lang="en" class="dark">
+<head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>XpenseTracker - Add Expense</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script src="https://cdn.tailwindcss.com?plugins=container-queries"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
 <script id="tailwind-config">
@@ -13,53 +13,53 @@ export const addExpense = `<!DOCTYPE html>
           theme: {
             extend: {
               "colors": {
-                      "tertiary-container": "#610f16",
-                      "on-tertiary-fixed": "#410007",
-                      "on-primary-fixed-variant": "#343d96",
-                      "surface-container-highest": "#e2e2e2",
-                      "secondary-fixed": "#a3f69c",
-                      "primary-fixed-dim": "#bdc2ff",
-                      "primary-fixed": "#e0e0ff",
-                      "surface": "#f9f9f9",
-                      "secondary-container": "#a0f399",
-                      "primary": "#000666",
-                      "tertiary-fixed-dim": "#ffb3b1",
-                      "on-background": "#1a1c1c",
-                      "error-container": "#ffdad6",
-                      "surface-container": "#eeeeee",
-                      "on-error": "#ffffff",
-                      "on-primary-container": "#8690ee",
-                      "surface-dim": "#dadada",
-                      "surface-bright": "#f9f9f9",
-                      "on-secondary": "#ffffff",
-                      "error": "#ba1a1a",
-                      "primary-container": "#1a237e",
-                      "on-surface": "#1a1c1c",
-                      "surface-container-low": "#f3f3f3",
-                      "background": "#f9f9f9",
-                      "surface-container-high": "#e8e8e8",
-                      "on-secondary-container": "#217128",
-                      "inverse-primary": "#bdc2ff",
-                      "on-error-container": "#93000a",
-                      "surface-variant": "#e2e2e2",
-                      "on-primary-fixed": "#000767",
-                      "tertiary": "#400007",
-                      "secondary-fixed-dim": "#88d982",
-                      "outline-variant": "#c6c5d4",
-                      "inverse-surface": "#2f3131",
-                      "tertiary-fixed": "#ffdad8",
-                      "on-secondary-fixed": "#002204",
-                      "outline": "#767683",
-                      "surface-container-lowest": "#ffffff",
-                      "on-tertiary-container": "#e87575",
-                      "on-primary": "#ffffff",
-                      "on-secondary-fixed-variant": "#005312",
-                      "inverse-on-surface": "#f1f1f1",
-                      "secondary": "#1b6d24",
-                      "on-tertiary-fixed-variant": "#80272b",
-                      "on-tertiary": "#ffffff",
-                      "on-surface-variant": "#454652",
-                      "surface-tint": "#4c56af"
+                      "tertiary-container": "var(--tertiary-container, #610f16)",
+                      "on-tertiary-fixed": "var(--on-tertiary-fixed, #410007)",
+                      "on-primary-fixed-variant": "var(--on-primary-fixed-variant, #343d96)",
+                      "surface-container-highest": "var(--surface-container-highest, #e2e2e2)",
+                      "secondary-fixed": "var(--secondary-fixed, #a3f69c)",
+                      "primary-fixed-dim": "var(--primary-fixed-dim, #bdc2ff)",
+                      "primary-fixed": "var(--primary-fixed, #e0e0ff)",
+                      "surface": "var(--surface, #f9f9f9)",
+                      "secondary-container": "var(--secondary-container, #a0f399)",
+                      "primary": "var(--primary, #000666)",
+                      "tertiary-fixed-dim": "var(--tertiary-fixed-dim, #ffb3b1)",
+                      "on-background": "var(--on-background, #1a1c1c)",
+                      "error-container": "var(--error-container, #ffdad6)",
+                      "surface-container": "var(--surface-container, #eeeeee)",
+                      "on-error": "var(--on-error, #ffffff)",
+                      "on-primary-container": "var(--on-primary-container, #8690ee)",
+                      "surface-dim": "var(--surface-dim, #dadada)",
+                      "surface-bright": "var(--surface-bright, #f9f9f9)",
+                      "on-secondary": "var(--on-secondary, #ffffff)",
+                      "error": "var(--error, #ba1a1a)",
+                      "primary-container": "var(--primary-container, #1a237e)",
+                      "on-surface": "var(--on-surface, #1a1c1c)",
+                      "surface-container-low": "var(--surface-container-low, #f3f3f3)",
+                      "background": "var(--background, #f9f9f9)",
+                      "surface-container-high": "var(--surface-container-high, #e8e8e8)",
+                      "on-secondary-container": "var(--on-secondary-container, #217128)",
+                      "inverse-primary": "var(--inverse-primary, #bdc2ff)",
+                      "on-error-container": "var(--on-error-container, #93000a)",
+                      "surface-variant": "var(--surface-variant, #e2e2e2)",
+                      "on-primary-fixed": "var(--on-primary-fixed, #000767)",
+                      "tertiary": "var(--tertiary, #400007)",
+                      "secondary-fixed-dim": "var(--secondary-fixed-dim, #88d982)",
+                      "outline-variant": "var(--outline-variant, #c6c5d4)",
+                      "inverse-surface": "var(--inverse-surface, #2f3131)",
+                      "tertiary-fixed": "var(--tertiary-fixed, #ffdad8)",
+                      "on-secondary-fixed": "var(--on-secondary-fixed, #002204)",
+                      "outline": "var(--outline, #767683)",
+                      "surface-container-lowest": "var(--surface-container-lowest, #ffffff)",
+                      "on-tertiary-container": "var(--on-tertiary-container, #e87575)",
+                      "on-primary": "var(--on-primary, #ffffff)",
+                      "on-secondary-fixed-variant": "var(--on-secondary-fixed-variant, #005312)",
+                      "inverse-on-surface": "var(--inverse-on-surface, #f1f1f1)",
+                      "secondary": "var(--secondary, #1b6d24)",
+                      "on-tertiary-fixed-variant": "var(--on-tertiary-fixed-variant, #80272b)",
+                      "on-tertiary": "var(--on-tertiary, #ffffff)",
+                      "on-surface-variant": "var(--on-surface-variant, #454652)",
+                      "surface-tint": "var(--surface-tint, #4c56af)"
               },
               "borderRadius": {
                       "DEFAULT": "0.25rem",
@@ -135,13 +135,81 @@ export const addExpense = `<!DOCTYPE html>
         }
       </script>
 <style>
+    :root {
+      color-scheme: light;
+      --background: #f9f9f9;
+      --surface: #f9f9f9;
+      --surface-container-lowest: #ffffff;
+      --surface-container-low: #f3f3f3;
+      --surface-container: #eeeeee;
+      --surface-container-high: #e8e8e8;
+      --surface-container-highest: #e2e2e2;
+      --surface-variant: #e2e2e2;
+      --on-background: #1a1c1c;
+      --on-surface: #1a1c1c;
+      --on-surface-variant: #454652;
+      --text-primary: #1a1c1c;
+      --text-secondary: #454652;
+      --primary: #000666;
+      --on-primary: #ffffff;
+      --primary-container: #1a237e;
+      --on-primary-container: #8690ee;
+      --outline: #767683;
+      --outline-variant: #c6c5d4;
+      --border-subtle: rgba(198, 197, 212, 0.55);
+    }
+
+    html.dark,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --background: #10131a;
+      --surface: #10131a;
+      --surface-container-lowest: #171b24;
+      --surface-container-low: #141821;
+      --surface-container: #1f2430;
+      --surface-container-high: #262c3a;
+      --surface-container-highest: #2e3546;
+      --surface-variant: #232936;
+      --on-background: #f1f5f9;
+      --on-surface: #f1f5f9;
+      --on-surface-variant: #94a3b8;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --primary: #8fb8ff;
+      --on-primary: #0b162c;
+      --primary-container: #1a237e;
+      --on-primary-container: #8690ee;
+      --outline: #64748b;
+      --outline-variant: #2a3140;
+      --border-subtle: #2a3140;
+    }
+
     body {
       min-height: 100dvh;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    #amount-input:focus { outline: none; box-shadow: none; }
+
+    input.xp-inline-input,
+    input.xp-inline-input:focus,
+    #amount-input,
+    #amount-input:focus,
+    #note-input,
+    #note-input:focus {
+      background-color: transparent !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      -webkit-appearance: none;
+      appearance: none;
+      color: var(--on-surface);
+    }
+
+    input.xp-inline-input::placeholder {
+      color: var(--outline);
+      opacity: 0.65;
+    }
   </style>
 </head>
 <body class="bg-background text-on-background min-h-screen pb-24 pt-16">
@@ -152,7 +220,8 @@ export const addExpense = `<!DOCTYPE html>
 <h1 id="add-page-title" class="text-xl font-bold text-[var(--text-primary)] font-['Inter'] tracking-tight">Add Expense</h1>
 <span id="add-type-pill" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">Expense</span>
 </div>
-<div role="button" tabindex="0" onclick="window.__stitchPost({type:'navigate',route:'profile'})" aria-label="Open profile" class="w-9 h-9 rounded-full overflow-hidden bg-surface-variant flex items-center justify-center cursor-pointer active:scale-95 transition-transform border border-outline-variant/40">
+
+<div role="button" tabindex="0" onclick="window.__stitchPost && window.__stitchPost({type:'navigate',route:'profile'})" aria-label="Open profile" class="w-9 h-9 rounded-full overflow-hidden bg-surface-variant flex items-center justify-center cursor-pointer active:scale-95 transition-transform border border-outline-variant/40">
 <img alt="User profile photo" class="w-full h-full object-cover" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&amp;accessories=shades&amp;top=shortHair"/>
 </div>
 </div>
@@ -199,7 +268,7 @@ export const addExpense = `<!DOCTYPE html>
 <section class="theme-card bg-surface-container-lowest rounded-[24px] p-5 border border-outline-variant/70 shadow-sm space-y-3.5">
 <div class="flex items-center justify-between gap-2">
 <h2 class="text-sm font-bold text-on-surface tracking-tight">Category</h2>
-<span id="selected-category-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant truncate max-w-[55%]">Select one</span>
+<span id="selected-category-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant truncate max-w-[55%]">Food &amp; Dining</span>
 </div>
 <div id="recent-categories" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" data-no-page-swipe="true"></div>
 <div class="hidden relative">
@@ -221,7 +290,7 @@ export const addExpense = `<!DOCTYPE html>
 </div>
 <div class="min-w-0">
 <p class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Date</p>
-<p id="date-display" class="text-sm font-semibold text-on-surface truncate mt-0.5">Select Date</p>
+<p id="date-display" class="text-sm font-semibold text-on-surface truncate mt-0.5">Wed, 9 Dec 2026</p>
 </div>
 </div>
 <span class="material-symbols-outlined text-outline text-[20px] shrink-0">chevron_right</span>
@@ -270,4 +339,112 @@ export const addExpense = `<!DOCTYPE html>
 <span class="font-['Inter'] text-[10px] font-medium">Profile</span>
 </a>
 </nav>
-</body></html>`;
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const amountInput = document.getElementById('amount-input');
+    const clearBtn = document.getElementById('clear-amount-btn');
+    const categoryGrid = document.getElementById('expense-category-grid');
+    const categoryBadge = document.getElementById('selected-category-badge');
+    const themeToggle = document.getElementById('preview-theme-toggle');
+    const themeIcon = document.getElementById('preview-theme-icon');
+    const themeLabel = document.getElementById('preview-theme-label');
+
+    // Sync clear button visibility & decimal formatting
+    const syncClearButton = () => {
+      clearBtn.classList.toggle('hidden', amountInput.value.trim().length === 0);
+    };
+
+    const formatThousands = (raw) => {
+      let s = String(raw || '').replace(/[^0-9.]/g, '');
+      const firstDot = s.indexOf('.');
+      if (firstDot !== -1) {
+        s = s.slice(0, firstDot + 1) + s.slice(firstDot + 1).replace(/\\./g, '').slice(0, 2);
+      }
+      let intPart = firstDot === -1 ? s : s.slice(0, firstDot);
+      const decPart = firstDot === -1 ? '' : s.slice(firstDot);
+      intPart = intPart.replace(/^0+(?=\\d)/, '').slice(0, 12);
+      return intPart.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',') + decPart;
+    };
+
+    amountInput.addEventListener('input', () => {
+      const prev = amountInput.value;
+      const caret = amountInput.selectionStart;
+      const next = formatThousands(prev);
+      if (next !== prev) {
+        const digitsBefore = caret != null ? prev.slice(0, caret).replace(/[^0-9.]/g, '').length : null;
+        amountInput.value = next;
+        if (digitsBefore != null && amountInput.setSelectionRange) {
+          let pos = 0, seen = 0;
+          while (pos < next.length && seen < digitsBefore) {
+            if (/[0-9.]/.test(next[pos])) seen++;
+            pos++;
+          }
+          try { amountInput.setSelectionRange(pos, pos); } catch (e) {}
+        }
+      }
+      syncClearButton();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      amountInput.value = '';
+      syncClearButton();
+      amountInput.focus();
+    });
+
+    // Quick amount chips
+    document.querySelectorAll('[data-quick-amount]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const addVal = Number(btn.getAttribute('data-quick-amount')) || 0;
+        const current = Number(String(amountInput.value || '0').replace(/,/g, '')) || 0;
+        amountInput.value = formatThousands(String(current + addVal));
+        syncClearButton();
+      });
+    });
+
+    // Sample category tiles matching your screenshot
+    const categories = [
+      { name: 'Food & Dining', icon: 'restaurant', bg: 'bg-amber-500/20', fg: 'text-amber-300', selected: true },
+      { name: 'Transport', icon: 'directions_car', bg: 'bg-sky-500/20', fg: 'text-sky-300', selected: false },
+      { name: 'Shopping', icon: 'shopping_bag', bg: 'bg-purple-500/20', fg: 'text-purple-300', selected: false },
+      { name: 'Utilities', icon: 'receipt_long', bg: 'bg-teal-500/20', fg: 'text-teal-300', selected: false },
+      { name: 'Health', icon: 'medical_services', bg: 'bg-rose-500/20', fg: 'text-rose-300', selected: false },
+      { name: 'Entertainment', icon: 'movie', bg: 'bg-indigo-500/20', fg: 'text-indigo-300', selected: false },
+    ];
+
+    const renderCategories = () => {
+      categoryGrid.innerHTML = categories.map((cat, idx) =>
+        '<button type="button" data-cat-idx="' + idx + '" class="flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border transition-all active:scale-95 ' +
+        (cat.selected
+          ? 'bg-amber-500/10 border-amber-400/70'
+          : 'bg-surface-container-low border-outline-variant/70 hover:border-outline') +
+        '">' +
+          '<div class="w-10 h-10 rounded-xl ' + cat.bg + ' ' + cat.fg + ' flex items-center justify-center">' +
+            '<span class="material-symbols-outlined text-[20px]">' + cat.icon + '</span>' +
+          '</div>' +
+          '<span class="text-[11px] font-semibold text-on-surface text-center leading-tight">' + cat.name + '</span>' +
+        '</button>'
+      ).join('');
+
+      categoryGrid.querySelectorAll('[data-cat-idx]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const idx = Number(el.getAttribute('data-cat-idx'));
+          categories.forEach((c, i) => (c.selected = i === idx));
+          categoryBadge.textContent = categories[idx].name;
+          renderCategories();
+        });
+      });
+    };
+
+    renderCategories();
+
+    // Theme toggle for previewing dark & light modes
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      themeLabel.textContent = isDark ? 'Light' : 'Dark';
+    });
+  });
+</script>
+</body>
+</html>`;

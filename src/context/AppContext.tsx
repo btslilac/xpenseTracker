@@ -10,9 +10,14 @@ import {
 import type { RealtimeChannel, User } from '@supabase/supabase-js'
 import { createId, createInitialAccountData } from '../lib/finance'
 import {
+  buildAgreementRenewalUpdate,
+  buildPenaltyRolloverUpdate,
   calculateAgreementBalances,
+  createPenaltyAuditEntry,
   generateAgreementReference,
   generatePaymentIdempotencyKey,
+  type AddPenaltyRolloverInput,
+  type RenewalProposalInput,
 } from '../lib/lendingFinance'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import {
@@ -58,6 +63,7 @@ import type {
   LoanAgreementDraft,
   LoanPayment,
   LoanPaymentDraft,
+  LoanRolloverRecord,
   LoanStatus,
   PrivacyRequestType,
   SignUpInput,
@@ -81,6 +87,8 @@ type AppContextValue = {
   syncStatus: SyncMetadata
   isAuthenticated: boolean
   isReady: boolean
+  authProviders: string[]
+  lastSignInAt?: string
   loanAgreements: LoanAgreement[]
   loanPayments: LoanPayment[]
   lendingProfile: LendingProfile | null
@@ -93,6 +101,7 @@ type AppContextValue = {
   submitPrivacyRequest: (requestType: PrivacyRequestType, details?: string) => Promise<{ ok: boolean; referenceCode?: string; message: string }>
   withdrawSmsConsent: () => Promise<void>
   signOut: () => Promise<void>
+  signOutAllDevices: () => Promise<{ ok: boolean; message: string }>
   addTransaction: (draft: TransactionDraft) => Promise<void>
   updateTransaction: (transactionId: string, draft: TransactionDraft) => Promise<void>
   deleteTransaction: (transactionId: string) => Promise<void>
@@ -105,6 +114,23 @@ type AppContextValue = {
   // Lending & Borrowing Actions
   addLoanAgreement: (draft: LoanAgreementDraft) => Promise<LoanAgreement>
   updateLoanAgreement: (id: string, patch: Partial<LoanAgreementDraft>) => Promise<void>
+  applySuggestedPenalty: (id: string, amount: number, reason?: string) => Promise<void>
+  ignoreSuggestedPenalty: (id: string, suggestedAmount: number, reason?: string) => Promise<void>
+  updatePenaltyTerms: (id: string, patch: {
+    penaltyType: LoanAgreement['penaltyType']
+    penaltyRate: number
+    penaltyGraceDays: number
+    penaltyAmount: number
+    reason?: string
+  }) => Promise<void>
+  addPenaltyRollover: (id: string, input: AddPenaltyRolloverInput) => Promise<{
+    rolloverRecord: LoanRolloverRecord
+    newDueDateIso: string
+    originalDueDateIso?: string
+    calculatedPenalty: number
+    calculationSummary: string
+  }>
+  renewLoanAgreement: (id: string, proposal: RenewalProposalInput) => Promise<void>
   archiveLoanAgreement: (id: string) => Promise<void>
   unarchiveLoanAgreement: (id: string) => Promise<void>
   addLoanPayment: (draft: LoanPaymentDraft) => Promise<void>
@@ -272,6 +298,7 @@ function rowToLoanAgreement(row: any, cached?: LoanAgreement): LoanAgreement {
     principalAmount: Number(row.principal_amount) || 0,
     currencyCode: row.currency_code || 'KES',
     agreementDate: row.agreement_date,
+    originalDueDate: row.original_due_date || row.due_date || undefined,
     dueDate: row.due_date || undefined,
     repaymentFrequency: row.repayment_frequency || 'one_time',
     interestType: row.interest_type || 'none',
@@ -282,6 +309,24 @@ function rowToLoanAgreement(row: any, cached?: LoanAgreement): LoanAgreement {
     penaltyRate: row.penalty_rate ? Number(row.penalty_rate) : 0,
     penaltyAmount: Number(row.penalty_amount) || 0,
     penaltyGraceDays: Number(row.penalty_grace_days) || 0,
+    rolloverEnabled: Boolean(row.rollover_enabled ?? cached?.rolloverEnabled ?? false),
+    renewalEnabled: Boolean(row.renewal_enabled ?? cached?.renewalEnabled ?? false),
+    policyVersion: Number(row.policy_version ?? cached?.policyVersion ?? 1) || 1,
+    agreementVersion: Number(row.agreement_version ?? cached?.agreementVersion ?? 1) || 1,
+    rolloverHistory: Array.isArray(row.rollover_history)
+      ? row.rollover_history
+      : (cached?.rolloverHistory || []),
+    renewalHistory: Array.isArray(row.renewal_history)
+      ? row.renewal_history
+      : (cached?.renewalHistory || []),
+    penaltyAuditLog: Array.isArray(row.penalty_audit_log)
+      ? row.penalty_audit_log
+      : (cached?.penaltyAuditLog || []),
+    penaltyDismissedAt: row.penalty_dismissed_at || cached?.penaltyDismissedAt || undefined,
+    penaltyDismissedAmount:
+      row.penalty_dismissed_amount !== undefined && row.penalty_dismissed_amount !== null
+        ? Number(row.penalty_dismissed_amount)
+        : cached?.penaltyDismissedAmount,
     notes: row.notes || '',
     status: row.status || 'active',
     createdAt: row.created_at,
@@ -333,6 +378,18 @@ function reconcileLoanAgreements(
         ...(item.payload?.penalty_rate !== undefined ? { penaltyRate: Number(item.payload.penalty_rate) } : {}),
         ...(item.payload?.penalty_amount !== undefined ? { penaltyAmount: Number(item.payload.penalty_amount) } : {}),
         ...(item.payload?.penalty_grace_days !== undefined ? { penaltyGraceDays: Number(item.payload.penalty_grace_days) } : {}),
+        ...(item.payload?.original_due_date !== undefined ? { originalDueDate: item.payload.original_due_date || undefined } : {}),
+        ...(item.payload?.rollover_enabled !== undefined ? { rolloverEnabled: Boolean(item.payload.rollover_enabled) } : {}),
+        ...(item.payload?.renewal_enabled !== undefined ? { renewalEnabled: Boolean(item.payload.renewal_enabled) } : {}),
+        ...(item.payload?.policy_version !== undefined ? { policyVersion: Number(item.payload.policy_version) || 1 } : {}),
+        ...(item.payload?.agreement_version !== undefined ? { agreementVersion: Number(item.payload.agreement_version) || 1 } : {}),
+        ...(Array.isArray(item.payload?.rollover_history) ? { rolloverHistory: item.payload.rollover_history } : {}),
+        ...(Array.isArray(item.payload?.renewal_history) ? { renewalHistory: item.payload.renewal_history } : {}),
+        ...(Array.isArray(item.payload?.penalty_audit_log) ? { penaltyAuditLog: item.payload.penalty_audit_log } : {}),
+        ...(item.payload?.penalty_dismissed_at !== undefined ? { penaltyDismissedAt: item.payload.penalty_dismissed_at || undefined } : {}),
+        ...(item.payload?.penalty_dismissed_amount !== undefined
+          ? { penaltyDismissedAmount: item.payload.penalty_dismissed_amount === null ? undefined : Number(item.payload.penalty_dismissed_amount) }
+          : {}),
         ...(item.payload?.notes !== undefined ? { notes: item.payload.notes } : {}),
         ...(item.payload?.status !== undefined ? { status: item.payload.status } : {}),
         ...(item.payload?.archived_at !== undefined ? { archivedAt: item.payload.archived_at } : {}),
@@ -379,6 +436,10 @@ function rowToLendingProfile(row: any): LendingProfile {
     officeAddress: row.office_address || '',
     businessIdentifier: row.business_identifier || '',
     logoPath: row.logo_path || '',
+    defaultGracePeriodDays: Math.max(0, Math.floor(Number(row.default_grace_period_days) || 0)),
+    rolloverEnabled: Boolean(row.rollover_enabled ?? false),
+    renewalEnabled: Boolean(row.renewal_enabled ?? false),
+    policyVersion: Number(row.policy_version) || 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -783,6 +844,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       syncStatus,
       isAuthenticated: Boolean(currentAccount),
       isReady,
+      authProviders: Array.from(
+        new Set([
+          ...(Array.isArray(supabaseUser?.app_metadata?.providers)
+            ? (supabaseUser!.app_metadata.providers as string[])
+            : []),
+          ...(Array.isArray(supabaseUser?.identities)
+            ? supabaseUser!.identities.map((i) => String(i.provider || '')).filter(Boolean)
+            : []),
+          ...(supabaseUser?.app_metadata?.provider ? [String(supabaseUser.app_metadata.provider)] : []),
+        ])
+      ),
+      lastSignInAt: supabaseUser?.last_sign_in_at || undefined,
       loanAgreements,
       loanPayments,
       lendingProfile,
@@ -1183,6 +1256,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut()
       },
 
+      async signOutAllDevices() {
+        if (!supabase) return { ok: false, message: 'Supabase is not configured.' }
+        try {
+          const { error } = await supabase.auth.signOut({ scope: 'global' })
+          if (error) {
+            await supabase.auth.signOut()
+            return { ok: true, message: 'Signed out on this device. Remote sessions will expire shortly.' }
+          }
+          return { ok: true, message: 'Signed out from all active devices.' }
+        } catch (err) {
+          await supabase.auth.signOut().catch(() => {})
+          return { ok: true, message: 'Signed out on this device.' }
+        }
+      },
+
       async updateTransaction(transactionId, draft) {
         if (!currentAccount || !supabase) return
         setTransactions(prev => {
@@ -1390,6 +1478,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const id = createId()
         const agreementRef = draft.agreementReference || generateAgreementReference(draft.direction)
         const now = new Date().toISOString()
+        const isFormal = (draft.agreementCategory || 'casual') === 'formal'
+        const snapshottedRollover = isFormal ? Boolean(draft.rolloverEnabled ?? lendingProfile?.rolloverEnabled ?? false) : false
+        const snapshottedRenewal = isFormal ? Boolean(draft.renewalEnabled ?? lendingProfile?.renewalEnabled ?? false) : false
+        const snapshottedPolicyVersion = isFormal ? (lendingProfile?.policyVersion || 1) : 1
+        const resolvedGraceDays = isFormal
+          ? (draft.penaltyGraceDays !== undefined
+              ? Math.max(0, Math.floor(Number(draft.penaltyGraceDays) || 0))
+              : (snapshottedRollover ? Math.max(0, Math.floor(Number(lendingProfile?.defaultGracePeriodDays) || 0)) : 0))
+          : 0
+
         const newAgreement: LoanAgreement = {
           id,
           userId: currentAccount.id,
@@ -1403,6 +1501,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           principalAmount: Number(draft.principalAmount) || 0,
           currencyCode: draft.currencyCode || currentAccount.settings.currency || 'KES',
           agreementDate: draft.agreementDate || now,
+          originalDueDate: draft.originalDueDate || draft.dueDate,
           dueDate: draft.dueDate,
           repaymentFrequency: draft.repaymentFrequency || 'one_time',
           interestType: draft.interestType || 'none',
@@ -1412,7 +1511,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           penaltyType: draft.penaltyType || 'none',
           penaltyRate: Number(draft.penaltyRate) || 0,
           penaltyAmount: Number(draft.penaltyAmount) || 0,
-          penaltyGraceDays: Number(draft.penaltyGraceDays) || 0,
+          penaltyGraceDays: resolvedGraceDays,
+          rolloverEnabled: snapshottedRollover,
+          renewalEnabled: snapshottedRenewal,
+          policyVersion: snapshottedPolicyVersion,
+          agreementVersion: 1,
+          rolloverHistory: [],
+          renewalHistory: [],
+          penaltyAuditLog: [],
           notes: draft.notes || '',
           status: draft.status || 'active',
           createdAt: now,
@@ -1438,6 +1544,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           principal_amount: newAgreement.principalAmount,
           currency_code: newAgreement.currencyCode,
           agreement_date: newAgreement.agreementDate,
+          original_due_date: newAgreement.originalDueDate || null,
           due_date: newAgreement.dueDate || null,
           repayment_frequency: newAgreement.repaymentFrequency,
           interest_type: newAgreement.interestType,
@@ -1448,6 +1555,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
           penalty_rate: newAgreement.penaltyRate,
           penalty_amount: newAgreement.penaltyAmount,
           penalty_grace_days: newAgreement.penaltyGraceDays,
+          rollover_enabled: Boolean(newAgreement.rolloverEnabled),
+          renewal_enabled: Boolean(newAgreement.renewalEnabled),
+          policy_version: newAgreement.policyVersion || 1,
+          agreement_version: newAgreement.agreementVersion || 1,
+          rollover_history: newAgreement.rolloverHistory || [],
+          renewal_history: newAgreement.renewalHistory || [],
+          penalty_audit_log: newAgreement.penaltyAuditLog || [],
           notes: newAgreement.notes || '',
           status: newAgreement.status,
           created_at: newAgreement.createdAt,
@@ -1499,8 +1613,315 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (safePatch.penaltyRate !== undefined) dbPatch.penalty_rate = safePatch.penaltyRate
         if (safePatch.penaltyAmount !== undefined) dbPatch.penalty_amount = safePatch.penaltyAmount
         if (safePatch.penaltyGraceDays !== undefined) dbPatch.penalty_grace_days = safePatch.penaltyGraceDays
+        if (safePatch.rolloverEnabled !== undefined) dbPatch.rollover_enabled = safePatch.rolloverEnabled
+        if (safePatch.renewalEnabled !== undefined) dbPatch.renewal_enabled = safePatch.renewalEnabled
+        if (safePatch.policyVersion !== undefined) dbPatch.policy_version = safePatch.policyVersion
+        if (safePatch.agreementVersion !== undefined) dbPatch.agreement_version = safePatch.agreementVersion
+        if (safePatch.rolloverHistory !== undefined) dbPatch.rollover_history = safePatch.rolloverHistory
+        if (safePatch.renewalHistory !== undefined) dbPatch.renewal_history = safePatch.renewalHistory
+        if (safePatch.penaltyAuditLog !== undefined) dbPatch.penalty_audit_log = safePatch.penaltyAuditLog
+        if ('penaltyDismissedAt' in safePatch) dbPatch.penalty_dismissed_at = safePatch.penaltyDismissedAt ?? null
+        if ('penaltyDismissedAmount' in safePatch) dbPatch.penalty_dismissed_amount = safePatch.penaltyDismissedAmount ?? null
 
         await pushMutation(currentAccount.id, 'loan_agreements', 'update', dbPatch, 'id', id)
+      },
+
+      async applySuggestedPenalty(id, amount, reason) {
+        if (!currentAccount || !supabase) return
+        const agreement = loanAgreements.find(a => a.id === id)
+        if (!agreement) return
+        const now = new Date()
+        const nowIso = now.toISOString()
+        const cleanAmount = Math.max(0, Math.round(Number(amount || 0) * 100) / 100)
+        const auditEntry = createPenaltyAuditEntry({
+          id: createId(),
+          agreement,
+          payments: loanPayments,
+          action: 'applied',
+          appliedAmount: cleanAmount,
+          reason: reason || 'Applied suggested overdue penalty',
+          authorizedBy: currentAccount.id,
+          asOfDate: now,
+        })
+        const nextAudit = [...(agreement.penaltyAuditLog || []), auditEntry]
+
+        setLoanAgreements(prev => {
+          const next = prev.map(a => a.id === id ? {
+            ...a,
+            penaltyAmount: cleanAmount,
+            penaltyAuditLog: nextAudit,
+            penaltyDismissedAt: undefined,
+            penaltyDismissedAmount: undefined,
+            updatedAt: nowIso,
+          } : a)
+          void AsyncStorage.setItem(`@cache_agreements_${currentAccount.id}`, JSON.stringify(next))
+          return next
+        })
+
+        await pushMutation(currentAccount.id, 'loan_agreements', 'update', {
+          penalty_amount: cleanAmount,
+          penalty_audit_log: nextAudit,
+          penalty_dismissed_at: null,
+          penalty_dismissed_amount: null,
+          updated_at: nowIso,
+        }, 'id', id)
+
+        await pushMutation(currentAccount.id, 'loan_activity', 'insert', {
+          id: createId(),
+          user_id: currentAccount.id,
+          agreement_id: id,
+          event_type: 'penalty_applied',
+          description: `Applied suggested penalty of ${cleanAmount}`,
+          previous_values: { penaltyAmount: agreement.penaltyAmount || 0 },
+          new_values: auditEntry,
+          actor_id: currentAccount.id,
+          created_at: nowIso,
+        })
+      },
+
+      async ignoreSuggestedPenalty(id, suggestedAmount, reason) {
+        if (!currentAccount || !supabase) return
+        const agreement = loanAgreements.find(a => a.id === id)
+        if (!agreement) return
+        const now = new Date()
+        const nowIso = now.toISOString()
+        const cleanSuggested = Math.max(0, Math.round(Number(suggestedAmount || 0) * 100) / 100)
+        const auditEntry = createPenaltyAuditEntry({
+          id: createId(),
+          agreement,
+          payments: loanPayments,
+          action: 'ignored',
+          appliedAmount: agreement.penaltyAmount || 0,
+          reason: reason || `Ignored suggested penalty of ${cleanSuggested}`,
+          authorizedBy: currentAccount.id,
+          asOfDate: now,
+        })
+        const nextAudit = [...(agreement.penaltyAuditLog || []), auditEntry]
+
+        setLoanAgreements(prev => {
+          const next = prev.map(a => a.id === id ? {
+            ...a,
+            penaltyDismissedAt: nowIso,
+            penaltyDismissedAmount: cleanSuggested,
+            penaltyAuditLog: nextAudit,
+            updatedAt: nowIso,
+          } : a)
+          void AsyncStorage.setItem(`@cache_agreements_${currentAccount.id}`, JSON.stringify(next))
+          return next
+        })
+
+        await pushMutation(currentAccount.id, 'loan_agreements', 'update', {
+          penalty_dismissed_at: nowIso,
+          penalty_dismissed_amount: cleanSuggested,
+          penalty_audit_log: nextAudit,
+          updated_at: nowIso,
+        }, 'id', id)
+
+        await pushMutation(currentAccount.id, 'loan_activity', 'insert', {
+          id: createId(),
+          user_id: currentAccount.id,
+          agreement_id: id,
+          event_type: 'penalty_suggestion_ignored',
+          description: `Ignored suggested penalty of ${cleanSuggested}`,
+          new_values: auditEntry,
+          actor_id: currentAccount.id,
+          created_at: nowIso,
+        })
+      },
+
+      async updatePenaltyTerms(id, patch) {
+        if (!currentAccount || !supabase) return
+        const agreement = loanAgreements.find(a => a.id === id)
+        if (!agreement) return
+        const now = new Date()
+        const nowIso = now.toISOString()
+        const prevAmount = Number(agreement.penaltyAmount) || 0
+        const nextAmount = Math.max(0, Math.round(Number(patch.penaltyAmount ?? 0) * 100) / 100)
+        const action = nextAmount < prevAmount ? 'waived' : 'modified'
+        const auditEntry = createPenaltyAuditEntry({
+          id: createId(),
+          agreement,
+          payments: loanPayments,
+          action,
+          appliedAmount: nextAmount,
+          reason: patch.reason || (action === 'waived' ? 'Manual penalty reduction / waiver' : 'Manual penalty adjustment'),
+          authorizedBy: currentAccount.id,
+          asOfDate: now,
+        })
+        const nextAudit = [...(agreement.penaltyAuditLog || []), auditEntry]
+        const validTypes = ['none', 'fixed', 'percentage', 'daily']
+        const safeType = validTypes.includes(String(patch.penaltyType)) ? patch.penaltyType : (agreement.penaltyType || 'none')
+        const safeRate = Math.max(0, Number(patch.penaltyRate ?? 0) || 0)
+        const safeGrace = Math.max(0, Math.floor(Number(patch.penaltyGraceDays ?? 0) || 0))
+
+        setLoanAgreements(prev => {
+          const next = prev.map(a => a.id === id ? {
+            ...a,
+            penaltyType: safeType,
+            penaltyRate: safeRate,
+            penaltyGraceDays: safeGrace,
+            penaltyAmount: nextAmount,
+            penaltyAuditLog: nextAudit,
+            penaltyDismissedAt: undefined,
+            penaltyDismissedAmount: undefined,
+            updatedAt: nowIso,
+          } : a)
+          void AsyncStorage.setItem(`@cache_agreements_${currentAccount.id}`, JSON.stringify(next))
+          return next
+        })
+
+        await pushMutation(currentAccount.id, 'loan_agreements', 'update', {
+          penalty_type: safeType,
+          penalty_rate: safeRate,
+          penalty_grace_days: safeGrace,
+          penalty_amount: nextAmount,
+          penalty_audit_log: nextAudit,
+          penalty_dismissed_at: null,
+          penalty_dismissed_amount: null,
+          updated_at: nowIso,
+        }, 'id', id)
+
+        await pushMutation(currentAccount.id, 'loan_activity', 'insert', {
+          id: createId(),
+          user_id: currentAccount.id,
+          agreement_id: id,
+          event_type: action === 'waived' ? 'penalty_waived' : 'penalty_modified',
+          description: `${action === 'waived' ? 'Waived/reduced' : 'Updated'} penalty from ${prevAmount} to ${nextAmount}`,
+          previous_values: { penaltyAmount: prevAmount, penaltyType: agreement.penaltyType, penaltyRate: agreement.penaltyRate, penaltyGraceDays: agreement.penaltyGraceDays },
+          new_values: auditEntry,
+          actor_id: currentAccount.id,
+          created_at: nowIso,
+        })
+      },
+
+      async addPenaltyRollover(id, input) {
+        if (!currentAccount || !supabase) throw new Error('Not authenticated')
+        const agreement = loanAgreements.find(a => a.id === id)
+        if (!agreement) throw new Error('Agreement not found')
+        const now = new Date()
+        const nowIso = now.toISOString()
+
+        const { calculation, patch, rolloverRecord, auditEntry } = buildPenaltyRolloverUpdate({
+          agreement,
+          payments: loanPayments,
+          input,
+          authorizedBy: currentAccount.id,
+          rolloverId: createId(),
+          auditId: createId(),
+          asOfDate: now,
+        })
+
+        setLoanAgreements(prev => {
+          const next = prev.map(a => a.id === id ? { ...a, ...patch, updatedAt: nowIso } : a)
+          void AsyncStorage.setItem(`@cache_agreements_${currentAccount.id}`, JSON.stringify(next))
+          return next
+        })
+
+        await pushMutation(currentAccount.id, 'loan_agreements', 'update', {
+          original_due_date: patch.originalDueDate || null,
+          due_date: patch.dueDate || null,
+          penalty_amount: patch.penaltyAmount,
+          rollover_history: patch.rolloverHistory,
+          penalty_audit_log: patch.penaltyAuditLog,
+          penalty_dismissed_at: null,
+          penalty_dismissed_amount: null,
+          status: patch.status,
+          updated_at: nowIso,
+        }, 'id', id)
+
+        await pushMutation(currentAccount.id, 'loan_activity', 'insert', {
+          id: createId(),
+          user_id: currentAccount.id,
+          agreement_id: id,
+          event_type: 'penalty_rollover_applied',
+          description: `${calculation.calculationSummary}${calculation.isBackdated ? ` (Backdated to ${calculation.effectiveDateIso})` : ''}`,
+          previous_values: {
+            dueDate: agreement.dueDate,
+            penaltyAmount: agreement.penaltyAmount || 0,
+          },
+          new_values: {
+            rolloverRecord,
+            auditEntry,
+          },
+          actor_id: currentAccount.id,
+          created_at: nowIso,
+        })
+
+        return {
+          rolloverRecord,
+          newDueDateIso: calculation.newDueDateIso,
+          originalDueDateIso: calculation.originalDueDateIso,
+          calculatedPenalty: calculation.calculatedPenalty,
+          calculationSummary: calculation.calculationSummary,
+        }
+      },
+
+      async renewLoanAgreement(id, proposal) {
+        if (!currentAccount || !supabase) throw new Error('Not authenticated')
+        const agreement = loanAgreements.find(a => a.id === id)
+        if (!agreement) throw new Error('Agreement not found')
+        const now = new Date()
+        const nowIso = now.toISOString()
+
+        const { patch, renewalRecord, waiverAuditEntry } = buildAgreementRenewalUpdate({
+          agreement,
+          payments: loanPayments,
+          proposal,
+          authorizedBy: currentAccount.id,
+          auditId: createId(),
+          asOfDate: now,
+        })
+
+        setLoanAgreements(prev => {
+          const next = prev.map(a => a.id === id ? { ...a, ...patch, updatedAt: nowIso } : a)
+          void AsyncStorage.setItem(`@cache_agreements_${currentAccount.id}`, JSON.stringify(next))
+          return next
+        })
+
+        await pushMutation(currentAccount.id, 'loan_agreements', 'update', {
+          original_due_date: patch.originalDueDate || null,
+          due_date: patch.dueDate || null,
+          repayment_frequency: patch.repaymentFrequency,
+          agreed_interest_amount: patch.agreedInterestAmount,
+          penalty_amount: patch.penaltyAmount,
+          agreement_version: patch.agreementVersion,
+          renewal_history: patch.renewalHistory,
+          penalty_audit_log: patch.penaltyAuditLog,
+          penalty_dismissed_at: null,
+          penalty_dismissed_amount: null,
+          status: patch.status,
+          updated_at: nowIso,
+        }, 'id', id)
+
+        await pushMutation(currentAccount.id, 'loan_activity', 'insert', {
+          id: createId(),
+          user_id: currentAccount.id,
+          agreement_id: id,
+          event_type: 'agreement_renewed',
+          description: `Renewed agreement to v${renewalRecord.version} (new due date: ${renewalRecord.newDueDate})`,
+          previous_values: {
+            dueDate: agreement.dueDate,
+            agreedInterestAmount: agreement.agreedInterestAmount,
+            penaltyAmount: agreement.penaltyAmount,
+            agreementVersion: agreement.agreementVersion || 1,
+          },
+          new_values: renewalRecord,
+          actor_id: currentAccount.id,
+          created_at: nowIso,
+        })
+
+        if (waiverAuditEntry) {
+          await pushMutation(currentAccount.id, 'loan_activity', 'insert', {
+            id: createId(),
+            user_id: currentAccount.id,
+            agreement_id: id,
+            event_type: 'penalty_waived',
+            description: `Waived ${renewalRecord.waivedPenaltyAmount} penalty during renewal v${renewalRecord.version}: ${renewalRecord.waiverReason || ''}`,
+            new_values: waiverAuditEntry,
+            actor_id: currentAccount.id,
+            created_at: nowIso,
+          })
+        }
       },
 
       async archiveLoanAgreement(id) {
@@ -1672,6 +2093,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async updateLendingProfile(patch) {
         if (!currentAccount || !supabase) return
         const now = new Date().toISOString()
+        const policyChanged =
+          (patch.defaultGracePeriodDays !== undefined && patch.defaultGracePeriodDays !== (lendingProfile?.defaultGracePeriodDays ?? 0)) ||
+          (patch.rolloverEnabled !== undefined && patch.rolloverEnabled !== Boolean(lendingProfile?.rolloverEnabled)) ||
+          (patch.renewalEnabled !== undefined && patch.renewalEnabled !== Boolean(lendingProfile?.renewalEnabled))
+        const nextPolicyVersion = policyChanged
+          ? (lendingProfile?.policyVersion || 1) + 1
+          : (lendingProfile?.policyVersion || 1)
+
         const nextProfile: LendingProfile = {
           id: lendingProfile?.id || createId(),
           userId: currentAccount.id,
@@ -1683,6 +2112,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
           officeAddress: patch.officeAddress !== undefined ? patch.officeAddress : lendingProfile?.officeAddress,
           businessIdentifier: patch.businessIdentifier !== undefined ? patch.businessIdentifier : lendingProfile?.businessIdentifier,
           logoPath: patch.logoPath !== undefined ? patch.logoPath : lendingProfile?.logoPath,
+          defaultGracePeriodDays:
+            patch.defaultGracePeriodDays !== undefined
+              ? Math.max(0, Math.floor(Number(patch.defaultGracePeriodDays) || 0))
+              : (lendingProfile?.defaultGracePeriodDays ?? 0),
+          rolloverEnabled:
+            patch.rolloverEnabled !== undefined
+              ? Boolean(patch.rolloverEnabled)
+              : Boolean(lendingProfile?.rolloverEnabled ?? false),
+          renewalEnabled:
+            patch.renewalEnabled !== undefined
+              ? Boolean(patch.renewalEnabled)
+              : Boolean(lendingProfile?.renewalEnabled ?? false),
+          policyVersion: nextPolicyVersion,
           createdAt: lendingProfile?.createdAt || now,
           updatedAt: now,
         }
@@ -1700,6 +2142,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             office_address: nextProfile.officeAddress,
             business_identifier: nextProfile.businessIdentifier,
             logo_path: nextProfile.logoPath,
+            default_grace_period_days: nextProfile.defaultGracePeriodDays ?? 0,
+            rollover_enabled: Boolean(nextProfile.rolloverEnabled),
+            renewal_enabled: Boolean(nextProfile.renewalEnabled),
+            policy_version: nextProfile.policyVersion || 1,
             updated_at: now,
           }, 'id', lendingProfile.id)
         } else {
@@ -1714,6 +2160,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             office_address: nextProfile.officeAddress,
             business_identifier: nextProfile.businessIdentifier,
             logo_path: nextProfile.logoPath,
+            default_grace_period_days: nextProfile.defaultGracePeriodDays ?? 0,
+            rollover_enabled: Boolean(nextProfile.rolloverEnabled),
+            renewal_enabled: Boolean(nextProfile.renewalEnabled),
+            policy_version: nextProfile.policyVersion || 1,
             created_at: now,
             updated_at: now,
           })

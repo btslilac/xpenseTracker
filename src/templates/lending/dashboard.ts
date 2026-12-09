@@ -34,7 +34,7 @@ tailwind.config = {
 <header class="fixed top-0 left-0 w-full z-50 flex flex-col justify-center px-4 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/50 dark:border-slate-800/50 shadow-sm">
   <div class="flex items-center justify-between gap-2 w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto">
     <div class="workspace-switcher shrink-0" role="tablist" aria-label="Workspace switcher">
-      <button id="ws-expenses" type="button" role="tab" aria-selected="false" class="workspace-tab no-min-touch" data-stitch-route="dashboard">
+      <button id="ws-expenses" type="button" role="tab" aria-selected="false" class="workspace-tab no-min-touch" data-stitch-route="dashboard" data-stitch-workspace="expenses">
         <span class="material-symbols-outlined text-[15px]">payments</span>
         <span>Expenses</span>
       </button>
@@ -247,7 +247,7 @@ tailwind.config = {
 
 <!-- Bottom Navigation Bar -->
 <nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 pb-5 pt-3 bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg rounded-t-2xl shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
-  <a data-stitch-route="dashboard" class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 px-4 py-1 hover:text-indigo-600 dark:hover:text-indigo-300 transition-transform active:scale-90" href="#">
+  <a data-stitch-route="dashboard" data-stitch-workspace="expenses" class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 px-4 py-1 hover:text-indigo-600 dark:hover:text-indigo-300 transition-transform active:scale-90" href="#">
     <span class="material-symbols-outlined">home</span>
     <span class="font-['Inter'] text-[10px] font-medium">Expenses</span>
   </a>

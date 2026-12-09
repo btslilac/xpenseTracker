@@ -385,7 +385,7 @@ export function getBottomNavHtml(route: StitchRoute): string {
   <nav id="xpense-bottom-nav" role="navigation" aria-label="Lending Navigation">
     ${chromeSvg}
 
-    <button type="button" class="xp-nav-tab" data-nav-route="dashboard" aria-label="Expenses">
+    <button type="button" class="xp-nav-tab" data-nav-route="dashboard" data-nav-workspace="expenses" aria-label="Expenses">
       <span class="xp-nav-tab-pill"><span class="material-symbols-outlined">home</span></span>
       <span class="xp-nav-label">Expenses</span>
     </button>
@@ -620,7 +620,10 @@ export function getBottomNavScript(): string {
       if (route) {
         if (target.classList.contains('active')) return;
         postNav({ type: 'haptic', style: 'selection' });
-        postNav({ type: 'navigate', route: route });
+        var navWs = target.getAttribute('data-nav-workspace');
+        var navPayload = { type: 'navigate', route: route };
+        if (navWs) navPayload.workspace = navWs;
+        postNav(navPayload);
       }
     }
 

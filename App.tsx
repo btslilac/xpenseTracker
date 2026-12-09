@@ -3,9 +3,16 @@ import * as SystemUI from 'expo-system-ui'
 import * as WebBrowser from 'expo-web-browser'
 import * as ImagePicker from 'expo-image-picker'
 import * as Notifications from 'expo-notifications'
-import { checkAndPushLoanNotifications, initLoanNotifications } from './src/lib/loanNotifications'
+import {
+  acknowledgeLoanNotificationsOnAppOpen,
+  checkAndPushLoanNotifications,
+  initLoanNotifications,
+  pushPenaltyAppliedNotification,
+} from './src/lib/loanNotifications'
+import { generateAndShareAgreementStatementPdf } from './src/lib/pdfStatement'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Keyboard, Linking, Platform, Share, StyleSheet, View, Animated, BackHandler, useColorScheme, Vibration, Modal, Text, TouchableOpacity } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, AppState, Image, Keyboard, Linking, Platform, Share, StyleSheet, View, Animated, BackHandler, useColorScheme, Vibration, Modal, Text, TouchableOpacity } from 'react-native'
+import { BRAND_LOGO_DATA_URI } from './src/lib/brandLogo'
 import * as LocalAuthentication from 'expo-local-authentication'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { hapticSelection, hapticLight, hapticMedium, hapticSuccess, hapticError } from './src/lib/haptics'
@@ -16,7 +23,14 @@ import { getNativeGoogleSignin } from './src/native/googleAuth'
 import { fetchNativeDynamicPalette, type DynamicColorPayload } from './src/native/dynamicColor'
 import { resolveAppearance } from './src/lib/appearance'
 import { generateThemeCss, getThemeBridgeVariables } from './src/bridge/themeTokens'
-import { formatCurrency, getAccountSummary } from './src/lib/finance'
+import {
+  checkCrossedBudgetAlertThreshold,
+  computeBudgetMetrics,
+  formatCurrency,
+  getAccountSummary,
+  normalizeBudgetAlertThresholds,
+  normalizeBudgetCycleStartDay,
+} from './src/lib/finance'
 import { allocateWaterfallPayment, calculateAgreementBalances, isCasualAgreement } from './src/lib/lendingFinance'
 import { buildUserDataExportPackage, SMS_DISCLOSURE_VERSION } from './src/lib/legal/complianceDocuments'
 import { smsDetectionService, type OsPermissionsSnapshot } from './src/lib/sms/smsDetectionService'
@@ -30,6 +44,25 @@ import {
 } from './src/lib/supabase'
 import { APP_VERSION } from './src/lib/appVersion'
 import { checkForAppUpdate } from './src/lib/updateChecker'
+import {
+  computeDownloadProgress,
+  mapPlayInstallStatusToState,
+  resolveUpdateSnapshot,
+  type UpdateUiSnapshot,
+} from './src/lib/inAppUpdateState'
+import {
+  addNativePlayUpdateListener,
+  checkNativePlayUpdate,
+  completeNativeFlexibleUpdate,
+  startNativeFlexibleUpdate,
+  startNativeImmediateUpdate,
+  unregisterNativePlayUpdateListener,
+} from './src/native/inAppUpdate'
+import {
+  markUpdateVersionAnnounced,
+  notifyUpdateReadyInBackground,
+  shouldAnnounceUpdateVersion,
+} from './src/lib/updateNotifications'
 import type { AppReleaseMetadata } from './src/types'
 import {
   addPendingExpenseListener,
@@ -129,17 +162,37 @@ const INJECTED_SWIPE_SCRIPT = `
         });
       }, {passive: true, capture: true});
     })();
-    // Keep bottom nav hidden while soft keyboard / text input is active
+    // Keep bottom nav hidden while soft keyboard / text input is active,
+    // and pin #xpense-top-header flush to visualViewport top so keyboard open never shifts it off-screen
     (function() {
       const TEXT_INPUT_SEL = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, [contenteditable="true"]';
       let nativeKbOpen = false;
+      const vv = window.visualViewport;
+      function syncViewportHeaderPin() {
+        const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+        document.documentElement.style.setProperty('--xp-vv-top', offsetTop + 'px');
+      }
+      window.__xpSyncHeaderPin = syncViewportHeaderPin;
+      if (vv) {
+        vv.addEventListener('resize', syncViewportHeaderPin, { passive: true });
+        vv.addEventListener('scroll', syncViewportHeaderPin, { passive: true });
+      }
+      window.addEventListener('scroll', syncViewportHeaderPin, { passive: true });
+      window.addEventListener('resize', syncViewportHeaderPin, { passive: true });
+      syncViewportHeaderPin();
+
       window.__xpSetKeyboardOpen = function(open) {
         nativeKbOpen = !!open;
         document.documentElement.classList.toggle('xp-keyboard-open', nativeKbOpen);
+        syncViewportHeaderPin();
+        setTimeout(syncViewportHeaderPin, 80);
+        setTimeout(syncViewportHeaderPin, 260);
       };
       document.addEventListener('focusin', function(e) {
         if (e.target && e.target.matches && e.target.matches(TEXT_INPUT_SEL)) {
           document.documentElement.classList.add('xp-keyboard-open');
+          setTimeout(syncViewportHeaderPin, 60);
+          setTimeout(syncViewportHeaderPin, 240);
         }
       }, true);
       document.addEventListener('focusout', function() {
@@ -149,6 +202,7 @@ const INJECTED_SWIPE_SCRIPT = `
           const stillEditing = !!(active && active.matches && active.matches(TEXT_INPUT_SEL));
           if (!stillEditing) {
             document.documentElement.classList.remove('xp-keyboard-open');
+            syncViewportHeaderPin();
           }
         }, 80);
       }, true);
@@ -179,6 +233,8 @@ function RootApp() {
     currentAccount,
     isAuthenticated,
     isReady,
+    authProviders,
+    lastSignInAt,
     signInWithGoogleIdToken,
     signInWithGoogleOAuth,
     signInWithEmail,
@@ -188,6 +244,7 @@ function RootApp() {
     submitPrivacyRequest,
     withdrawSmsConsent,
     signOut,
+    signOutAllDevices,
     updateSettings,
     deleteAccount,
     loanAgreements,
@@ -195,6 +252,11 @@ function RootApp() {
     lendingProfile,
     addLoanAgreement,
     updateLoanAgreement,
+    applySuggestedPenalty,
+    ignoreSuggestedPenalty,
+    updatePenaltyTerms,
+    addPenaltyRollover,
+    renewLoanAgreement,
     archiveLoanAgreement,
     unarchiveLoanAgreement,
     addLoanPayment,
@@ -211,6 +273,8 @@ function RootApp() {
 
   const [authStack, setAuthStack] = useState<StitchRoute[]>(['signin'])
   const [authParams, setAuthParams] = useState<Record<string, string>>({})
+  const [authTransition, setAuthTransition] = useState<{ title: string; subtitle: string } | null>(null)
+  const authOverlayOpacity = useRef(new Animated.Value(0)).current
   const authRoute = authStack[authStack.length - 1] || 'signin'
   const setAuthRoute = useCallback((route: StitchRoute, params: Record<string, string> = {}) => {
     setAuthParams(params)
@@ -225,6 +289,9 @@ function RootApp() {
   const navDirectionRef = useRef<'tab' | 'forward' | 'back'>('tab')
   const preferredWorkspaceRef = useRef<'expenses' | 'lending'>('expenses')
   const isSyncingCapturedExpenses = useRef(false)
+  const updateSnapshotRef = useRef<UpdateUiSnapshot | null>(null)
+  const updateCheckInFlightRef = useRef(false)
+  const appStateRef = useRef(AppState.currentState)
   const insets = useSafeAreaInsets()
   const colorScheme = useColorScheme()
 
@@ -485,13 +552,176 @@ function RootApp() {
     void refreshOsPermissionsSilently()
   }, [refreshOsPermissionsSilently])
 
+  const pushUpdateModalToWeb = useCallback((snapshot: UpdateUiSnapshot, openIfClosed: boolean) => {
+    updateSnapshotRef.current = snapshot
+    const fnName = openIfClosed ? '__stitchUpdateModal' : '__stitchUpdateModalSync'
+    const script = `if (window.${fnName}) { window.${fnName}(${JSON.stringify(snapshot)}); } true;`
+    if (isWebViewLoadedRef.current && webViewRef.current) {
+      webViewRef.current.injectJavaScript(script)
+    } else if (openIfClosed) {
+      queuedWebScriptRef.current = script
+    }
+  }, [])
+
+  const reconcileInAppUpdateState = useCallback(async (opts: { interactive?: boolean; forceOpenModal?: boolean } = {}) => {
+    if (updateCheckInFlightRef.current) return updateSnapshotRef.current
+    updateCheckInFlightRef.current = true
+    try {
+      const [playInfo, backendOutcome] = await Promise.all([
+        checkNativePlayUpdate(),
+        checkForAppUpdate(),
+      ])
+      if (backendOutcome.latestRelease) {
+        latestReleaseRef.current = backendOutcome.latestRelease
+      }
+      const snapshot = resolveUpdateSnapshot({
+        currentVersion: APP_VERSION,
+        playInfo,
+        backendRelease: backendOutcome.latestRelease,
+        backendHasNewerVersion: backendOutcome.status === 'update_available',
+      })
+      updateSnapshotRef.current = snapshot
+
+      if (opts.interactive) {
+        webViewRef.current?.injectJavaScript(
+          `if (window.__stitchUpdateCenterResult) { window.__stitchUpdateCenterResult(${JSON.stringify(backendOutcome)}); } true;`
+        )
+      }
+
+      // 1. If a Play Core flexible update finished downloading (e.g. while backgrounded or prior session),
+      //    ALWAYS prompt for explicit user confirmation to install — never auto-restart!
+      if (snapshot.state === 'INSTALL_CONFIRMATION' || snapshot.state === 'DOWNLOADED') {
+        pushUpdateModalToWeb(snapshot, true)
+        return snapshot
+      }
+
+      // 2. If user explicitly requested update modal or check found a new version
+      if (snapshot.state === 'UPDATE_AVAILABLE' || snapshot.state === 'DOWNLOADING' || snapshot.state === 'PENDING') {
+        if (opts.forceOpenModal || opts.interactive) {
+          pushUpdateModalToWeb(snapshot, true)
+        } else if (snapshot.channel === 'google_play' && snapshot.availableVersion) {
+          const shouldAnnounce = await shouldAnnounceUpdateVersion(snapshot.availableVersion)
+          if (shouldAnnounce) {
+            await markUpdateVersionAnnounced(snapshot.availableVersion)
+            pushUpdateModalToWeb(snapshot, true)
+          }
+        }
+        return snapshot
+      }
+
+      if (opts.interactive) {
+        if (backendOutcome.status === 'up_to_date') {
+          showAppFeedback({
+            variant: 'success',
+            title: 'Up to Date',
+            message: backendOutcome.message,
+          })
+        } else {
+          showAppFeedback({
+            variant: backendOutcome.status === 'offline' ? 'offline' : 'warning',
+            title: 'Update Check',
+            message: backendOutcome.message,
+          })
+        }
+      }
+      return snapshot
+    } finally {
+      updateCheckInFlightRef.current = false
+    }
+  }, [pushUpdateModalToWeb, showAppFeedback])
+
+  // Subscribe to real Google Play Core InstallStateUpdatedListener events (progress + background completion)
+  useEffect(() => {
+    const unsubscribe = addNativePlayUpdateListener((event) => {
+      const prev = updateSnapshotRef.current
+      const mappedState = mapPlayInstallStatusToState(event.status)
+      const progress = computeDownloadProgress(event.bytesDownloaded, event.totalBytesToDownload)
+      const isReadyNow = event.status === 'DOWNLOADED'
+      const nextState = isReadyNow ? 'INSTALL_CONFIRMATION' : mappedState
+
+      const statusMessage =
+        isReadyNow
+          ? 'ExpenseTracker has downloaded the latest version successfully.'
+          : event.status === 'DOWNLOADING'
+            ? (progress.percent !== null ? `Downloading via Google Play (${progress.percent}%)…` : 'Downloading update via Google Play…')
+            : event.status === 'PENDING'
+              ? 'Waiting for Google Play to begin download…'
+              : event.status === 'INSTALLING'
+                ? 'Installing update through Google Play…'
+                : event.status === 'FAILED'
+                  ? 'Download failed. Check your connection or device storage and try again.'
+                  : prev?.statusMessage || 'Update status changed.'
+
+      const nextSnapshot: UpdateUiSnapshot = {
+        ...(prev || {
+          channel: 'google_play',
+          flowType: 'flexible',
+          currentVersion: APP_VERSION,
+          availableVersion: latestReleaseRef.current?.version || 'latest',
+          releaseTitle: latestReleaseRef.current?.releaseTitle || 'New version available',
+          releaseNotes: latestReleaseRef.current?.releaseNotes || 'Bug fixes and stability improvements.',
+          isMandatory: Boolean(latestReleaseRef.current?.isMandatory),
+        }),
+        state: nextState,
+        progress,
+        statusMessage,
+      }
+      updateSnapshotRef.current = nextSnapshot
+
+      if (isReadyNow) {
+        if (appStateRef.current !== 'active') {
+          // User left ExpenseTracker while downloading -> send OS notification (no auto-restart)
+          void notifyUpdateReadyInBackground(nextSnapshot.availableVersion || 'latest')
+        } else {
+          pushUpdateModalToWeb(nextSnapshot, true)
+        }
+        webViewRef.current?.injectJavaScript(
+          `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('ready'); } true;`
+        )
+        return
+      }
+
+      if (event.status === 'DOWNLOADING' || event.status === 'PENDING') {
+        pushUpdateModalToWeb(nextSnapshot, false)
+        webViewRef.current?.injectJavaScript(
+          `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('downloading'); } true;`
+        )
+      } else if (event.status === 'FAILED') {
+        pushUpdateModalToWeb(nextSnapshot, true)
+        webViewRef.current?.injectJavaScript(
+          `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('reset'); } true;`
+        )
+      }
+    })
+
+    return () => {
+      unsubscribe()
+      unregisterNativePlayUpdateListener()
+    }
+  }, [pushUpdateModalToWeb])
+
+  // Check Play Core update state once when authenticated app becomes ready
+  const didInitialUpdateCheckRef = useRef(false)
+  useEffect(() => {
+    if (!isReady || !isAuthenticated || didInitialUpdateCheckRef.current) return
+    didInitialUpdateCheckRef.current = true
+    void reconcileInAppUpdateState({ interactive: false })
+  }, [isReady, isAuthenticated, reconcileInAppUpdateState])
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
+      appStateRef.current = nextAppState
       if (nextAppState === 'active') {
         fadeAnim.setValue(1)
         void refreshDynamicPalette()
         void refreshOsPermissionsSilently()
         void syncNativeSmsQueue()
+        // User opened/resumed the app: acknowledge delivered persistent due-date reminders & clear icon badge
+        void acknowledgeLoanNotificationsOnAppOpen()
+        // Re-verify Play Core state on resume (surfaces Ready-to-Install confirmation if finished in background)
+        if (isAuthenticated) {
+          void reconcileInAppUpdateState({ interactive: false })
+        }
       }
       const bioEnabled = currentAccount?.settings?.biometricLock
       if (bioEnabled && isAuthenticated) {
@@ -506,7 +736,7 @@ function RootApp() {
     return () => {
       subscription.remove()
     }
-  }, [currentAccount?.settings?.biometricLock, isAuthenticated, authenticateWithBiometrics, fadeAnim, refreshDynamicPalette, refreshOsPermissionsSilently, syncNativeSmsQueue])
+  }, [currentAccount?.settings?.biometricLock, isAuthenticated, authenticateWithBiometrics, fadeAnim, reconcileInAppUpdateState, refreshDynamicPalette, refreshOsPermissionsSilently, syncNativeSmsQueue])
 
   // Initialize opt-in SMS detection listener & restore any queued local detections
   useEffect(() => {
@@ -538,6 +768,9 @@ function RootApp() {
       return
     }
     navDirectionRef.current = mainRoutes.includes(route) ? 'tab' : 'forward'
+    if (route === 'dashboard' && (params?.workspace === 'expenses' || params?.workspace === 'lending')) {
+      preferredWorkspaceRef.current = params.workspace
+    }
     if (route === 'notifications') {
       void refreshOsPermissionsSilently()
     }
@@ -565,27 +798,38 @@ function RootApp() {
     setRouteStack((current) => (current.length > 1 ? current.slice(0, -1) : ['dashboard']))
   }, [isAuthenticated])
 
-  // Automatically check and push notifications for overdue loans and loans due this week
+  // Clear persistent reminder badge on initial authenticated app launch, then schedule upcoming 3x/day reminders
+  const didAckOnLaunchRef = useRef(false)
   useEffect(() => {
-    if (!isReady || !currentAccount || loanAgreements.length === 0) {
+    if (!isReady || !currentAccount) {
       return
     }
-
-    if (currentAccount.settings.notifications?.loanReminders === false) {
+    if (!didAckOnLaunchRef.current) {
+      didAckOnLaunchRef.current = true
+      void acknowledgeLoanNotificationsOnAppOpen()
+    }
+    if (loanAgreements.length === 0) {
       return
     }
 
     void checkAndPushLoanNotifications(
       loanAgreements,
       loanPayments,
-      currentAccount.settings.currency || 'KES'
+      currentAccount.settings.currency || 'KES',
+      false,
+      currentAccount.settings.notifications
     )
   }, [isReady, currentAccount, loanAgreements, loanPayments])
 
-  // Handle mobile notification tap interactions
+  // Handle mobile notification tap interactions (Loan reminders + Update Ready)
   useEffect(() => {
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data
+      if (data && typeof data === 'object' && 'action' in data && data.action === 'update.ready') {
+        // Re-verify real Play Core DOWNLOADED state before showing install confirmation
+        void reconcileInAppUpdateState({ interactive: false, forceOpenModal: true })
+        return
+      }
       if (data && typeof data === 'object' && 'route' in data) {
         const route = String(data.route) as StitchRoute
         const params: Record<string, string> = {}
@@ -598,7 +842,7 @@ function RootApp() {
     return () => {
       subscription.remove()
     }
-  }, [navigate])
+  }, [navigate, reconcileInAppUpdateState])
 
   useEffect(() => {
     const backAction = () => {
@@ -712,7 +956,7 @@ function RootApp() {
   }, [])
   useEffect(() => {
     let mounted = true
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (mounted) setOsReduceMotion(Boolean(value)) }).catch(() => {})
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (mounted) setOsReduceMotion(Boolean(value)) }).catch(() => { })
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => setOsReduceMotion(Boolean(value)))
     return () => { mounted = false; sub.remove() }
   }, [])
@@ -786,40 +1030,42 @@ function RootApp() {
     }
     return built
     function buildHtmlForRoute() {
-    const ra = resolvedAppearanceRef.current
-    const dp = dynamicPayloadRef.current
-    htmlThemeSignatureRef.current = `${ra.style}|${ra.resolvedColorScheme}|${ra.pureBlackActive}|${ra.colorTheme}|${ra.reducedMotion}|${JSON.stringify(dp?.colors ?? null)}`
-    return buildStitchHtml(
-      currentRoute,
-      currentAccountRef.current ?? undefined,
-      {
-        ...(isAuthenticated ? currentParams : authParams),
-        workspace: currentParams.workspace || preferredWorkspaceRef.current,
-        _navDirection: navDirectionRef.current,
-        _helpTooltipsDisabled: String(Boolean(currentAccount?.settings.compliance?.helpTooltipsDisabled)),
-        _notifGranted: String(osPermissions.notificationsGranted),
-        _smsGranted: String(osPermissions.smsGranted),
-        _listenerGranted: String(osPermissions.notificationListenerGranted),
-        _platform: osPermissions.platform,
-        _safeAreaTop: String(insets.top),
-        _safeAreaBottom: String(insets.bottom),
-        _colorScheme: ra.resolvedColorScheme,
-        _colorSchemePref: ra.colorScheme,
-        _systemColorScheme: systemColorScheme === 'dark' ? 'dark' : 'light',
-        _visualStyle: ra.style,
-        _pureBlack: String(ra.pureBlackPreference),
-        _colorTheme: ra.colorTheme,
-        _reducedMotion: String(ra.reducedMotion),
-        _dynamicPaletteJson: dp ? JSON.stringify(dp) : '',
-        _syncMetaJson: JSON.stringify(syncStatusRef.current),
-        _latestReleaseJson: latestReleaseRef.current ? JSON.stringify(latestReleaseRef.current) : '',
-      },
-      {
-        agreements: loanAgreements,
-        payments: loanPayments,
-        profile: lendingProfile,
-      },
-    )
+      const ra = resolvedAppearanceRef.current
+      const dp = dynamicPayloadRef.current
+      htmlThemeSignatureRef.current = `${ra.style}|${ra.resolvedColorScheme}|${ra.pureBlackActive}|${ra.colorTheme}|${ra.reducedMotion}|${JSON.stringify(dp?.colors ?? null)}`
+      return buildStitchHtml(
+        currentRoute,
+        currentAccountRef.current ?? undefined,
+        {
+          ...(isAuthenticated ? currentParams : authParams),
+          workspace: currentParams.workspace || preferredWorkspaceRef.current,
+          _navDirection: navDirectionRef.current,
+          _helpTooltipsDisabled: String(Boolean(currentAccount?.settings.compliance?.helpTooltipsDisabled)),
+          _notifGranted: String(osPermissions.notificationsGranted),
+          _smsGranted: String(osPermissions.smsGranted),
+          _listenerGranted: String(osPermissions.notificationListenerGranted),
+          _platform: osPermissions.platform,
+          _safeAreaTop: String(insets.top),
+          _safeAreaBottom: String(insets.bottom),
+          _colorScheme: ra.resolvedColorScheme,
+          _colorSchemePref: ra.colorScheme,
+          _systemColorScheme: systemColorScheme === 'dark' ? 'dark' : 'light',
+          _visualStyle: ra.style,
+          _pureBlack: String(ra.pureBlackPreference),
+          _colorTheme: ra.colorTheme,
+          _reducedMotion: String(ra.reducedMotion),
+          _dynamicPaletteJson: dp ? JSON.stringify(dp) : '',
+          _syncMetaJson: JSON.stringify(syncStatusRef.current),
+          _latestReleaseJson: latestReleaseRef.current ? JSON.stringify(latestReleaseRef.current) : '',
+          _authProvidersJson: JSON.stringify(authProviders),
+          _lastSignInAt: lastSignInAt || '',
+        },
+        {
+          agreements: loanAgreements,
+          payments: loanPayments,
+          profile: lendingProfile,
+        },
+      )
     }
   }, [
     coreAccountKey,
@@ -1213,17 +1459,27 @@ function RootApp() {
 
           let triggerBudgetOverrun = false
           let overrunAmount = parsed.amount
+          let crossedAlertThreshold: number | null = null
+          let effectiveBudgetForPrompt = Number(currentAccount.settings.monthlyBudget) || 0
+          let expensesAfterCycle = 0
           if (
             txKind === 'expense' &&
             currentAccount.settings.budgetConfigured &&
             Number(currentAccount.settings.monthlyBudget) > 0
           ) {
-            const currentSummary = getAccountSummary(currentAccount)
-            const expensesAfter = currentSummary.expenses + parsed.amount
-            const budget = Number(currentAccount.settings.monthlyBudget)
-            if (expensesAfter > budget) {
+            const metrics = computeBudgetMetrics(currentAccount)
+            const expensesBefore = metrics.currentCycleSpent
+            expensesAfterCycle = expensesBefore + parsed.amount
+            effectiveBudgetForPrompt = metrics.effectiveMonthlyBudget
+            crossedAlertThreshold = checkCrossedBudgetAlertThreshold(
+              expensesBefore,
+              expensesAfterCycle,
+              effectiveBudgetForPrompt,
+              metrics.alertThresholds
+            )
+            if (expensesAfterCycle > effectiveBudgetForPrompt) {
               triggerBudgetOverrun = true
-              overrunAmount = Math.max(parsed.amount, expensesAfter - budget)
+              overrunAmount = Math.max(parsed.amount, expensesAfterCycle - effectiveBudgetForPrompt)
             }
           }
 
@@ -1237,17 +1493,24 @@ function RootApp() {
             recurring: false,
           })
           await smsDetectionService.markDetectionStatus(currentAccount.id, target.id, 'posted')
-          showAppToast(
-            `${txKind === 'income' ? 'Income' : 'Expense'} of ${formatCurrency(parsed.amount, parsed.currency)} recorded.`,
-            'success'
-          )
+          if (crossedAlertThreshold && crossedAlertThreshold < 100 && !triggerBudgetOverrun) {
+            showAppToast(
+              `Budget alert: ${crossedAlertThreshold}% of your cycle cap reached.`,
+              'info'
+            )
+          } else {
+            showAppToast(
+              `${txKind === 'income' ? 'Income' : 'Expense'} of ${formatCurrency(parsed.amount, parsed.currency)} recorded.`,
+              'success'
+            )
+          }
           await presentNextSmsDetection(currentAccount.id)
 
           if (triggerBudgetOverrun) {
             setBudgetOverrunPrompt({
               amount: overrunAmount,
-              monthlyBudget: Number(currentAccount.settings.monthlyBudget),
-              currentExpenses: getAccountSummary(currentAccount).expenses + parsed.amount,
+              monthlyBudget: effectiveBudgetForPrompt,
+              currentExpenses: expensesAfterCycle,
             })
           }
           return
@@ -1409,6 +1672,9 @@ function RootApp() {
               title: 'Guardian Consent Required',
               message: result.message,
             })
+          } else if (result.ok && !result.requiresEmailVerification) {
+            authOverlayOpacity.setValue(1)
+            setAuthTransition({ title: 'Welcome to XpenseTracker', subtitle: 'Setting up your financial workspace…' })
           }
           return
         }
@@ -1417,8 +1683,11 @@ function RootApp() {
         webViewRef.current?.injectJavaScript(
           `if (window.__stitchAuthResult) { window.__stitchAuthResult(${JSON.stringify(result)}); } true;`
         )
-        // Strict haptic scoping: trigger single haptic feedback ONLY on confirmed wrong password response
-        if (!result.ok && result.errorType === 'invalid_credentials') {
+        if (result.ok) {
+          authOverlayOpacity.setValue(1)
+          setAuthTransition({ title: 'Welcome back', subtitle: 'Preparing your dashboard…' })
+        } else if (result.errorType === 'invalid_credentials') {
+          // Strict haptic scoping: trigger single haptic feedback ONLY on confirmed wrong password response
           void hapticError()
         }
         return
@@ -1447,6 +1716,21 @@ function RootApp() {
         return
       }
 
+      if (type === 'auth.signout.all') {
+        if (authPlatform === 'android') {
+          try {
+            const nativeAuth = getNativeGoogleSignin()
+            if (nativeAuth?.GoogleSignin) {
+              await nativeAuth.GoogleSignin.signOut()
+            }
+          } catch { }
+        }
+        const res = await signOutAllDevices()
+        setAuthRoute('signin')
+        showAppToast(res.message || 'Signed out of all devices.', 'info', true)
+        return
+      }
+
       if (type === 'profile.avatar.pick') {
         console.log('[Bridge] profile.avatar.pick')
         await handlePickProfileAvatar()
@@ -1460,18 +1744,27 @@ function RootApp() {
 
         let triggerBudgetOverrun = false
         let overrunAmount = numericAmount
+        let crossedAlertThreshold: number | null = null
+        let effectiveBudgetForPrompt = Number(currentAccount.settings.monthlyBudget) || 0
+        let expensesAfterCycle = 0
         if (
           transactionType === 'expense' &&
           currentAccount.settings.budgetConfigured &&
           Number(currentAccount.settings.monthlyBudget) > 0
         ) {
-          const currentSummary = getAccountSummary(currentAccount)
-          const expensesBefore = currentSummary.expenses
-          const expensesAfter = expensesBefore + numericAmount
-          const budget = Number(currentAccount.settings.monthlyBudget)
-          if (expensesAfter > budget) {
+          const metrics = computeBudgetMetrics(currentAccount)
+          const expensesBefore = metrics.currentCycleSpent
+          expensesAfterCycle = expensesBefore + numericAmount
+          effectiveBudgetForPrompt = metrics.effectiveMonthlyBudget
+          crossedAlertThreshold = checkCrossedBudgetAlertThreshold(
+            expensesBefore,
+            expensesAfterCycle,
+            effectiveBudgetForPrompt,
+            metrics.alertThresholds
+          )
+          if (expensesAfterCycle > effectiveBudgetForPrompt) {
             triggerBudgetOverrun = true
-            overrunAmount = Math.max(numericAmount, expensesAfter - budget)
+            overrunAmount = Math.max(numericAmount, expensesAfterCycle - effectiveBudgetForPrompt)
           }
         }
 
@@ -1482,7 +1775,7 @@ function RootApp() {
           note: String(message.note ?? ''),
           date: String(message.date ?? new Date().toISOString()),
           type: transactionType,
-          paymentMethod: 'UPI',
+          paymentMethod: String(message.paymentMethod || currentAccount.settings.defaultPaymentMethod || 'MPESA'),
           recurring: false,
         }).catch(err => {
           showAppFeedback({ variant: 'error', title: 'Save Failed', message: 'Could not save transaction. Please try again.' })
@@ -1492,10 +1785,13 @@ function RootApp() {
         if (triggerBudgetOverrun) {
           setBudgetOverrunPrompt({
             amount: overrunAmount,
-            monthlyBudget: Number(currentAccount.settings.monthlyBudget),
-            currentExpenses: getAccountSummary(currentAccount).expenses + numericAmount,
+            monthlyBudget: effectiveBudgetForPrompt,
+            currentExpenses: expensesAfterCycle,
           })
         } else {
+          if (crossedAlertThreshold && crossedAlertThreshold < 100) {
+            showAppToast(`Budget alert: you've reached ${crossedAlertThreshold}% of your cycle budget.`, 'info', true)
+          }
           setRouteStack(['transactions'])
         }
         return
@@ -1603,12 +1899,33 @@ function RootApp() {
       }
 
       if (type === 'settings.profile.save') {
+        const nextCurrency = String(message.currency || currentAccount?.settings.currency || 'KES').trim().toUpperCase()
+        const nextWeekStart = message.weekStartDay === 'sunday' ? 'sunday' : 'monday'
+        const rawPayMethod = String(message.defaultPaymentMethod || currentAccount?.settings.defaultPaymentMethod || 'MPESA')
+        const nextPayMethod = (['MPESA', 'Cash', 'Bank', 'Card'].includes(rawPayMethod) ? rawPayMethod : 'MPESA') as 'MPESA' | 'Cash' | 'Bank' | 'Card'
+        const rawEmergency = (message.emergencyContact && typeof message.emergencyContact === 'object')
+          ? (message.emergencyContact as Record<string, unknown>)
+          : null
+
         // Optimistic Navigation
         void updateSettings({
           fullName: String(message.fullName ?? ''),
           email: String(message.email ?? ''),
           phoneNumber: String(message.phoneNumber ?? ''),
           dob: String(message.dob ?? ''),
+          currency: nextCurrency,
+          weekStartDay: nextWeekStart,
+          defaultPaymentMethod: nextPayMethod,
+          mpesaNumber: String(message.mpesaNumber ?? '').trim(),
+          monthlyIncomeGoal: Math.max(0, Number(message.monthlyIncomeGoal ?? currentAccount?.settings.monthlyIncomeGoal ?? 0) || 0),
+          savingsGoal: Math.max(0, Number(message.savingsGoal ?? currentAccount?.settings.savingsGoal ?? 0) || 0),
+          emergencyContact: rawEmergency
+            ? {
+              name: String(rawEmergency.name ?? '').trim(),
+              phone: String(rawEmergency.phone ?? '').trim(),
+              relationship: String(rawEmergency.relationship ?? '').trim(),
+            }
+            : currentAccount?.settings.emergencyContact,
         }).catch(err => {
           showAppFeedback({ variant: 'error', title: 'Save Failed', message: 'Could not update profile.' })
           console.error('[Bridge] updateSettings Profile failed:', err)
@@ -1620,11 +1937,26 @@ function RootApp() {
 
       if (type === 'settings.budget.save') {
         console.log('[Bridge] settings.budget.save payload:', message)
+        const normalizedCategoryBudgets = Array.isArray(message.categoryBudgets)
+          ? (message.categoryBudgets as Array<Record<string, unknown>>).map((cb) => ({
+            categoryId: String(cb.categoryId || ''),
+            amount: Math.max(0, Math.round(Number(cb.amount) || 0)),
+            expenseClass: cb.expenseClass === 'fixed' ? ('fixed' as const) : ('flexible' as const),
+            rollover: typeof cb.rollover === 'boolean' ? cb.rollover : undefined,
+          })).filter((cb) => cb.categoryId && cb.amount > 0)
+          : undefined
         // Optimistic Navigation
         void updateSettings({
-          monthlyBudget: Number(message.monthlyBudget ?? 0),
-          categoryBudgets: Array.isArray(message.categoryBudgets)
-            ? message.categoryBudgets as Array<{ categoryId: string; amount: number }>
+          monthlyBudget: Math.max(0, Math.round(Number(message.monthlyBudget ?? 0))),
+          categoryBudgets: normalizedCategoryBudgets,
+          budgetAlertThresholds: Array.isArray(message.budgetAlertThresholds)
+            ? normalizeBudgetAlertThresholds(message.budgetAlertThresholds as number[])
+            : undefined,
+          budgetCycleStartDay: message.budgetCycleStartDay !== undefined
+            ? normalizeBudgetCycleStartDay(Number(message.budgetCycleStartDay))
+            : undefined,
+          budgetRolloverEnabled: typeof message.budgetRolloverEnabled === 'boolean'
+            ? message.budgetRolloverEnabled
             : undefined,
         }).catch(err => {
           showAppFeedback({ variant: 'error', title: 'Save Failed', message: 'Could not update budget.' })
@@ -1636,14 +1968,24 @@ function RootApp() {
       }
 
       if (type === 'settings.notifications.save') {
+        const freq = message.reminderFrequency === 'daily' || message.reminderFrequency === 'important_only'
+          ? message.reminderFrequency
+          : 'weekly'
         await updateSettings({
           notifications: {
             billReminders: Boolean(message.billReminders),
             weeklyDigest: Boolean(message.weeklyDigest),
+            monthlySummary: Boolean(message.monthlySummary),
             unusualSpendAlerts: Boolean(message.unusualSpendAlerts),
             loanReminders: Boolean(message.loanReminders ?? true),
+            reminderFrequency: freq,
+            quietHoursEnabled: Boolean(message.quietHoursEnabled),
+            quietHoursStart: String(message.quietHoursStart || '22:00'),
+            quietHoursEnd: String(message.quietHoursEnd || '07:00'),
+            snoozedUntil: message.snoozedUntil ? String(message.snoozedUntil) : undefined,
           },
         })
+        showAppToast('Notification preferences saved.', 'success', true)
         goBack()
         return
       }
@@ -1895,6 +2237,16 @@ function RootApp() {
         return
       }
 
+      if (type === 'lending.profile.policy.save') {
+        await updateLendingProfile({
+          defaultGracePeriodDays: Math.max(0, Math.floor(Number(message.defaultGracePeriodDays) || 0)),
+          rolloverEnabled: Boolean(message.rolloverEnabled),
+          renewalEnabled: Boolean(message.renewalEnabled),
+        })
+        showAppToast('Rollover & Renewal policy saved.', 'success', true)
+        return
+      }
+
       if (type === 'lending.profile.save') {
         await updateLendingProfile({
           profileType: (message.profileType as any) || 'individual',
@@ -1904,6 +2256,11 @@ function RootApp() {
           emailAddress: String(message.emailAddress || ''),
           officeAddress: String(message.officeAddress || ''),
           businessIdentifier: String(message.businessIdentifier || ''),
+          ...(message.defaultGracePeriodDays !== undefined
+            ? { defaultGracePeriodDays: Math.max(0, Math.floor(Number(message.defaultGracePeriodDays) || 0)) }
+            : {}),
+          ...(message.rolloverEnabled !== undefined ? { rolloverEnabled: Boolean(message.rolloverEnabled) } : {}),
+          ...(message.renewalEnabled !== undefined ? { renewalEnabled: Boolean(message.renewalEnabled) } : {}),
         })
         showAppToast('Lending profile details saved successfully.', 'success', true)
         goBack()
@@ -1981,6 +2338,13 @@ function RootApp() {
             agreedInterestAmount: isCasual ? 0 : Number(message.agreedInterestAmount || 0),
             interestRate: isCasual ? undefined : (message.interestRate ? Number(message.interestRate) : undefined),
             interestCalculationPeriod: isCasual ? undefined : (message.interestCalculationPeriod ? String(message.interestCalculationPeriod) : undefined),
+            ...(isCasual
+              ? {}
+              : {
+                penaltyType: (message.penaltyType as any) || existing.penaltyType || 'none',
+                penaltyRate: message.penaltyRate !== undefined ? Number(message.penaltyRate) : existing.penaltyRate,
+                penaltyGraceDays: message.penaltyGraceDays !== undefined ? Number(message.penaltyGraceDays) : existing.penaltyGraceDays,
+              }),
             notes: String(message.notes || ''),
           })
           showAppToast('Agreement updated.', 'success', true)
@@ -1991,14 +2355,131 @@ function RootApp() {
         return
       }
 
+      if (type === 'lending.penalty.apply') {
+        const id = String(message.id || '')
+        const amt = Number(message.amount ?? 0)
+        if (id && amt > 0) {
+          await applySuggestedPenalty(id, amt, message.reason ? String(message.reason) : undefined)
+          showAppToast('Suggested penalty applied immediately.', 'success', true)
+        }
+        return
+      }
+
+      if (type === 'lending.penalty.ignore') {
+        const id = String(message.id || '')
+        const suggestedAmt = Number(message.suggestedAmount ?? 0)
+        if (id) {
+          await ignoreSuggestedPenalty(id, suggestedAmt, message.reason ? String(message.reason) : undefined)
+          showAppToast('Penalty suggestion ignored.', 'info', true)
+        }
+        return
+      }
+
       if (type === 'lending.penalty.update') {
         const id = String(message.id || '')
         if (id) {
-          await updateLoanAgreement(id, {
+          await updatePenaltyTerms(id, {
             penaltyAmount: Number(message.penaltyAmount ?? 0),
             penaltyType: (message.penaltyType as any) || 'none',
             penaltyRate: Number(message.penaltyRate ?? 0),
             penaltyGraceDays: Number(message.penaltyGraceDays ?? 0),
+            reason: message.reason ? String(message.reason) : undefined,
+          })
+          showAppToast('Penalty terms updated.', 'success', true)
+        }
+        return
+      }
+
+      if (type === 'lending.penalty.rollover.add') {
+        const id = String(message.id || '')
+        const agr = loanAgreements.find((a) => a.id === id)
+        if (!id || !agr) {
+          showAppFeedback({ variant: 'error', title: 'Error', message: 'Agreement not found.' })
+          return
+        }
+        try {
+          const result = await addPenaltyRollover(id, {
+            chargeMode: message.chargeMode === 'percentage' ? 'percentage' : 'fixed',
+            percentageBase: message.percentageBase === 'full_amount' ? 'full_amount' : 'principal',
+            rateOrFee: Number(message.rateOrFee || 0),
+            daysInput: Number(message.daysInput || 1),
+            extension: message.extension === '1_month' ? '1_month' : '1_week',
+            effectiveDate: message.effectiveDate ? String(message.effectiveDate) : undefined,
+            reason: message.reason ? String(message.reason) : undefined,
+          })
+          const cur = currentAccount?.settings.currency || agr.currencyCode || 'KES'
+          void pushPenaltyAppliedNotification({
+            agreementId: agr.id,
+            counterpartyName: agr.counterpartyName,
+            direction: agr.direction,
+            calculatedPenalty: result.calculatedPenalty,
+            calculationSummary: result.calculationSummary,
+            newDueDateIso: result.newDueDateIso,
+            originalDueDateIso: result.originalDueDateIso,
+            currency: cur,
+          })
+          showAppToast(
+            `Added ${formatCurrency(result.calculatedPenalty, cur)} penalty & rolled due date to ${result.newDueDateIso}.`,
+            'success',
+            true
+          )
+        } catch (err: any) {
+          showAppFeedback({
+            variant: 'error',
+            title: 'Penalty Rollover Failed',
+            message: err?.message || 'Could not apply penalty rollover. Please verify your entries.',
+          })
+        }
+        return
+      }
+
+      if (type === 'lending.statement.pdf') {
+        const id = String(message.id || '')
+        const agr = loanAgreements.find((a) => a.id === id)
+        if (!id || !agr) {
+          showAppFeedback({ variant: 'error', title: 'Error', message: 'Agreement not found.' })
+          return
+        }
+        showAppToast('Generating A4 PDF statement…', 'info')
+        const res = await generateAndShareAgreementStatementPdf({
+          agreement: agr,
+          payments: loanPayments,
+          profile: lendingProfile,
+          accountOwnerName: currentAccount?.settings.fullName,
+          accountEmail: currentAccount?.settings.email,
+          accountPhone: currentAccount?.settings.phoneNumber,
+          accountMpesaNumber: currentAccount?.settings.mpesaNumber,
+          emergencyContact: currentAccount?.settings.emergencyContact,
+          currency: currentAccount?.settings.currency || agr.currencyCode || 'KES',
+        })
+        if (!res.ok) {
+          showAppFeedback({
+            variant: 'error',
+            title: 'PDF Export Failed',
+            message: res.message,
+          })
+        }
+        return
+      }
+
+      if (type === 'lending.agreement.renew') {
+        const id = String(message.id || '')
+        if (!id) return
+        try {
+          await renewLoanAgreement(id, {
+            newDueDate: String(message.newDueDate || ''),
+            revisedFrequency: (message.revisedFrequency as any) || undefined,
+            additionalInterestAmount: Number(message.additionalInterestAmount || 0),
+            waivedPenaltyAmount: Number(message.waivedPenaltyAmount || 0),
+            waiverReason: message.waiverReason ? String(message.waiverReason) : undefined,
+            notes: message.notes ? String(message.notes) : undefined,
+          })
+          showAppToast('Agreement renewed with updated schedule.', 'success', true)
+        } catch (err: any) {
+          showAppFeedback({
+            variant: 'error',
+            title: 'Renewal Failed',
+            message: err?.message || 'Could not renew agreement. Please check the revised terms.',
           })
         }
         return
@@ -2059,69 +2540,106 @@ function RootApp() {
         showAppFeedback({
           variant: summary.overdueCount > 0 ? 'warning' : 'info',
           title: 'Loan Reminders',
-          message: `Checked ${loanAgreements.length} loan agreements.\nOverdue Loans: ${summary.overdueCount}\nDue This Week: ${summary.dueThisWeekCount}\nNotifications Sent: ${summary.notificationsPushed}`,
+          message: `Checked ${loanAgreements.length} loan agreements.\nOverdue Loans: ${summary.overdueCount}\nDue Within 7 Days: ${summary.dueThisWeekCount}\nImmediate Alerts Sent: ${summary.notificationsPushed}\nScheduled 3×/Day Reminders: ${summary.scheduledCount}`,
         })
         return
       }
 
       if (type === 'updates.check') {
-        const outcome = await checkForAppUpdate()
-        latestReleaseRef.current = outcome.latestRelease
-        webViewRef.current?.injectJavaScript(
-          `if (window.__stitchUpdateCenterResult) { window.__stitchUpdateCenterResult(${JSON.stringify(outcome)}); } true;`
-        )
-        if (outcome.status === 'update_available' && outcome.latestRelease) {
-          showAppToast(`Update v${outcome.latestRelease.version} available!`, 'info')
-        } else if (outcome.status === 'up_to_date') {
+        await reconcileInAppUpdateState({ interactive: true })
+        return
+      }
+
+      if (type === 'updates.download') {
+        await reconcileInAppUpdateState({ interactive: false, forceOpenModal: true })
+        return
+      }
+
+      if (type === 'updates.start') {
+        const flowType = message.flowType === 'immediate' ? 'immediate' : 'flexible'
+        const currentSnap = updateSnapshotRef.current
+        if (currentSnap?.channel === 'google_play') {
+          try {
+            const pendingSnap: UpdateUiSnapshot = {
+              ...currentSnap,
+              state: 'PENDING',
+              progress: computeDownloadProgress(0, 0),
+              statusMessage: 'Connecting to Google Play to start update…',
+            }
+            pushUpdateModalToWeb(pendingSnap, true)
+            const res = flowType === 'immediate'
+              ? await startNativeImmediateUpdate()
+              : await startNativeFlexibleUpdate()
+            if (res.status === 'DOWNLOADED') {
+              pushUpdateModalToWeb({
+                ...currentSnap,
+                state: 'INSTALL_CONFIRMATION',
+                progress: computeDownloadProgress(1, 1),
+                statusMessage: 'ExpenseTracker has downloaded the latest version successfully.',
+              }, true)
+            } else if (res.status === 'CANCELED') {
+              pushUpdateModalToWeb({
+                ...currentSnap,
+                state: 'UPDATE_AVAILABLE',
+                statusMessage: 'Update cancelled. You can update whenever you are ready.',
+              }, false)
+            } else if (res.status === 'FAILED') {
+              pushUpdateModalToWeb({
+                ...currentSnap,
+                state: 'FAILED',
+                statusMessage: 'Google Play could not start the update. Check connectivity and storage.',
+              }, true)
+            }
+          } catch (err: any) {
+            pushUpdateModalToWeb({
+              ...currentSnap,
+              state: 'FAILED',
+              statusMessage: err?.message || 'Unable to start Google Play update.',
+            }, true)
+          }
+          return
+        }
+        await reconcileInAppUpdateState({ interactive: false, forceOpenModal: true })
+        return
+      }
+
+      if (type === 'updates.install') {
+        try {
+          await completeNativeFlexibleUpdate()
+        } catch (err: any) {
           showAppFeedback({
-            variant: 'success',
-            title: 'Up to Date',
-            message: outcome.message,
-          })
-        } else {
-          showAppFeedback({
-            variant: outcome.status === 'offline' ? 'offline' : 'warning',
-            title: 'Update Check',
-            message: outcome.message,
+            variant: 'warning',
+            title: 'Installation Not Ready',
+            message: err?.message || 'Could not complete installation yet. Please try again.',
           })
         }
         return
       }
 
-      if (type === 'updates.download') {
+      if (type === 'updates.later') {
+        const ver = String(message.version || updateSnapshotRef.current?.availableVersion || '')
+        if (ver) {
+          void markUpdateVersionAnnounced(ver)
+        }
+        return
+      }
+
+      if (type === 'updates.open_external') {
+        // Explicit user-confirmed release page ONLY for non-Play sideloaded installations
         const targetUrl = String(message.storeUrl || latestReleaseRef.current?.storeUrl || '').trim()
-        const targetVersion = String(message.version || latestReleaseRef.current?.version || '').trim()
-        if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+        if (targetUrl && /^https:\/\//i.test(targetUrl)) {
           try {
             await Linking.openURL(targetUrl)
             webViewRef.current?.injectJavaScript(
               `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('opened'); } true;`
             )
-            showAppToast(
-              targetVersion ? `Downloading XpenseTracker v${targetVersion}...` : 'Opening update download...',
-              'success'
-            )
           } catch {
-            webViewRef.current?.injectJavaScript(
-              `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('reset'); } true;`
-            )
             showAppFeedback({
               variant: 'error',
-              title: 'Download Failed',
-              message: `Could not open installer link automatically. Visit:\n${targetUrl}`,
+              title: 'Could Not Open Release',
+              message: `Please open the official release URL manually:\n${targetUrl}`,
             })
           }
-        } else {
-          webViewRef.current?.injectJavaScript(
-            `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('reset'); } true;`
-          )
-          showAppFeedback({
-            variant: targetVersion ? 'info' : 'success',
-            title: 'Update Status',
-            message: targetVersion
-              ? `Version v${targetVersion} was announced, but no APK download URL (store_url) was attached to the release record yet.`
-              : `You are running the latest release (v${APP_VERSION}).`,
-          })
         }
         return
       }
@@ -2170,11 +2688,50 @@ function RootApp() {
     }
   }, [appBg])
 
-  // Don't render the WebView until Supabase has resolved the session.
-  // Without this guard, the signin page can render against a stale route
-  // and stay blank even after auth resolves.
+  // Dismiss auth transition overlay immediately once authenticated dashboard has rendered (no artificial wait)
+  useEffect(() => {
+    if (!authTransition) return
+    if (isAuthenticated && currentAccount && isWebViewLoadedRef.current) {
+      if (resolvedAppearance.reducedMotion) {
+        authOverlayOpacity.setValue(0)
+        setAuthTransition(null)
+        return
+      }
+      Animated.timing(authOverlayOpacity, {
+        toValue: 0,
+        duration: 160,
+        useNativeDriver: true,
+      }).start(() => {
+        setAuthTransition(null)
+      })
+      return
+    }
+    // Safety fallback if sign-in gets cancelled or fails silently
+    const guard = setTimeout(() => {
+      setAuthTransition(null)
+    }, 6000)
+    return () => clearTimeout(guard)
+  }, [authTransition, isAuthenticated, currentAccount, webLoadTick, resolvedAppearance.reducedMotion, authOverlayOpacity])
+
+  // Branded, theme-aware session restoration view — never flashes login screen for signed-in users
   if (!isReady) {
-    return <View style={{ flex: 1, backgroundColor: appBg }} />
+    const isDarkBoot = effectiveColorScheme === 'dark'
+    const textMain = isDarkBoot ? '#f8fafc' : '#0f172a'
+    const textSub = isDarkBoot ? '#94a3b8' : '#475569'
+    const accentColor = isDarkBoot ? '#818cf8' : '#4f46e5'
+    return (
+      <View style={[styles.authSplashRoot, { backgroundColor: appBg }]}>
+        <StatusBar style={isDarkBoot ? 'light' : 'dark'} animated={true} />
+        <View style={[styles.authSplashCard, isDarkBoot ? styles.authSplashCardDark : null]}>
+          <Image source={{ uri: BRAND_LOGO_DATA_URI }} style={styles.authSplashLogo} resizeMode="contain" />
+          <Text style={[styles.authSplashTitle, { color: textMain }]}>XpenseTracker</Text>
+          <View style={styles.authSplashStatusRow}>
+            <ActivityIndicator size="small" color={accentColor} />
+            <Text style={[styles.authSplashSub, { color: textSub }]}>Restoring your session…</Text>
+          </View>
+        </View>
+      </View>
+    )
   }
 
   return (
@@ -2237,6 +2794,32 @@ function RootApp() {
             overScrollMode="content"
           />
         </Animated.View>
+
+        {authTransition && (
+          <Animated.View
+            pointerEvents="auto"
+            style={[
+              styles.authTransitionOverlay,
+              {
+                backgroundColor: appBg,
+                opacity: authOverlayOpacity,
+              },
+            ]}
+          >
+            <View style={[styles.authSplashCard, effectiveColorScheme === 'dark' ? styles.authSplashCardDark : null]}>
+              <Image source={{ uri: BRAND_LOGO_DATA_URI }} style={styles.authSplashLogo} resizeMode="contain" />
+              <Text style={[styles.authSplashTitle, { color: effectiveColorScheme === 'dark' ? '#f8fafc' : '#0f172a' }]}>
+                {authTransition.title}
+              </Text>
+              <View style={styles.authSplashStatusRow}>
+                <ActivityIndicator size="small" color={effectiveColorScheme === 'dark' ? '#818cf8' : '#4f46e5'} />
+                <Text style={[styles.authSplashSub, { color: effectiveColorScheme === 'dark' ? '#94a3b8' : '#475569' }]}>
+                  {authTransition.subtitle}
+                </Text>
+              </View>
+            </View>
+          </Animated.View>
+        )}
       </SafeAreaView>
 
       {/* Budget Overrun Borrowing Flow Modal */}
@@ -2675,5 +3258,58 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#0d9488',
     marginLeft: 8,
+  },
+  authSplashRoot: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  authTransitionOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 999,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  authSplashCard: {
+    alignItems: 'center',
+    paddingVertical: 28,
+    paddingHorizontal: 32,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.22)',
+    maxWidth: 320,
+    width: '100%',
+  },
+  authSplashCardDark: {
+    backgroundColor: 'rgba(15,23,42,0.88)',
+    borderColor: 'rgba(148,163,184,0.18)',
+  },
+  authSplashLogo: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+    marginBottom: 14,
+  },
+  authSplashTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  authSplashStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  authSplashSub: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 })

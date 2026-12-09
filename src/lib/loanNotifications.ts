@@ -1,11 +1,23 @@
 import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { LoanAgreement, LoanPayment } from '../types'
-import { calculateAgreementBalances } from './lendingFinance'
+import type { LoanAgreement, LoanPayment, NotificationSettings } from '../types'
 import { formatCurrency } from './finance'
+import {
+  isNotificationSnoozed,
+  isWithinQuietHours,
+  shouldSuppressOptionalNotification,
+} from './notificationSchedule'
+import {
+  buildDueDateReminderPlan,
+  buildPenaltyAppliedNotificationContent,
+  LOAN_DUE_REMINDER_ID_PREFIX,
+} from './loanReminderPlanner'
+
+export { isNotificationSnoozed, isWithinQuietHours, shouldSuppressOptionalNotification }
 
 const STORAGE_KEY_LAST_NOTIF_DATE = '@xpense_loan_notif_last_date'
+const STORAGE_KEY_LAST_SEEN_AT = '@xpense_loan_notif_last_seen_at'
 const NOTIFICATION_CHANNEL_ID = 'loan-reminders'
 
 // Configure global notification presentation for foreground and background
@@ -21,13 +33,14 @@ Notifications.setNotificationHandler({
 })
 
 /**
- * Initializes notification permissions and Android channels.
+ * Initializes notification permissions and Android channels with badge/bubble support.
  */
 export async function initLoanNotifications(): Promise<boolean> {
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNEL_ID, {
-        name: 'Loan & Overdue Alerts',
+        name: 'Loan & Due-Date Reminders',
+        description: 'Persistent reminders for upcoming and overdue lent or borrowed loans, plus penalty notices.',
         importance: Notifications.AndroidImportance.HIGH,
         sound: 'default',
         vibrationPattern: [0, 250, 250, 250],
@@ -35,6 +48,7 @@ export async function initLoanNotifications(): Promise<boolean> {
         enableVibrate: true,
         enableLights: true,
         showBadge: true,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       })
     }
 
@@ -56,170 +70,236 @@ export type LoanNotificationSummary = {
   overdueCount: number
   dueThisWeekCount: number
   notificationsPushed: number
+  scheduledCount: number
 }
 
 /**
- * Evaluates all loan agreements and pushes device notifications for:
- * 1. Overdue loans
- * 2. Loans due this week (within next 7 days)
- *
- * @param agreements Active loan agreements
- * @param payments Payment history
- * @param currency Display currency
- * @param forcePush Bypass once-per-day throttle
+ * Sends an immediate local notification showing how a late payment penalty
+ * was calculated and how the due date was rolled over.
+ */
+export async function pushPenaltyAppliedNotification(params: {
+  agreementId: string
+  counterpartyName: string
+  direction: 'lent' | 'borrowed'
+  calculatedPenalty: number
+  calculationSummary: string
+  newDueDateIso: string
+  originalDueDateIso?: string
+  currency?: string
+}): Promise<boolean> {
+  try {
+    const hasPermission = await initLoanNotifications()
+    if (!hasPermission) return false
+
+    const content = buildPenaltyAppliedNotificationContent(params)
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: content.title,
+        body: content.body,
+        data: content.data,
+        sound: 'default',
+        priority: Notifications.AndroidNotificationPriority.HIGH,
+      },
+      trigger:
+        Platform.OS === 'android'
+          ? { channelId: NOTIFICATION_CHANNEL_ID }
+          : null,
+    })
+    return true
+  } catch (error) {
+    console.warn('[LoanNotifications] Failed to push penalty applied notification:', error)
+    return false
+  }
+}
+
+/**
+ * Called when the user opens or returns to the app: verifies/acknowledges any
+ * delivered persistent due-date reminders and clears the app drawer icon badge.
+ */
+export async function acknowledgeLoanNotificationsOnAppOpen(): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STORAGE_KEY_LAST_SEEN_AT, new Date().toISOString())
+    const presented = await Notifications.getPresentedNotificationsAsync()
+    for (const notif of presented) {
+      const kind = notif.request?.content?.data?.kind
+      const id = notif.request?.identifier
+      if (id && (kind === 'loan_due_reminder' || id.startsWith(LOAN_DUE_REMINDER_ID_PREFIX))) {
+        await Notifications.dismissNotificationAsync(id).catch(() => {})
+      }
+    }
+    await Notifications.setBadgeCountAsync(0).catch(() => {})
+  } catch (error) {
+    console.warn('[LoanNotifications] Error acknowledging notifications on app open:', error)
+  }
+}
+
+/**
+ * Syncs persistent 3x/day due-date reminders starting 1 week before due date
+ * (for both money lent and money borrowed), updates the Android app icon badge,
+ * and pushes an immediate summary alert when forced or due today.
  */
 export async function checkAndPushLoanNotifications(
   agreements: LoanAgreement[] = [],
   payments: LoanPayment[] = [],
   currency = 'KES',
-  forcePush = false
+  forcePush = false,
+  notificationSettings?: NotificationSettings
 ): Promise<LoanNotificationSummary> {
   const summary: LoanNotificationSummary = {
     overdueCount: 0,
     dueThisWeekCount: 0,
     notificationsPushed: 0,
+    scheduledCount: 0,
   }
 
   try {
+    const now = new Date()
+    const plan = buildDueDateReminderPlan(agreements, payments, currency, now, notificationSettings)
+    summary.overdueCount = plan.overdueItems.length
+    summary.dueThisWeekCount = plan.dueWithinWeekItems.length
+
     const hasPermission = await initLoanNotifications()
     if (!hasPermission) {
-      console.log('[LoanNotifications] Notification permissions not granted, skipping.')
       return summary
     }
 
-    const now = new Date()
+    // Cancel stale scheduled loan-due reminders before re-syncing
+    const existingScheduled = await Notifications.getAllScheduledNotificationsAsync()
+    for (const req of existingScheduled) {
+      if (
+        req.identifier.startsWith(LOAN_DUE_REMINDER_ID_PREFIX) ||
+        req.content?.data?.kind === 'loan_due_reminder'
+      ) {
+        await Notifications.cancelScheduledNotificationAsync(req.identifier).catch(() => {})
+      }
+    }
+
+    if (notificationSettings?.loanReminders === false) {
+      await Notifications.setBadgeCountAsync(0).catch(() => {})
+      return summary
+    }
+
+    // Schedule persistent 3x/day reminders across the 7-day pre-due window
+    for (const slot of plan.scheduledReminders) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: slot.identifier,
+        content: {
+          title: slot.title,
+          body: slot.body,
+          data: slot.data,
+          badge: slot.badge,
+          sound: 'default',
+          sticky: true,
+          autoDismiss: false,
+          priority: Notifications.AndroidNotificationPriority.HIGH,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: slot.triggerDate,
+          ...(Platform.OS === 'android' ? { channelId: NOTIFICATION_CHANNEL_ID } : {}),
+        },
+      })
+      summary.scheduledCount++
+    }
+
+    if (!forcePush && shouldSuppressOptionalNotification(now, notificationSettings)) {
+      return summary
+    }
+
     const todayStr = now.toISOString().split('T')[0]
+    const lastNotifiedDate = forcePush ? null : await AsyncStorage.getItem(STORAGE_KEY_LAST_NOTIF_DATE)
 
-    if (!forcePush) {
-      const lastNotifiedDate = await AsyncStorage.getItem(STORAGE_KEY_LAST_NOTIF_DATE)
-      if (lastNotifiedDate === todayStr) {
-        // Already notified today, prevent duplicate pushes
-        return summary
-      }
-    }
+    // Push immediate persistent alert when explicitly requested or first check today
+    if (plan.urgentCount > 0 && (forcePush || lastNotifiedDate !== todayStr)) {
+      const immediateTrigger =
+        Platform.OS === 'android' ? { channelId: NOTIFICATION_CHANNEL_ID } : null
 
-    const oneWeekMs = 7 * 24 * 60 * 60 * 1000
-    const endOfWeek = new Date(now.getTime() + oneWeekMs)
-
-    const overdueList: Array<{ agreement: LoanAgreement; remaining: number; dueDateStr: string }> = []
-    const dueThisWeekList: Array<{ agreement: LoanAgreement; remaining: number; dueDateStr: string }> = []
-
-    for (const agreement of agreements) {
-      if (agreement.archivedAt || agreement.status === 'settled' || !agreement.dueDate) {
-        continue
-      }
-
-      const balances = calculateAgreementBalances(agreement, payments)
-      if (balances.isSettled || balances.totalRemaining <= 0) {
-        continue
-      }
-
-      const dueDate = new Date(agreement.dueDate)
-      const dueDateFormatted = dueDate.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
-
-      if (balances.isOverdue) {
-        overdueList.push({
-          agreement,
-          remaining: balances.totalRemaining,
-          dueDateStr: dueDateFormatted,
-        })
-      } else if (dueDate.getTime() >= now.getTime() && dueDate.getTime() <= endOfWeek.getTime()) {
-        dueThisWeekList.push({
-          agreement,
-          remaining: balances.totalRemaining,
-          dueDateStr: dueDateFormatted,
-        })
-      }
-    }
-
-    summary.overdueCount = overdueList.length
-    summary.dueThisWeekCount = dueThisWeekList.length
-
-    // 1. Push Overdue Loan Notification
-    if (overdueList.length > 0) {
-      if (overdueList.length === 1) {
-        const item = overdueList[0]
-        const isLent = item.agreement.direction === 'lent'
-        const title = isLent
-          ? `⚠️ Overdue Loan: ${item.agreement.counterpartyName}`
-          : `⚠️ Overdue Debt Reminder`
-        const body = isLent
-          ? `Repayment of ${formatCurrency(item.remaining, currency)} was due on ${item.dueDateStr}. Tap to assess manual penalties or contact borrower.`
-          : `Your repayment of ${formatCurrency(item.remaining, currency)} to ${item.agreement.counterpartyName} is overdue. Please settle to avoid late penalties.`
-
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title,
-            body,
-            data: { route: 'agreementDetails', id: item.agreement.id },
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.HIGH,
-            ...(Platform.OS === 'android' ? { channelId: NOTIFICATION_CHANNEL_ID } : {}),
-          },
-          trigger: null, // Send immediately
-        })
-        summary.notificationsPushed++
-      } else {
-        const totalOverdue = overdueList.reduce((sum, item) => sum + item.remaining, 0)
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: `⚠️ ${overdueList.length} Loans Overdue`,
-            body: `You have ${overdueList.length} overdue loan obligations totaling ${formatCurrency(totalOverdue, currency)}. Tap to review and assess penalties.`,
-            data: { route: 'lendingAgreements', filter: 'overdue' },
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.HIGH,
-            ...(Platform.OS === 'android' ? { channelId: NOTIFICATION_CHANNEL_ID } : {}),
-          },
-          trigger: null,
-        })
+      if (plan.overdueItems.length > 0) {
+        if (plan.overdueItems.length === 1) {
+          const item = plan.overdueItems[0]
+          const isLent = item.agreement.direction === 'lent'
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: isLent
+                ? `Overdue Loan: ${item.agreement.counterpartyName}`
+                : `Overdue Debt Reminder: ${item.agreement.counterpartyName}`,
+              body: isLent
+                ? `Repayment of ${formatCurrency(item.remaining, currency)} was due on ${item.dueDateFormatted}. Tap to open and acknowledge.`
+                : `Your borrowed balance of ${formatCurrency(item.remaining, currency)} to ${item.agreement.counterpartyName} is overdue. Tap to review.`,
+              data: { kind: 'loan_due_reminder', route: 'agreementDetails', id: item.agreement.id },
+              badge: plan.badgeCount,
+              sound: 'default',
+              sticky: true,
+              autoDismiss: false,
+              priority: Notifications.AndroidNotificationPriority.HIGH,
+            },
+            trigger: immediateTrigger,
+          })
+        } else {
+          const totalOverdue = plan.overdueItems.reduce((sum, i) => sum + i.remaining, 0)
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: `${plan.overdueItems.length} Loans Overdue`,
+              body: `You have ${plan.overdueItems.length} overdue lent/borrowed obligations totaling ${formatCurrency(totalOverdue, currency)}. Open XpenseTracker to acknowledge.`,
+              data: { kind: 'loan_due_reminder', route: 'lendingAgreements', filter: 'overdue' },
+              badge: plan.badgeCount,
+              sound: 'default',
+              sticky: true,
+              autoDismiss: false,
+              priority: Notifications.AndroidNotificationPriority.HIGH,
+            },
+            trigger: immediateTrigger,
+          })
+        }
         summary.notificationsPushed++
       }
-    }
 
-    // 2. Push Due This Week Notification
-    if (dueThisWeekList.length > 0) {
-      if (dueThisWeekList.length === 1) {
-        const item = dueThisWeekList[0]
-        const isLent = item.agreement.direction === 'lent'
-        const title = isLent
-          ? `📅 Loan Due This Week: ${item.agreement.counterpartyName}`
-          : `📅 Upcoming Payment Due: ${item.agreement.counterpartyName}`
-        const body = isLent
-          ? `${item.agreement.counterpartyName} has a loan repayment of ${formatCurrency(item.remaining, currency)} due on ${item.dueDateStr}.`
-          : `Reminder: Payment of ${formatCurrency(item.remaining, currency)} to ${item.agreement.counterpartyName} is due on ${item.dueDateStr}.`
-
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title,
-            body,
-            data: { route: 'agreementDetails', id: item.agreement.id },
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.HIGH,
-            ...(Platform.OS === 'android' ? { channelId: NOTIFICATION_CHANNEL_ID } : {}),
-          },
-          trigger: null,
-        })
-        summary.notificationsPushed++
-      } else {
-        const totalDue = dueThisWeekList.reduce((sum, item) => sum + item.remaining, 0)
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: `📅 ${dueThisWeekList.length} Loans Due This Week`,
-            body: `You have ${dueThisWeekList.length} loan repayments scheduled this week totaling ${formatCurrency(totalDue, currency)}.`,
-            data: { route: 'lendingAgreements', filter: 'active' },
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.HIGH,
-            ...(Platform.OS === 'android' ? { channelId: NOTIFICATION_CHANNEL_ID } : {}),
-          },
-          trigger: null,
-        })
+      if (plan.dueWithinWeekItems.length > 0) {
+        if (plan.dueWithinWeekItems.length === 1) {
+          const item = plan.dueWithinWeekItems[0]
+          const isLent = item.agreement.direction === 'lent'
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: isLent
+                ? `Loan Due This Week: ${item.agreement.counterpartyName}`
+                : `Upcoming Payment Due: ${item.agreement.counterpartyName}`,
+              body: isLent
+                ? `${item.agreement.counterpartyName} has a repayment of ${formatCurrency(item.remaining, currency)} due on ${item.dueDateFormatted}.`
+                : `Payment of ${formatCurrency(item.remaining, currency)} to ${item.agreement.counterpartyName} is due on ${item.dueDateFormatted}.`,
+              data: { kind: 'loan_due_reminder', route: 'agreementDetails', id: item.agreement.id },
+              badge: plan.badgeCount,
+              sound: 'default',
+              sticky: true,
+              autoDismiss: false,
+              priority: Notifications.AndroidNotificationPriority.HIGH,
+            },
+            trigger: immediateTrigger,
+          })
+        } else {
+          const totalDue = plan.dueWithinWeekItems.reduce((sum, i) => sum + i.remaining, 0)
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: `${plan.dueWithinWeekItems.length} Loans Due This Week`,
+              body: `You have ${plan.dueWithinWeekItems.length} lent/borrowed repayments due within 7 days totaling ${formatCurrency(totalDue, currency)}.`,
+              data: { kind: 'loan_due_reminder', route: 'lendingAgreements', filter: 'active' },
+              badge: plan.badgeCount,
+              sound: 'default',
+              sticky: true,
+              autoDismiss: false,
+              priority: Notifications.AndroidNotificationPriority.HIGH,
+            },
+            trigger: immediateTrigger,
+          })
+        }
         summary.notificationsPushed++
       }
-    }
 
-    // Record notification timestamp
-    if (summary.notificationsPushed > 0) {
-      await AsyncStorage.setItem(STORAGE_KEY_LAST_NOTIF_DATE, todayStr)
+      if (summary.notificationsPushed > 0) {
+        await AsyncStorage.setItem(STORAGE_KEY_LAST_NOTIF_DATE, todayStr)
+        await Notifications.setBadgeCountAsync(plan.badgeCount).catch(() => {})
+      }
+    } else if (plan.urgentCount === 0) {
+      await Notifications.setBadgeCountAsync(0).catch(() => {})
     }
 
     return summary

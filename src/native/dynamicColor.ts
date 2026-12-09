@@ -1,45 +1,7 @@
 import { NativeModules, Platform } from 'react-native'
+import type { DynamicColorPayload, NativeDynamicMonetColors } from '../types'
 
-export type NativeDynamicMonetColors = {
-  accent1_100: string
-  accent1_200: string
-  accent1_500: string
-  accent1_600: string
-  accent1_700: string
-  accent1_800: string
-  accent1_900: string
-  accent2_100: string
-  accent2_200: string
-  accent2_500: string
-  accent2_600: string
-  accent2_700: string
-  accent2_900: string
-  accent3_100: string
-  accent3_200: string
-  accent3_600: string
-  accent3_700: string
-  accent3_900: string
-  neutral1_10: string
-  neutral1_50: string
-  neutral1_100: string
-  neutral1_800: string
-  neutral1_900: string
-  neutral1_1000: string
-  neutral2_100: string
-  neutral2_200: string
-  neutral2_400: string
-  neutral2_500: string
-  neutral2_700: string
-  neutral2_800: string
-  neutral2_900: string
-}
-
-export type DynamicColorPayload = {
-  supported: boolean
-  sdkInt?: number
-  reason?: string
-  colors?: NativeDynamicMonetColors
-}
+export type { DynamicColorPayload, NativeDynamicMonetColors }
 
 type DynamicColorNativeModule = {
   getDynamicPalette(): Promise<DynamicColorPayload>

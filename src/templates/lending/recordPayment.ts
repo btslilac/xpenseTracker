@@ -131,9 +131,10 @@ tailwind.config = {
         <div>
           <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
           <select id="select-payment-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="UPI">UPI / Mobile Money</option>
+            <option value="MPESA">M-PESA / Mobile Money</option>
             <option value="Bank Transfer">Bank Transfer</option>
             <option value="Cash">Cash</option>
+            <option value="Card">Card</option>
             <option value="Cheque">Cheque</option>
           </select>
         </div>

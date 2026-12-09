@@ -3,7 +3,7 @@ import { getUiModalsScript } from './uiModals'
 import { getBottomNavCss, getBottomNavHtml, getBottomNavScript, shouldRenderBottomNav } from './bottomNav'
 import type { StitchRoute } from './routes'
 import { resolveAppearance } from '../lib/appearance'
-import type { DynamicColorPayload } from '../native/dynamicColor'
+import type { DynamicColorPayload } from '../types'
 
 function escapeJson(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c')
@@ -68,7 +68,7 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
 
   finalHtml = finalHtml.replace(
     '</head>',
-    `<style id="xpense-safe-area-css">
+    () => `<style id="xpense-safe-area-css">
       :root {
         --safe-area-top: ${safeAreaTop}px;
         --safe-area-bottom: ${safeAreaBottom}px;
@@ -256,17 +256,21 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
   const bottomPad = useBottomNav ? '7.5rem' : '1.5rem'
 
   // Transform body safe-area spacing
+  let bodyHasHeaderTopPad = false
   finalHtml = finalHtml.replace(/<body[^>]*>/, (match) => {
     let updated = match
     if (updated.includes('pt-16')) {
+      bodyHasHeaderTopPad = true
       updated = updated.replace(/\bpt-16\b/, '')
       updated = updated.replace('class="', 'class="!pt-[calc(4rem+var(--safe-area-top))] ')
     }
     if (updated.includes('pt-20')) {
+      bodyHasHeaderTopPad = true
       updated = updated.replace(/\bpt-20\b/, '')
       updated = updated.replace('class="', 'class="!pt-[calc(5rem+var(--safe-area-top))] ')
     }
     if (updated.includes('pt-[88px]')) {
+      bodyHasHeaderTopPad = true
       updated = updated.replace(/pt-\[88px\]/, '')
       updated = updated.replace('class="', 'class="!pt-[calc(5.5rem+var(--safe-area-top))] ')
     }
@@ -285,9 +289,13 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
     return updated
   })
 
+  if (!bodyHasHeaderTopPad && finalHtml.includes('id="xpense-top-header"')) {
+    finalHtml = finalHtml.replace(/<main([^>]*)class="([^"]*)\bpt-20\b([^"]*)"/, '<main$1class="$2!pt-[calc(5rem+var(--safe-area-top))]$3"')
+  }
+
   const navCssBlock = useBottomNav ? `<style id="xpense-nav-css">${getBottomNavCss()}</style>` : ''
   if (navCssBlock) {
-    finalHtml = finalHtml.replace('</head>', `${navCssBlock}</head>`)
+    finalHtml = finalHtml.replace('</head>', () => `${navCssBlock}</head>`)
   }
 
   // Strip template-hardcoded bottom <nav> elements and inject our unified curved-cradle interactive dock
@@ -298,6 +306,6 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
 
   return finalHtml.replace(
     '</body>',
-    `${navHtml}<script>${uiModalsScript}\n${themeLiveScript}\n(function(){${dataScript}${script}${hapticScript}${navScript}try{window.__stitchEnhanceSelects&&window.__stitchEnhanceSelects();}catch(e){}})();</script></body>`,
+    () => `${navHtml}<script>${uiModalsScript}\n${themeLiveScript}\n(function(){${dataScript}${script}${hapticScript}${navScript}try{window.__stitchEnhanceSelects&&window.__stitchEnhanceSelects();}catch(e){}})();</script></body>`,
   )
 }

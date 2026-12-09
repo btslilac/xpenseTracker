@@ -37,9 +37,6 @@ tailwind.config = {
       <span id="header-ref" class="text-[10px] text-slate-400">LND-26-0000</span>
     </div>
     <div class="flex items-center gap-1">
-      <button id="btn-edit-agreement" class="w-10 h-10 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95" title="Edit Agreement">
-        <span class="material-symbols-outlined text-[20px]">edit</span>
-      </button>
       <button id="btn-settle-archive" class="w-10 h-10 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95" title="Settle / Archive">
         <span class="material-symbols-outlined text-[20px]">archive</span>
       </button>
@@ -115,7 +112,7 @@ tailwind.config = {
             <span id="date-agreed" class="font-medium text-slate-700 dark:text-slate-300">-</span>
           </div>
           <div>
-            <span class="text-[10px] block text-slate-400">Due Date</span>
+            <span id="label-due-heading" class="text-[10px] block text-slate-400">Due Date</span>
             <span id="date-due" class="font-medium text-slate-700 dark:text-slate-300">-</span>
           </div>
           <div>
@@ -123,53 +120,101 @@ tailwind.config = {
             <span id="text-frequency" class="font-medium text-slate-700 dark:text-slate-300">-</span>
           </div>
         </div>
+
+        <!-- Rollover / Original Due Date & Version Metadata (shown when rollover or renewal applies) -->
+        <div id="lifecycle-meta-strip" class="hidden pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div id="original-due-wrap" class="hidden text-slate-500 dark:text-slate-400">Original Due: <span id="date-original-due" class="font-bold text-slate-700 dark:text-slate-200">-</span></div>
+          <div id="grace-schedule-wrap" class="hidden text-slate-500 dark:text-slate-400">Penalties Start: <span id="date-penalty-start" class="font-bold text-amber-600 dark:text-amber-400">-</span></div>
+          <span id="agreement-version-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--primary-container)] text-[var(--on-primary-container)]">v1</span>
+        </div>
       </section>
 
       <!-- Late Penalty Control Card -->
-      <section class="theme-card p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-            <span class="material-symbols-outlined text-[20px]">warning</span>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h4 class="text-xs font-bold text-slate-900 dark:text-slate-100">Late Payment Penalty</h4>
-              <span id="penalty-rule-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">None</span>
+      <section class="theme-card p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">warning</span>
             </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Accrued: <span id="label-accrued-penalty" class="font-bold text-amber-600 dark:text-amber-400">KSh 0</span> &bull; Unpaid: <span id="label-unpaid-penalty" class="font-bold text-slate-800 dark:text-slate-200">KSh 0</span></p>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h4 class="text-xs font-bold text-slate-900 dark:text-slate-100">Late Payment Penalty</h4>
+                <span id="penalty-rule-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">None</span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Accrued: <span id="label-accrued-penalty" class="font-bold text-amber-600 dark:text-amber-400">KSh 0</span> &bull; Unpaid: <span id="label-unpaid-penalty" class="font-bold text-slate-800 dark:text-slate-200">KSh 0</span></p>
+            </div>
           </div>
         </div>
-        <button id="btn-adjust-penalty" type="button" class="py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold active:scale-95 transition-all shadow-sm flex items-center gap-1">
-          <span class="material-symbols-outlined text-[15px]">tune</span>
-          Adjust
-        </button>
+        <div class="flex items-center gap-2">
+          <button id="btn-add-penalty" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold active:scale-95 transition-all shadow-sm flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">add_circle</span>
+            Add Penalty &amp; Rollover
+          </button>
+          <button id="btn-adjust-penalty" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 text-xs font-bold active:scale-95 transition-all flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-[15px]">tune</span>
+            Adjust
+          </button>
+        </div>
       </section>
 
       <!-- Action CTAs -->
       <section class="grid grid-cols-2 gap-3">
-        <button id="btn-record-payment" class="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-md active:scale-95 transition-all flex items-center justify-center gap-2">
+        <button id="btn-record-payment" type="button" class="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-md active:scale-95 transition-all flex items-center justify-center gap-2">
           <span class="material-symbols-outlined text-[18px]">add_card</span>
           Record Repayment
         </button>
-        <button id="btn-view-statement" class="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs border border-slate-200 dark:border-slate-700 active:scale-95 transition-all flex items-center justify-center gap-2">
+        <button id="btn-view-statement" type="button" class="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs border border-slate-200 dark:border-slate-700 active:scale-95 transition-all flex items-center justify-center gap-2">
           <span class="material-symbols-outlined text-[18px]">receipt_long</span>
           Statement
+        </button>
+        <button id="btn-renew-agreement" type="button" class="hidden col-span-2 py-3 px-4 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] font-bold text-xs border border-[var(--border-subtle)] active:scale-95 transition-all flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-[18px]">update</span>
+          Renew Agreement (New Schedule)
         </button>
       </section>
     </div>
 
-    <!-- Right Column: Payment History Ledger -->
-    <section class="flex flex-col gap-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Payment History</h3>
-        <span id="payments-count" class="text-xs text-slate-400">0 payments</span>
+    <!-- Right Column: Payment History & Lifecycle History -->
+    <section class="flex flex-col gap-4">
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Payment History</h3>
+          <span id="payments-count" class="text-xs text-slate-400">0 payments</span>
+        </div>
+
+        <div id="payments-list" class="flex flex-col gap-2">
+          <!-- Dynamically filled -->
+          <div id="payments-empty" class="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+            No repayments recorded yet for this agreement.
+          </div>
+        </div>
       </div>
 
-      <div id="payments-list" class="flex flex-col gap-2">
-        <!-- Dynamically filled -->
-        <div id="payments-empty" class="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
-          No repayments recorded yet for this agreement.
+      <!-- Rollover History (Shown when penalties triggered due-date rollovers) -->
+      <div id="rollover-history-section" class="hidden flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Rollover History</h3>
+          <span id="rollover-history-count" class="text-xs text-slate-400">0 rollovers</span>
         </div>
+        <div id="rollover-history-list" class="flex flex-col gap-2"></div>
+      </div>
+
+      <!-- Renewal History (Shown when agreement has been renewed) -->
+      <div id="renewal-history-section" class="hidden flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Renewal History</h3>
+          <span id="renewal-history-count" class="text-xs text-slate-400">0 renewals</span>
+        </div>
+        <div id="renewal-history-list" class="flex flex-col gap-2"></div>
+      </div>
+
+      <!-- Penalty Audit Log (Shown when penalties have been assessed, modified, waived, or ignored) -->
+      <div id="penalty-audit-section" class="hidden flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Penalty Audit Trail</h3>
+          <span id="penalty-audit-count" class="text-xs text-slate-400">0 events</span>
+        </div>
+        <div id="penalty-audit-list" class="flex flex-col gap-2"></div>
       </div>
     </section>
   </div>

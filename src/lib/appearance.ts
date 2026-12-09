@@ -1,10 +1,11 @@
-import {
+import type {
   AppearanceSettings,
   ColorSchemePreference,
   ColorThemeId,
+  DynamicColorPayload,
+  NativeDynamicMonetColors,
   ResolvedVisualStyle,
 } from '../types'
-import { DynamicColorPayload, NativeDynamicMonetColors } from '../native/dynamicColor'
 
 export type ResolvedAppearance = {
   style: ResolvedVisualStyle

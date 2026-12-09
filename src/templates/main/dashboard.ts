@@ -148,6 +148,32 @@ export const dashboard = `<!DOCTYPE html>
        - On Tablet (md: >= 768px): Full-width standard horizontal top navbar matching other pages
        - On Phone (< 768px): Turns into a sleek floating menu bar for superior UI/UX
     */
+    #status-bar-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 45;
+      height: calc(var(--safe-area-top, 24px) + 14px);
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(
+        to bottom,
+        var(--bg-canvas) 0%,
+        var(--header-bg) 72%,
+        transparent 100%
+      );
+      backdrop-filter: var(--glass-blur-heavy, blur(18px));
+      -webkit-backdrop-filter: var(--glass-blur-heavy, blur(18px));
+      transition: opacity 220ms ease, background var(--motion-duration, 160ms) ease;
+    }
+    #status-bar-backdrop.backdrop-visible {
+      opacity: 1;
+    }
+    .reduced-motion #status-bar-backdrop {
+      transition: opacity 0.01ms linear !important;
+    }
+
     #top-navbar, #sticky-header {
       transform: translate3d(0, -16px, 0) scale(0.97);
       opacity: 0;
@@ -262,8 +288,11 @@ export const dashboard = `<!DOCTYPE html>
 </head>
 <body class="bg-background text-on-background pb-28 min-h-screen selection:bg-primary-container selection:text-white">
 
-<!-- TOP STATUS BAR SHADE: Soft subtle gradient shade ensures system status bar (clock, battery, Wi-Fi, notifications) remains 100% legible -->
+<!-- TOP STATUS BAR SHADE (Hero): Soft dark gradient shade ensures white status bar icons remain legible over the hero banner -->
 <div id="status-bar-shade" class="fixed top-0 left-0 right-0 pointer-events-none z-50 h-[calc(var(--safe-area-top,24px)+16px)] min-h-[44px] bg-gradient-to-b from-black/85 via-black/40 to-transparent transition-opacity duration-300"></div>
+
+<!-- SCROLLED STATUS BAR BACKDROP: Theme-aware opaque/frosted strip behind status bar once scrolled past hero -->
+<div id="status-bar-backdrop" aria-hidden="true"></div>
 
 <!-- TRANSFORMING TOP NAVBAR / PHONE FLOATING MENU -->
 <header id="top-navbar" class="fixed z-50 flex items-center">
@@ -568,6 +597,33 @@ export const dashboard = `<!DOCTYPE html>
                 </div>
             </div>
         </div>
+
+        <!-- YOUR FINANCIAL OVERVIEW (Real-data-only factual summary; auto-hidden when empty) -->
+        <section id="ethical-overview-section" class="hidden theme-card bg-surface-container-lowest rounded-[24px] p-4 sm:p-5 border border-outline-variant/60 shadow-sm flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">insights</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-on-surface truncate">Your Financial Overview</h3>
+                </div>
+                <button type="button" onclick="window.__stitchPost({type:'navigate',route:'analytics'})" class="no-min-touch text-[11px] font-bold text-primary shrink-0 active:scale-95 transition-transform">Analytics &rarr;</button>
+            </div>
+            <div id="since-last-visit-chip" class="hidden px-3 py-2 rounded-xl bg-surface-container-low border border-outline-variant/50 text-[11px] font-semibold text-on-surface-variant flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px] text-primary shrink-0">history</span>
+                <span id="since-last-visit-text" class="truncate"></span>
+            </div>
+            <div id="ethical-overview-items" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div id="savings-goal-progress-wrap" class="hidden pt-2 border-t border-outline-variant/40">
+                <div class="flex items-center justify-between text-[11px] mb-1.5">
+                    <span class="font-semibold text-on-surface-variant">Monthly Savings Goal</span>
+                    <span id="savings-goal-progress-text" class="font-bold text-on-surface tabular-nums"></span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
+                    <div id="savings-goal-progress-bar" class="h-full rounded-full transition-all duration-500" style="width:0%;background-color:var(--fin-income);"></div>
+                </div>
+            </div>
+        </section>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <section id="category-breakdown-section" class="theme-card bg-surface-container-lowest rounded-[24px] p-card-padding border border-outline-variant/40 shadow-sm">
@@ -954,6 +1010,110 @@ export const dashboard = `<!DOCTYPE html>
         updateTimezoneAndGreeting();
     }
 
+    function renderEthicalOverview(ov) {
+        const sec = document.getElementById('ethical-overview-section');
+        const listEl = document.getElementById('ethical-overview-items');
+        const visitChip = document.getElementById('since-last-visit-chip');
+        const visitText = document.getElementById('since-last-visit-text');
+        const goalWrap = document.getElementById('savings-goal-progress-wrap');
+        const goalText = document.getElementById('savings-goal-progress-text');
+        const goalBar = document.getElementById('savings-goal-progress-bar');
+        if (!sec || !listEl || !ov) return;
+        const esc = window.__stitchEscape || function(s) {
+            return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        };
+
+        const cards = [];
+        if (ov.weeklyComparisonText) {
+            cards.push({
+                icon: 'calendar_view_week',
+                title: 'This Week',
+                body: ov.weeklyComparisonText,
+                route: 'analytics'
+            });
+        }
+        if (ov.topCategory) {
+            cards.push({
+                icon: 'pie_chart',
+                title: 'Top Category',
+                body: ov.topCategory.name + ' (' + ov.topCategory.amountFormatted + ' · ' + ov.topCategory.percent + '%)',
+                route: 'analytics'
+            });
+        }
+        if (Array.isArray(ov.upcomingRepayments) && ov.upcomingRepayments.length > 0) {
+            const first = ov.upcomingRepayments[0];
+            const extra = ov.upcomingRepayments.length > 1 ? (' +' + (ov.upcomingRepayments.length - 1) + ' more') : '';
+            cards.push({
+                icon: 'event_upcoming',
+                title: first.isOverdue ? 'Overdue Repayment' : 'Upcoming Repayment',
+                body: first.counterparty + ' · ' + first.remainingFormatted + ' (' + first.dueLabel + ')' + extra,
+                route: 'lendingAgreements'
+            });
+        }
+
+        let visitSummary = '';
+        try {
+            const prevIso = localStorage.getItem('xp_last_visit_at');
+            const nowMs = Date.now();
+            if (prevIso) {
+                const prevMs = new Date(prevIso).getTime();
+                if (!isNaN(prevMs) && nowMs - prevMs > 5 * 60 * 1000) {
+                    const newTxCount = ((ov.recentActivityTimestamps && ov.recentActivityTimestamps.transactionDates) || [])
+                        .filter(d => new Date(d).getTime() > prevMs).length;
+                    const newPayCount = ((ov.recentActivityTimestamps && ov.recentActivityTimestamps.paymentDates) || [])
+                        .filter(d => new Date(d).getTime() > prevMs).length;
+                    const parts = [];
+                    if (newTxCount > 0) parts.push(newTxCount + ' new transaction' + (newTxCount === 1 ? '' : 's'));
+                    if (newPayCount > 0) parts.push(newPayCount + ' repayment' + (newPayCount === 1 ? '' : 's'));
+                    if (parts.length > 0) visitSummary = 'Since your last visit: ' + parts.join(' & ');
+                }
+            }
+            if (!window.__xpVisitStampRecorded) {
+                window.__xpVisitStampRecorded = true;
+                localStorage.setItem('xp_last_visit_at', new Date(nowMs).toISOString());
+            }
+        } catch (e) {}
+
+        const hasGoal = Boolean(ov.savingsGoalProgress);
+        if (cards.length === 0 && !visitSummary && !hasGoal) {
+            sec.classList.add('hidden');
+            return;
+        }
+        sec.classList.remove('hidden');
+
+        if (visitChip && visitText) {
+            if (visitSummary) {
+                visitText.textContent = visitSummary;
+                visitChip.classList.remove('hidden');
+            } else {
+                visitChip.classList.add('hidden');
+            }
+        }
+
+        listEl.innerHTML = cards.map(c =>
+            '<button type="button" onclick="window.__stitchPost({type:\\'navigate\\',route:\\'' + c.route + '\\'})" class="no-min-touch text-left p-3 rounded-2xl bg-surface-container-low border border-outline-variant/50 flex items-start gap-2.5 active:scale-[0.98] transition-transform">' +
+                '<span class="material-symbols-outlined text-[18px] text-primary mt-0.5 shrink-0">' + c.icon + '</span>' +
+                '<div class="min-w-0">' +
+                    '<p class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">' + esc(c.title) + '</p>' +
+                    '<p class="text-xs font-semibold text-on-surface leading-snug mt-0.5">' + esc(c.body) + '</p>' +
+                '</div>' +
+            '</button>'
+        ).join('');
+
+        if (goalWrap && goalText && goalBar) {
+            if (hasGoal) {
+                const g = ov.savingsGoalProgress;
+                goalText.textContent = g.reached
+                    ? g.savedFormatted + ' / ' + g.goalFormatted + ' (Goal reached)'
+                    : g.savedFormatted + ' of ' + g.goalFormatted + ' (' + g.percent + '%)';
+                goalBar.style.width = g.percent + '%';
+                goalWrap.classList.remove('hidden');
+            } else {
+                goalWrap.classList.add('hidden');
+            }
+        }
+    }
+
     function renderExpensesView(data) {
         const totalExpenseMain = document.getElementById('total-expense-main');
         if (totalExpenseMain) {
@@ -1016,6 +1176,7 @@ export const dashboard = `<!DOCTYPE html>
         const totalExpenseSmallElem = document.getElementById('total-expense-small');
         if (totalExpenseSmallElem) totalExpenseSmallElem.textContent = data.summary?.expenses || 'KSh 0';
 
+        renderEthicalOverview(data.ethicalOverview);
         renderCategoryBreakdown(data.categories || []);
         renderRecentTransactions(data.recentTransactions || []);
     }
@@ -1398,6 +1559,7 @@ export const dashboard = `<!DOCTYPE html>
         const topNavbar = document.getElementById('top-navbar') || document.getElementById('sticky-header');
         const heroSection = document.getElementById('hero-section');
         const statusBarShade = document.getElementById('status-bar-shade');
+        const statusBarBackdrop = document.getElementById('status-bar-backdrop');
         var currentReportedStatusStyle = null;
 
         function updateScrollState() {
@@ -1410,6 +1572,7 @@ export const dashboard = `<!DOCTYPE html>
                     topNavbar.classList.add('navbar-visible');
                 }
                 if (statusBarShade) statusBarShade.style.opacity = '0';
+                if (statusBarBackdrop) statusBarBackdrop.classList.add('backdrop-visible');
                 var targetStyle = isDark ? 'light' : 'dark';
                 if (currentReportedStatusStyle !== targetStyle) {
                     currentReportedStatusStyle = targetStyle;
@@ -1423,6 +1586,7 @@ export const dashboard = `<!DOCTYPE html>
                 }
                 if (typeof togglePhoneMenu === 'function') togglePhoneMenu(false);
                 if (statusBarShade) statusBarShade.style.opacity = '1';
+                if (statusBarBackdrop) statusBarBackdrop.classList.remove('backdrop-visible');
                 var heroStyle = 'light';
                 if (currentReportedStatusStyle !== heroStyle) {
                     currentReportedStatusStyle = heroStyle;

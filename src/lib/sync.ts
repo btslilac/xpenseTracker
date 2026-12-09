@@ -26,8 +26,24 @@ const OPTIONAL_SCHEMA_COLUMNS: Record<string, Set<string>> = {
     'penalty_type',
     'penalty_rate',
     'penalty_grace_days',
+    'original_due_date',
+    'rollover_enabled',
+    'renewal_enabled',
+    'policy_version',
+    'agreement_version',
+    'rollover_history',
+    'renewal_history',
+    'penalty_audit_log',
+    'penalty_dismissed_at',
+    'penalty_dismissed_amount',
   ]),
   loan_payments: new Set(['penalty_component']),
+  lending_profiles: new Set([
+    'default_grace_period_days',
+    'rollover_enabled',
+    'renewal_enabled',
+    'policy_version',
+  ]),
 }
 
 function extractMissingColumn(table: string, error: unknown): string | null {
@@ -60,7 +76,7 @@ async function executeSyncAction(userId: string, item: SyncAction): Promise<void
   if (!supabase) throw new Error('Supabase not configured')
 
   let payload = item.payload && typeof item.payload === 'object' ? { ...item.payload } : item.payload
-  const maxRetries = 6
+  const maxRetries = 18
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     let error: any = null

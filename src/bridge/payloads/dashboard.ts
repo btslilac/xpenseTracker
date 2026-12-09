@@ -4,6 +4,8 @@ import {
   formatCurrency,
   getAccountSummary,
   getCurrentMonthTransactions,
+  getCurrentWeekTransactions,
+  getPreviousWeekTransactions,
   getRecentTransactions,
 } from '../../lib/finance'
 import { getCategoryAppearance } from '../../lib/categoryAppearance'
@@ -155,6 +157,74 @@ export function buildDashboardPayload(
     : mappedAgreements
   ).slice(0, 5)
 
+  // Ethical real-data-only financial overview (zero fabricated activity or manipulative prompts)
+  const thisWeekTx = getCurrentWeekTransactions(account, now)
+  const prevWeekTx = getPreviousWeekTransactions(account, now)
+  const thisWeekSpend = thisWeekTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+  const prevWeekSpend = prevWeekTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+  const weeklyDeltaPercent = prevWeekSpend > 0
+    ? Math.round(((thisWeekSpend - prevWeekSpend) / prevWeekSpend) * 100)
+    : null
+
+  const topCat = breakdown[0]
+  const upcomingWindowEnd = now.getTime() + 7 * 24 * 60 * 60 * 1000
+  const upcomingRepayments = lendingAgreements
+    .map((agr) => {
+      if (agr.archivedAt || agr.status === 'settled' || !agr.dueDate) return null
+      const bal = calculateAgreementBalances(agr, lendingPayments, now)
+      if (bal.isSettled || bal.totalRemaining <= 0) return null
+      const dueMs = new Date(agr.dueDate).getTime()
+      if (dueMs > upcomingWindowEnd) return null
+      return {
+        id: agr.id,
+        counterparty: agr.counterpartyName,
+        direction: agr.direction,
+        remainingFormatted: formatCurrency(bal.totalRemaining, currency),
+        dueLabel: new Date(agr.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }),
+        isOverdue: bal.isOverdue,
+      }
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    .slice(0, 3)
+
+  const savingsGoal = Math.max(0, Number(account.settings.savingsGoal) || 0)
+  const netSavedThisMonth = Math.max(0, summary.balance)
+  const savingsGoalProgress = savingsGoal > 0
+    ? {
+        goalFormatted: formatCurrency(savingsGoal, currency),
+        savedFormatted: formatCurrency(netSavedThisMonth, currency),
+        percent: Math.min(100, Math.round((netSavedThisMonth / savingsGoal) * 100)),
+        reached: netSavedThisMonth >= savingsGoal,
+      }
+    : null
+
+  const recentActivityTimestamps = {
+    transactionDates: account.transactions.slice(0, 50).map((t) => t.date),
+    paymentDates: lendingPayments.slice(0, 30).map((p) => p.createdAt || p.paymentDate),
+  }
+
+  const ethicalOverview = {
+    thisWeekSpendFormatted: formatCurrency(thisWeekSpend, currency),
+    hasWeeklyActivity: thisWeekSpend > 0 || prevWeekSpend > 0,
+    weeklyComparisonText: thisWeekSpend > 0
+      ? (weeklyDeltaPercent !== null
+          ? (weeklyDeltaPercent === 0
+              ? `${formatCurrency(thisWeekSpend, currency)} spent this week — same pace as last week`
+              : `${formatCurrency(thisWeekSpend, currency)} spent this week (${Math.abs(weeklyDeltaPercent)}% ${weeklyDeltaPercent > 0 ? 'above' : 'below'} last week)`)
+          : `${formatCurrency(thisWeekSpend, currency)} spent so far this week`)
+      : null,
+    topCategory: topCat
+      ? {
+          name: topCat.name,
+          amountFormatted: formatCurrency(topCat.value, currency),
+          percent: Math.round((topCat.value / totalBreakdown) * 100),
+        }
+      : null,
+    upcomingRepayments,
+    savingsGoalProgress,
+    recentActivityTimestamps,
+  }
+
   return {
     greeting,
     firstName,
@@ -231,5 +301,6 @@ export function buildDashboardPayload(
       color: cat.color,
     })),
     recentTransactions,
+    ethicalOverview,
   }
 }
