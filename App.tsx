@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker'
 import * as Notifications from 'expo-notifications'
 import { checkAndPushLoanNotifications, initLoanNotifications } from './src/lib/loanNotifications'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Linking, Platform, Share, StyleSheet, View, Animated, BackHandler, useColorScheme, Vibration, Modal, Text, TouchableOpacity } from 'react-native'
+import { AccessibilityInfo, AppState, Keyboard, Linking, Platform, Share, StyleSheet, View, Animated, BackHandler, useColorScheme, Vibration, Modal, Text, TouchableOpacity } from 'react-native'
 import * as LocalAuthentication from 'expo-local-authentication'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { hapticSelection, hapticLight, hapticMedium, hapticSuccess, hapticError } from './src/lib/haptics'
@@ -128,6 +128,30 @@ const INJECTED_SWIPE_SCRIPT = `
           b.classList.toggle('xp-visible', y > 480);
         });
       }, {passive: true, capture: true});
+    })();
+    // Keep bottom nav hidden while soft keyboard / text input is active
+    (function() {
+      const TEXT_INPUT_SEL = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, [contenteditable="true"]';
+      let nativeKbOpen = false;
+      window.__xpSetKeyboardOpen = function(open) {
+        nativeKbOpen = !!open;
+        document.documentElement.classList.toggle('xp-keyboard-open', nativeKbOpen);
+      };
+      document.addEventListener('focusin', function(e) {
+        if (e.target && e.target.matches && e.target.matches(TEXT_INPUT_SEL)) {
+          document.documentElement.classList.add('xp-keyboard-open');
+        }
+      }, true);
+      document.addEventListener('focusout', function() {
+        setTimeout(function() {
+          if (nativeKbOpen) return;
+          const active = document.activeElement;
+          const stillEditing = !!(active && active.matches && active.matches(TEXT_INPUT_SEL));
+          if (!stillEditing) {
+            document.documentElement.classList.remove('xp-keyboard-open');
+          }
+        }, 80);
+      }, true);
     })();
     }
   })();
@@ -669,6 +693,23 @@ function RootApp() {
   const userAppearance = currentAccount?.settings.appearance ?? localAppearance
   const systemColorScheme = useColorScheme()
   const [osReduceMotion, setOsReduceMotion] = useState(false)
+  const keyboardVisibleRef = useRef(false)
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const syncKb = (open: boolean) => {
+      keyboardVisibleRef.current = open
+      webViewRef.current?.injectJavaScript(
+        `if (window.__xpSetKeyboardOpen) { window.__xpSetKeyboardOpen(${open ? 'true' : 'false'}); } else { document.documentElement.classList.toggle('xp-keyboard-open', ${open ? 'true' : 'false'}); } true;`
+      )
+    }
+    const subShow = Keyboard.addListener(showEvent, () => syncKb(true))
+    const subHide = Keyboard.addListener(hideEvent, () => syncKb(false))
+    return () => {
+      subShow.remove()
+      subHide.remove()
+    }
+  }, [])
   useEffect(() => {
     let mounted = true
     void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (mounted) setOsReduceMotion(Boolean(value)) }).catch(() => {})

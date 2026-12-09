@@ -179,7 +179,7 @@ export const addExpense = `<!DOCTYPE html>
 <label for="amount-input" class="block text-[11px] font-bold uppercase tracking-[0.14em] text-on-surface-variant mb-3">Enter Amount</label>
 <div class="inline-flex items-center justify-center gap-2.5 px-4 py-2 rounded-2xl bg-surface-container-low border border-outline-variant focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all max-w-full">
 <span class="px-2.5 py-1 rounded-lg bg-surface-container text-on-surface-variant text-xs font-extrabold tracking-wide shrink-0">KSh</span>
-<input autofocus="" class="tabular-nums font-extrabold tracking-tight text-on-surface bg-transparent border-none p-0 text-center focus:ring-0 w-full max-w-[min(54vw,240px)] placeholder:text-outline/50" style="font-size:clamp(30px,8.5vw,42px);line-height:1.15" id="amount-input" placeholder="0" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount in Kenya shillings"/>
+<input autofocus="" class="xp-inline-input tabular-nums font-extrabold tracking-tight text-on-surface bg-transparent border-none p-0 text-center focus:ring-0 w-full max-w-[min(54vw,240px)] placeholder:text-outline/50" style="font-size:clamp(30px,8.5vw,42px);line-height:1.15" id="amount-input" placeholder="0" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount in Kenya shillings"/>
 <button type="button" id="clear-amount-btn" aria-label="Clear amount" class="hidden w-7 h-7 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0 active:scale-90 transition-transform">
 <span class="material-symbols-outlined text-[16px]">close</span>
 </button>
@@ -212,9 +212,9 @@ export const addExpense = `<!DOCTYPE html>
 </section>
 
 <!-- Details Grouped Card -->
-<section class="theme-card bg-surface-container-lowest rounded-[24px] border border-outline-variant/70 shadow-sm divide-y divide-outline-variant/50 overflow-hidden">
+<section class="theme-card bg-surface-container-lowest rounded-[24px] border border-outline-variant shadow-sm overflow-hidden">
 <!-- Date Row -->
-<button type="button" id="date-trigger" class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-surface-container-low active:bg-surface-container-low transition-colors">
+<button type="button" id="date-trigger" class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-surface-container-low active:bg-surface-container-low transition-colors border-b border-[var(--border-subtle)]">
 <div class="flex items-center gap-3.5 min-w-0">
 <div class="w-10 h-10 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center shrink-0">
 <span class="material-symbols-outlined text-[20px]">calendar_today</span>
@@ -228,13 +228,13 @@ export const addExpense = `<!DOCTYPE html>
 </button>
 
 <!-- Note Row -->
-<div class="flex items-center gap-3.5 px-5 py-3.5 focus-within:bg-surface-container-low transition-colors">
-<div class="w-10 h-10 rounded-xl bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+<div class="flex items-center gap-3.5 px-5 py-4 focus-within:bg-surface-container-low transition-colors">
+<div class="w-10 h-10 rounded-xl bg-[var(--surface-container)] text-[var(--text-secondary)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
 <span class="material-symbols-outlined text-[20px]">edit_note</span>
 </div>
 <div class="flex-1 min-w-0">
 <label for="note-input" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Note <span class="font-normal normal-case opacity-75">(optional)</span></label>
-<input class="w-full bg-transparent border-none p-0 mt-0.5 focus:ring-0 text-sm font-medium text-on-surface placeholder:text-outline/70" id="note-input" placeholder="What was this for?" type="text" autocomplete="off"/>
+<input class="xp-inline-input w-full p-0 mt-1 text-sm font-medium text-on-surface" id="note-input" placeholder="What was this for?" type="text" autocomplete="off"/>
 </div>
 </div>
 </section>

@@ -647,6 +647,24 @@ input:focus, select:focus, textarea:focus {
   outline: none;
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
+/* Seamless inline inputs inside cards/rows */
+input.xp-inline-input,
+textarea.xp-inline-input {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--text-primary) !important;
+}
+input.xp-inline-input::placeholder,
+textarea.xp-inline-input::placeholder {
+  color: var(--text-muted) !important;
+}
+input.xp-inline-input:focus,
+textarea.xp-inline-input:focus {
+  box-shadow: none !important;
+  outline: none !important;
+}
 input[type="range"] {
   accent-color: var(--action-primary);
 }
@@ -675,6 +693,17 @@ input[type="range"] {
   width: 100% !important;
   margin-left: auto !important;
   margin-right: auto !important;
+  transition: transform var(--motion-duration, 160ms) var(--motion-curve, ease-out), opacity var(--motion-duration, 160ms) ease;
+}
+
+/* Hide bottom navigation & floating scroll button whenever the soft keyboard is open */
+html.xp-keyboard-open #xpense-bottom-nav-wrap,
+html.xp-keyboard-open #xpense-bottom-nav,
+html.xp-keyboard-open nav.fixed.bottom-0,
+html.xp-keyboard-open #xp-scroll-top {
+  opacity: 0 !important;
+  transform: translateY(130%) !important;
+  pointer-events: none !important;
 }
 
 #xpense-bottom-nav {

@@ -148,6 +148,27 @@ export const dashboard = `<!DOCTYPE html>
        - On Tablet (md: >= 768px): Full-width standard horizontal top navbar matching other pages
        - On Phone (< 768px): Turns into a sleek floating menu bar for superior UI/UX
     */
+    #top-navbar, #sticky-header {
+      transform: translate3d(0, -16px, 0) scale(0.97);
+      opacity: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition:
+        transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 220ms ease,
+        background-color var(--motion-duration, 160ms) ease,
+        border-color var(--motion-duration, 160ms) ease;
+    }
+    #top-navbar.navbar-visible, #sticky-header.navbar-visible {
+      transform: translate3d(0, 0, 0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .reduced-motion #top-navbar, .reduced-motion #sticky-header {
+      transition: opacity 0.01ms linear !important;
+      transform: none !important;
+    }
+
     @media (min-width: 768px) {
       #top-navbar, #sticky-header {
         top: 0 !important;
@@ -161,19 +182,17 @@ export const dashboard = `<!DOCTYPE html>
         border-left-width: 0 !important;
         border-right-width: 0 !important;
         border-top-width: 0 !important;
-        background: var(--header-bg);
-        backdrop-filter: var(--glass-blur);
-        -webkit-backdrop-filter: var(--glass-blur);
-        border-color: var(--outline-variant) !important;
-      }
-      .dark #top-navbar, .dark #sticky-header {
-        background: var(--header-bg);
+        background: color-mix(in srgb, var(--header-bg) 90%, var(--action-primary) 10%);
+        backdrop-filter: var(--glass-blur-heavy, blur(20px));
+        -webkit-backdrop-filter: var(--glass-blur-heavy, blur(20px));
+        border-color: color-mix(in srgb, var(--action-primary) 20%, var(--border-subtle)) !important;
+        box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.18);
       }
     }
 
     @media (max-width: 767px) {
       #top-navbar, #sticky-header {
-        top: calc(var(--safe-area-top, 16px) + 0.5rem) !important;
+        top: calc(var(--safe-area-top, 16px) + 0.45rem) !important;
         left: 0.75rem !important;
         right: 0.75rem !important;
         width: calc(100% - 1.5rem) !important;
@@ -181,24 +200,22 @@ export const dashboard = `<!DOCTYPE html>
         margin-left: auto !important;
         margin-right: auto !important;
         height: auto !important;
-        padding: 0.5rem 0.85rem !important;
-        border-radius: 1.25rem !important;
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1.35rem !important;
         border-width: 1px !important;
-        border-color: var(--border-subtle);
-        box-shadow: var(--elevated-shadow);
-        background: var(--surface-elevated);
-        backdrop-filter: var(--glass-blur-heavy);
-        -webkit-backdrop-filter: var(--glass-blur-heavy);
-      }
-      .dark #top-navbar, .dark #sticky-header {
-        border-color: var(--border-subtle);
-        background: var(--surface-elevated);
+        border-color: color-mix(in srgb, var(--action-primary) 24%, var(--border-subtle));
+        box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.24), var(--elevated-shadow);
+        background: color-mix(in srgb, var(--surface-elevated) 88%, var(--action-primary) 12%);
+        backdrop-filter: var(--glass-blur-heavy, blur(22px));
+        -webkit-backdrop-filter: var(--glass-blur-heavy, blur(22px));
       }
       #phone-nav-menu {
         top: calc(var(--safe-area-top, 16px) + 4.25rem) !important;
         max-width: 480px !important;
         margin-left: auto !important;
         margin-right: auto !important;
+        background: var(--surface-elevated) !important;
+        border-color: var(--border-subtle) !important;
       }
     }
 
@@ -248,30 +265,33 @@ export const dashboard = `<!DOCTYPE html>
 <!-- TOP STATUS BAR SHADE: Soft subtle gradient shade ensures system status bar (clock, battery, Wi-Fi, notifications) remains 100% legible -->
 <div id="status-bar-shade" class="fixed top-0 left-0 right-0 pointer-events-none z-50 h-[calc(var(--safe-area-top,24px)+16px)] min-h-[44px] bg-gradient-to-b from-black/85 via-black/40 to-transparent transition-opacity duration-300"></div>
 
-<!-- TRANSFORMING TOP NAVBAR / PHONE FLOATING MENU (On tablet: standard horizontal top navbar; On phone: turns into a floating action menu) -->
-<header id="top-navbar" class="fixed z-50 transition-all duration-300 -translate-y-full opacity-0 pointer-events-none flex items-center">
+<!-- TRANSFORMING TOP NAVBAR / PHONE FLOATING MENU -->
+<header id="top-navbar" class="fixed z-50 flex items-center">
   <!-- TABLET VIEW CONTAINER -->
   <div class="hidden md:flex w-full max-w-4xl lg:max-w-5xl mx-auto justify-between items-center px-6">
     <div class="flex items-center gap-2.5">
-      <h1 class="text-xl font-bold text-indigo-900 dark:text-indigo-100 font-['Inter'] tracking-tight">XpenseTracker</h1>
-      <button type="button" onclick="openWorkspaceDropdown()" class="flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full border border-slate-200/60 dark:border-slate-700/60 hover:border-primary/40 transition-colors">
+      <div class="w-8 h-8 rounded-xl xp-hero-surface flex items-center justify-center shadow-sm shrink-0">
+        <span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+      </div>
+      <h1 class="text-lg font-extrabold text-[var(--text-primary)] font-['Inter'] tracking-tight">XpenseTracker</h1>
+      <button type="button" onclick="openWorkspaceDropdown()" class="no-min-touch flex items-center gap-1 text-[10px] font-bold text-[var(--on-primary-container)] uppercase tracking-wider bg-[var(--primary-container)] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] active:scale-95 transition-transform">
         <span id="sticky-workspace-label">Expenses</span>
         <span class="material-symbols-outlined text-[14px]">expand_more</span>
       </button>
     </div>
 
-    <div class="flex items-center gap-3">
-      <button id="sticky-quick-add-btn" onclick="openWorkspaceQuickAction()" class="flex items-center gap-1.5 bg-primary text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md active:scale-95 transition-transform">
+    <div class="flex items-center gap-2.5">
+      <button id="sticky-quick-add-btn" type="button" onclick="openWorkspaceQuickAction()" class="no-min-touch flex items-center gap-1.5 bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold px-3.5 py-2 rounded-full shadow-sm active:scale-95 transition-transform">
         <span class="material-symbols-outlined text-[16px]">add</span>
         <span id="sticky-quick-add-label">Add Transaction</span>
       </button>
 
-      <button onclick="toggleNotifications()" class="relative w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 active:scale-90 transition-transform" aria-label="Notifications">
-        <span class="material-symbols-outlined text-[20px]">notifications</span>
-        <span id="notification-badge-sticky" class="hidden absolute -top-1 -right-1 min-w-[18px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-md">0</span>
+      <button type="button" onclick="toggleNotifications()" class="relative w-9 h-9 rounded-full bg-[var(--surface-container)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition-transform" aria-label="Notifications">
+        <span class="material-symbols-outlined text-[19px]">notifications</span>
+        <span id="notification-badge-sticky" class="hidden absolute -top-1 -right-1 min-w-[18px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-[var(--surface-elevated)] shadow-md">0</span>
       </button>
 
-      <div onclick="window.__stitchPost({type:'navigate',route:'profile'})" class="relative w-9 h-9 rounded-full overflow-hidden bg-indigo-600/90 text-white flex items-center justify-center ring-2 ring-indigo-600/30 shadow-sm cursor-pointer active:scale-95 transition-transform" title="Profile">
+      <div role="button" tabindex="0" onclick="window.__stitchPost({type:'navigate',route:'profile'})" class="relative w-9 h-9 rounded-full overflow-hidden bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center ring-2 ring-[var(--border-subtle)] shadow-sm cursor-pointer active:scale-95 transition-transform" title="Profile">
         <span id="sticky-user-initials" class="text-xs font-extrabold select-none">U</span>
         <img id="sticky-user-avatar" alt="User profile" class="absolute inset-0 w-full h-full object-cover hidden" onload="this.classList.remove('hidden')" onerror="this.classList.add('hidden')"/>
       </div>
@@ -279,29 +299,29 @@ export const dashboard = `<!DOCTYPE html>
   </div>
 
   <!-- PHONE VIEW CONTAINER -->
-  <div class="flex md:hidden w-full items-center justify-between">
-    <div class="flex items-center gap-2">
-      <div class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm flex-shrink-0">
-        <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span>
+  <div class="flex md:hidden w-full items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-xl xp-hero-surface flex items-center justify-center shadow-sm flex-shrink-0">
+        <span class="material-symbols-outlined text-[17px]">account_balance_wallet</span>
       </div>
-      <div>
-        <h2 class="text-xs font-extrabold text-slate-900 dark:text-white leading-tight font-['Inter']">XpenseTracker</h2>
-        <button type="button" onclick="openWorkspaceDropdown()" class="flex items-center gap-0.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+      <div class="min-w-0">
+        <h2 class="text-xs font-extrabold text-[var(--text-primary)] leading-tight font-['Inter'] truncate">XpenseTracker</h2>
+        <button type="button" onclick="openWorkspaceDropdown()" class="no-min-touch flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider" style="color: var(--action-primary);">
           <span id="phone-workspace-label">Expenses</span>
-          <span class="material-symbols-outlined text-[12px]">expand_more</span>
+          <span class="material-symbols-outlined text-[13px]">expand_more</span>
         </button>
       </div>
     </div>
 
-    <div class="flex items-center gap-1.5">
-      <button onclick="openWorkspaceQuickAction()" class="flex items-center gap-1 bg-primary text-white text-[11px] font-bold px-2.5 py-1.5 rounded-full shadow-sm active:scale-95 transition-transform">
-        <span class="material-symbols-outlined text-[14px]">add</span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="openWorkspaceQuickAction()" class="no-min-touch flex items-center gap-1 bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[11px] font-bold px-3 py-1.5 rounded-full shadow-sm active:scale-95 transition-transform">
+        <span class="material-symbols-outlined text-[15px]">add</span>
         <span id="phone-quick-add-label">Add</span>
       </button>
 
-      <button id="phone-menu-toggle-btn" onclick="togglePhoneMenu()" class="relative w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-transform" aria-label="Open Menu">
-        <span id="phone-menu-icon" class="material-symbols-outlined text-[20px]">menu</span>
-        <span id="phone-menu-badge" class="hidden absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 animate-pulse"></span>
+      <button id="phone-menu-toggle-btn" type="button" onclick="togglePhoneMenu()" class="no-min-touch relative w-8 h-8 rounded-full bg-[var(--surface-container)] border border-[var(--border-subtle)] text-[var(--text-primary)] flex items-center justify-center active:scale-90 transition-transform" aria-label="Open Menu">
+        <span id="phone-menu-icon" class="material-symbols-outlined text-[19px]">menu</span>
+        <span id="phone-menu-badge" class="hidden absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface-elevated)] animate-pulse"></span>
       </button>
     </div>
   </div>
@@ -1387,8 +1407,7 @@ export const dashboard = `<!DOCTYPE html>
 
             if (scrollY > threshold) {
                 if (topNavbar) {
-                    topNavbar.classList.remove('-translate-y-full', 'opacity-0', 'pointer-events-none');
-                    topNavbar.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+                    topNavbar.classList.add('navbar-visible');
                 }
                 if (statusBarShade) statusBarShade.style.opacity = '0';
                 var targetStyle = isDark ? 'light' : 'dark';
@@ -1400,8 +1419,7 @@ export const dashboard = `<!DOCTYPE html>
                 }
             } else {
                 if (topNavbar) {
-                    topNavbar.classList.add('-translate-y-full', 'opacity-0', 'pointer-events-none');
-                    topNavbar.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+                    topNavbar.classList.remove('navbar-visible');
                 }
                 if (typeof togglePhoneMenu === 'function') togglePhoneMenu(false);
                 if (statusBarShade) statusBarShade.style.opacity = '1';
