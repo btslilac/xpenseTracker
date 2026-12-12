@@ -150,7 +150,7 @@ export const transactions = `<!DOCTYPE html>
 <span id="tx-count-pill" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] tabular-nums">0</span>
 </div>
 <div role="button" tabindex="0" onclick="window.__stitchPost({type:'navigate',route:'profile'})" aria-label="Open profile" class="w-9 h-9 rounded-full overflow-hidden bg-surface-variant flex items-center justify-center cursor-pointer active:scale-95 transition-transform border border-outline-variant/40">
-<img alt="User profile photo" class="w-full h-full object-cover" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&amp;accessories=shades&amp;top=shortHair"/>
+<img alt="User profile photo" class="w-full h-full object-cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
 </div>
 </div>
 </header>

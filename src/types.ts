@@ -74,6 +74,8 @@ export type SyncMetadata = {
   isOnline: boolean
   pendingCount: number
   lastSyncedAt?: string
+  isRefreshing?: boolean
+  lastRefreshError?: string
 }
 
 export type LendingSettings = {

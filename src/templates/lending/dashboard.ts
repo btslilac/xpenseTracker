@@ -148,8 +148,8 @@ tailwind.config = {
           <h4 id="heading-casual-list" class="text-xs font-bold text-slate-700 dark:text-slate-300">Casual Records</h4>
           <button id="btn-view-all-casual" class="text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline">View All</button>
         </div>
-        <div id="agreements-casual-list" class="grid grid-cols-1 md:grid-cols-2 gap-2">
-          <div id="casual-empty" class="col-span-full p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+        <div id="agreements-casual-list" class="grid grid-cols-1 md:grid-cols-2 gap-2" style="min-height: 76px;">
+          <div id="casual-empty" class="col-span-full p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400 flex items-center justify-center">
             No active casual records.
           </div>
         </div>
@@ -214,8 +214,8 @@ tailwind.config = {
           <h4 id="heading-formal-list" class="text-xs font-bold text-slate-700 dark:text-slate-300">Loan Agreements</h4>
           <button id="btn-view-all-formal" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">View All</button>
         </div>
-        <div id="agreements-formal-list" class="grid grid-cols-1 md:grid-cols-2 gap-2">
-          <div id="formal-empty" class="col-span-full p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+        <div id="agreements-formal-list" class="grid grid-cols-1 md:grid-cols-2 gap-2" style="min-height: 76px;">
+          <div id="formal-empty" class="col-span-full p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400 flex items-center justify-center">
             No active formal agreements.
           </div>
         </div>

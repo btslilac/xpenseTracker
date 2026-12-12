@@ -3,7 +3,28 @@ import { getUiModalsScript } from './uiModals'
 import { getBottomNavCss, getBottomNavHtml, getBottomNavScript, shouldRenderBottomNav } from './bottomNav'
 import type { StitchRoute } from './routes'
 import { resolveAppearance } from '../lib/appearance'
+import { generateMotionCssVariables } from '../motion/tokens'
+import { ICON_GROUPS, ICON_REGISTRY } from '../icons/iconRegistry'
+import { LEGACY_ICON_TO_SEMANTIC } from '../icons/categoryIcons'
+import { TABLER_SVG_PATHS } from '../icons/tablerSvgData'
 import type { DynamicColorPayload } from '../types'
+
+const WEB_ICON_SVG_BY_ID: Record<string, string> = Object.fromEntries(
+  ICON_REGISTRY.map((entry) => [entry.id, TABLER_SVG_PATHS[entry.tablerName] ?? TABLER_SVG_PATHS.IconCategory]),
+)
+const WEB_ICON_CATALOG_JSON = JSON.stringify({
+  groups: ICON_GROUPS,
+  items: ICON_REGISTRY.map((e) => ({
+    id: e.id,
+    label: e.label,
+    group: e.group,
+    kind: e.kind,
+    keywords: e.keywords.join(' '),
+    color: e.defaultColor,
+  })),
+}).replace(/</g, '\\u003c')
+const WEB_ICON_PATHS_JSON = JSON.stringify(WEB_ICON_SVG_BY_ID).replace(/</g, '\\u003c')
+const WEB_ICON_LEGACY_JSON = JSON.stringify(LEGACY_ICON_TO_SEMANTIC).replace(/</g, '\\u003c')
 
 function escapeJson(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c')
@@ -61,45 +82,176 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
       ? ''
       : `window.__STITCH_DATA__=${escapeJson(enrichedPayload)};`
 
+  const navDirection: 'tab' | 'forward' | 'back' =
+    payload?.routeParams?._navDirection === 'back'
+      ? 'back'
+      : payload?.routeParams?._navDirection === 'forward'
+        ? 'forward'
+        : 'tab'
+
+  const isAuthOrOnboardingRoute =
+    route === 'signin' ||
+    route === 'signup' ||
+    route === 'forgotPassword'
+
   let finalHtml = baseHtml.replace(/<html([^>]*)>/i, (_full, attrs) => {
-    const cleaned = String(attrs || '').replace(/\s*class="[^"]*"/i, '')
-    return `<html${cleaned} class="${vars.htmlClass}" style="--safe-area-top: ${safeAreaTop}px; --safe-area-bottom: ${safeAreaBottom}px; --safe-top: ${safeAreaTop}px; --safe-bottom: ${safeAreaBottom}px;">`
+    const cleaned = String(attrs || '')
+      .replace(/\s*class="[^"]*"/i, '')
+      .replace(/\s*data-nav-dir="[^"]*"/i, '')
+      .replace(/\s*data-reduced-motion="[^"]*"/i, '')
+    return `<html${cleaned} class="${vars.htmlClass}" data-nav-dir="${navDirection}" data-reduced-motion="${resolved.reducedMotion ? 'true' : 'false'}" style="--safe-area-top: ${safeAreaTop}px; --safe-area-bottom: ${safeAreaBottom}px; --safe-top: ${safeAreaTop}px; --safe-bottom: ${safeAreaBottom}px;">`
   })
+
+  const motionCssVars = generateMotionCssVariables(resolved.reducedMotion)
+
+  // Inject pre-Tailwind critical shell CSS immediately after <head> so background,
+  // hidden states, and theme-aware skeletons paint on frame 0 (even offline or before Tailwind JIT).
+  const criticalShellCss = `<style id="xpense-critical-shell-css">
+    :root {
+      --safe-area-top: ${safeAreaTop}px;
+      --safe-area-bottom: ${safeAreaBottom}px;
+      --safe-top: ${safeAreaTop}px;
+      --safe-bottom: ${safeAreaBottom}px;
+      ${motionCssVars}
+    }
+    html, body {
+      background-color: var(--bg-canvas, ${vars.tokens.bgCanvas});
+      color: var(--text-primary, ${vars.tokens.textPrimary});
+      margin: 0;
+    }
+    .hidden { display: none !important; }
+    /* Standardized Theme-Aware Skeleton System (GPU transform shimmer, zero layout shift) */
+    @keyframes xpSkelShimmer {
+      0% { transform: translate3d(-100%, 0, 0); }
+      100% { transform: translate3d(100%, 0, 0); }
+    }
+    .xp-skel {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--surface-container, ${vars.tokens.surfaceContainer});
+      border: 1px solid var(--border-subtle, ${vars.tokens.borderSubtle});
+    }
+    html.theme-liquid-glass .xp-skel {
+      background-color: color-mix(in srgb, var(--surface-card, ${vars.tokens.surfaceCard}) 76%, transparent);
+    }
+    .xp-skel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in srgb, var(--text-primary, ${vars.tokens.textPrimary}) 9%, transparent) 50%,
+        transparent 100%
+      );
+      will-change: transform;
+      animation: xpSkelShimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    .xp-skel-card { border-radius: 20px; min-height: 120px; }
+    .xp-skel-summary { border-radius: 18px; min-height: 88px; }
+    .xp-skel-row { border-radius: 16px; height: 66px; }
+    .xp-skel-lending { border-radius: 16px; height: 78px; }
+    .xp-skel-chart { border-radius: 18px; height: 180px; }
+    .xp-skel-profile { border-radius: 20px; height: 96px; }
+    .xp-skel-report { border-radius: 20px; height: 148px; }
+    /* Lightweight GPU-only page transitions (160-200ms) & stationary navigation chrome */
+    @keyframes xpEnterForward {
+      from { opacity: 0.01; transform: translate3d(12px, 0, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes xpEnterBack {
+      from { opacity: 0.01; transform: translate3d(-12px, 0, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes xpEnterTab {
+      from { opacity: 0.01; transform: translate3d(0, 5px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    html:not(.reduced-motion):not([data-reduced-motion="true"]) main {
+      animation: xpEnterTab var(--xp-motion-enter-tab, 170ms) var(--xp-motion-curve, cubic-bezier(0.2, 0, 0, 1)) both;
+    }
+    html[data-nav-dir="forward"]:not(.reduced-motion):not([data-reduced-motion="true"]) main {
+      animation: xpEnterForward var(--xp-motion-enter-forward, 195ms) var(--xp-motion-curve, cubic-bezier(0.2, 0, 0, 1)) both;
+    }
+    html[data-nav-dir="back"]:not(.reduced-motion):not([data-reduced-motion="true"]) main {
+      animation: xpEnterBack var(--xp-motion-enter-back, 185ms) var(--xp-motion-curve, cubic-bezier(0.2, 0, 0, 1)) both;
+    }
+    #xpense-bottom-nav-wrap, #xpense-top-header, #top-navbar {
+      animation: none !important;
+    }
+    button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[data-stitch-route] {
+      transition: transform var(--xp-motion-press, 95ms) var(--xp-motion-curve, cubic-bezier(0.2, 0, 0, 1)), opacity var(--xp-motion-press, 95ms) ease;
+    }
+    html.reduced-motion main,
+    html[data-reduced-motion="true"] main,
+    html.reduced-motion .xp-skel::after,
+    html[data-reduced-motion="true"] .xp-skel::after {
+      animation: none !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      main, .xp-skel::after {
+        animation: none !important;
+      }
+    }
+    /* Non-blocking Data Freshness & Offline/Error Recovery Indicator */
+    @keyframes xpSyncSpin {
+      to { transform: rotate(360deg); }
+    }
+    #xp-sync-freshness-pill {
+      position: fixed;
+      top: calc(var(--safe-area-top, 0px) + ${route === 'dashboard' ? '0.6rem' : '4.25rem'});
+      left: 50%;
+      transform: translate3d(-50%, 0, 0);
+      z-index: 65;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100vw - 28px);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+      background: var(--surface-elevated, ${vars.tokens.surfaceElevated});
+      color: var(--text-primary, ${vars.tokens.textPrimary});
+      border: 1px solid var(--border-subtle, ${vars.tokens.borderSubtle});
+      box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.32);
+      pointer-events: none;
+    }
+    #xp-sync-freshness-pill.is-visible { display: inline-flex; }
+    #xp-sync-freshness-pill.is-actionable {
+      pointer-events: auto;
+      cursor: pointer;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    #xp-sync-freshness-pill .xp-sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    #xp-sync-freshness-pill .xp-sync-spinner {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      border: 2px solid rgba(99, 102, 241, 0.25);
+      border-top-color: var(--action-primary, ${vars.tokens.primary});
+      flex-shrink: 0;
+      animation: xpSyncSpin 0.8s linear infinite;
+    }
+    html.reduced-motion #xp-sync-freshness-pill .xp-sync-spinner,
+    html[data-reduced-motion="true"] #xp-sync-freshness-pill .xp-sync-spinner {
+      animation: none !important;
+    }
+  </style>`
+
+  finalHtml = finalHtml.replace(/<head([^>]*)>/i, (headOpen) => `${headOpen}${criticalShellCss}`)
 
   finalHtml = finalHtml.replace(
     '</head>',
-    () => `<style id="xpense-safe-area-css">
-      :root {
-        --safe-area-top: ${safeAreaTop}px;
-        --safe-area-bottom: ${safeAreaBottom}px;
-        --safe-top: ${safeAreaTop}px;
-        --safe-bottom: ${safeAreaBottom}px;
-      }
-      @keyframes xpEnterForward {
-        from { opacity: 0.01; transform: translate3d(14px, 0, 0); }
-        to { opacity: 1; transform: translate3d(0, 0, 0); }
-      }
-      @keyframes xpEnterBack {
-        from { opacity: 0.01; transform: translate3d(-14px, 0, 0); }
-        to { opacity: 1; transform: translate3d(0, 0, 0); }
-      }
-      @keyframes xpEnterTab {
-        from { opacity: 0.01; transform: translate3d(0, 6px, 0); }
-        to { opacity: 1; transform: translate3d(0, 0, 0); }
-      }
-      html:not([data-reduced-motion="true"]) main {
-        animation: ${
-          payload?.routeParams?._navDirection === 'back'
-            ? 'xpEnterBack 200ms var(--motion-curve, cubic-bezier(0.2, 0, 0, 1)) both'
-            : payload?.routeParams?._navDirection === 'forward'
-              ? 'xpEnterForward 220ms var(--motion-curve, cubic-bezier(0.2, 0, 0, 1)) both'
-              : 'xpEnterTab 180ms var(--motion-curve, cubic-bezier(0.2, 0, 0, 1)) both'
-        };
-      }
-      html[data-reduced-motion="true"] main {
-        animation: none !important;
-      }
-    </style><style id="xpense-theme-css">${themeCss}</style></head>`,
+    () => `<style id="xpense-theme-css">${themeCss}</style></head>`,
   )
 
   const themeLiveScript = `
@@ -110,6 +262,9 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
         rootEl.classList.add('xp-theme-switching');
         if (typeof update.htmlClass === 'string') {
           rootEl.className = update.htmlClass + ' xp-theme-switching';
+        }
+        if (update.resolvedAppearance && typeof update.resolvedAppearance.reducedMotion === 'boolean') {
+          rootEl.setAttribute('data-reduced-motion', update.resolvedAppearance.reducedMotion ? 'true' : 'false');
         }
         if (typeof update.themeCss === 'string') {
           var styleEl = document.getElementById('xpense-theme-css');
@@ -217,6 +372,124 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
       });
       document.addEventListener('focusout', hideTooltip);
       document.addEventListener('scroll', hideTooltip, { passive: true });
+    })();
+
+    // Centralized Tabler SVG Icon Renderer for all WebView screens (100% offline, theme-aware currentColor)
+    (function() {
+      var pathsById = ${WEB_ICON_PATHS_JSON};
+      var legacyMap = ${WEB_ICON_LEGACY_JSON};
+      window.__xpIconCatalog = ${WEB_ICON_CATALOG_JSON};
+      window.__xpResolveIconId = function(raw) {
+        var key = String(raw || '').trim();
+        if (pathsById[key]) return key;
+        var mapped = legacyMap[key.toLowerCase()];
+        if (mapped && pathsById[mapped]) return mapped;
+        return 'expense.other.misc';
+      };
+      window.__xpRenderIcon = function(raw, sizePx, extraClass) {
+        var id = window.__xpResolveIconId(raw);
+        var inner = pathsById[id] || pathsById['expense.other.misc'] || '';
+        var s = Number(sizePx) || 20;
+        var cls = extraClass ? ('xp-tabler-icon ' + extraClass) : 'xp-tabler-icon';
+        return '<svg class="' + cls + '" xmlns="http://www.w3.org/2000/svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+      };
+    })();
+
+    // Standardized Reusable Skeleton Helper & Honest Data Freshness Indicator
+    window.__xpSkeleton = function(kind, count) {
+      var n = Math.max(1, Number(count) || 1);
+      var cls = 'xp-skel-card';
+      if (kind === 'summary') cls = 'xp-skel-summary';
+      else if (kind === 'row') cls = 'xp-skel-row';
+      else if (kind === 'lending') cls = 'xp-skel-lending';
+      else if (kind === 'chart') cls = 'xp-skel-chart';
+      else if (kind === 'profile') cls = 'xp-skel-profile';
+      else if (kind === 'report') cls = 'xp-skel-report';
+      var out = '';
+      for (var i = 0; i < n; i++) {
+        out += '<div class="xp-skel ' + cls + '" aria-hidden="true"></div>';
+      }
+      return out;
+    };
+
+    (function() {
+      var suppressFreshness = ${isAuthOrOnboardingRoute ? 'true' : 'false'};
+      var pillEl = null;
+
+      function ensureFreshnessPill() {
+        if (suppressFreshness || !document.body) return null;
+        if (!pillEl) {
+          pillEl = document.getElementById('xp-sync-freshness-pill');
+        }
+        if (!pillEl) {
+          pillEl = document.createElement('div');
+          pillEl.id = 'xp-sync-freshness-pill';
+          pillEl.setAttribute('role', 'status');
+          pillEl.setAttribute('aria-live', 'polite');
+          pillEl.addEventListener('click', function() {
+            if (!pillEl.classList.contains('is-actionable')) return;
+            if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'sync.retry' }));
+            } else if (window.__stitchPost) {
+              window.__stitchPost({ type: 'sync.retry' });
+            }
+          });
+          document.body.appendChild(pillEl);
+        }
+        return pillEl;
+      }
+
+      window.__applyXpenseSyncStatus = function(meta) {
+        try {
+          if (suppressFreshness || !meta) return;
+          var el = ensureFreshnessPill();
+          if (!el) return;
+
+          var isOnline = meta.isOnline !== false;
+          var isRefreshing = Boolean(meta.isRefreshing);
+          var pending = Math.max(0, Number(meta.pendingCount) || 0);
+          var hasError = Boolean(meta.lastRefreshError);
+
+          el.classList.remove('is-visible', 'is-actionable');
+          el.removeAttribute('role');
+          el.setAttribute('role', 'status');
+
+          if (!isOnline) {
+            var offlineText = pending > 0
+              ? 'Offline · Cached data (' + pending + ' queued)'
+              : 'Offline · Showing cached data';
+            el.innerHTML = '<span class="xp-sync-dot" style="background:#f59e0b;"></span><span>' + offlineText + '</span>';
+            el.classList.add('is-visible');
+            return;
+          }
+
+          if (isRefreshing) {
+            el.innerHTML = '<span class="xp-sync-spinner"></span><span>Refreshing latest data…</span>';
+            el.classList.add('is-visible');
+            return;
+          }
+
+          if (hasError) {
+            el.innerHTML = '<span class="xp-sync-dot" style="background:#ef4444;"></span><span>Sync paused · Tap to retry</span>';
+            el.setAttribute('role', 'button');
+            el.classList.add('is-visible', 'is-actionable');
+            return;
+          }
+
+          if (pending > 0) {
+            el.innerHTML = '<span class="xp-sync-spinner"></span><span>Syncing ' + pending + ' pending ' + (pending === 1 ? 'change' : 'changes') + '…</span>';
+            el.classList.add('is-visible');
+            return;
+          }
+        } catch (e) {}
+      };
+
+      try {
+        var rawSync = ${escapeJson(payload?.routeParams?._syncMetaJson || '')};
+        if (rawSync) {
+          window.__applyXpenseSyncStatus(JSON.parse(rawSync));
+        }
+      } catch (e) {}
     })();
   `
 

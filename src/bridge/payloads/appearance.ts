@@ -1,7 +1,6 @@
-import type { Account } from '../../types'
+import type { Account, DynamicColorPayload } from '../../types'
 import { APP_VERSION } from '../../lib/appVersion'
 import { getPaletteSwatches, resolveAppearance } from '../../lib/appearance'
-import type { DynamicColorPayload } from '../../native/dynamicColor'
 
 export function buildAppearancePayload(account?: Account, params?: Record<string, string>) {
   let dynamicPayload: DynamicColorPayload | null = null

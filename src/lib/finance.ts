@@ -22,13 +22,40 @@ function buildDate(offsetDays: number) {
   return date.toISOString()
 }
 
+const currencyFormatterCache = new Map<string, Intl.NumberFormat>()
+const dtfShortMonthDay = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short' })
+const dtfShortMonthDayYear = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })
+const dtfLongMonthYear = new Intl.DateTimeFormat('en-KE', { month: 'long', year: 'numeric' })
+const dtfShortTime = new Intl.DateTimeFormat('en-KE', { hour: '2-digit', minute: '2-digit' })
+
+export function formatShortMonthDay(date: Date): string {
+  return dtfShortMonthDay.format(date)
+}
+
+export function formatShortMonthDayYear(date: Date): string {
+  return dtfShortMonthDayYear.format(date)
+}
+
+export function formatLongMonthYear(date: Date): string {
+  return dtfLongMonthYear.format(date)
+}
+
+export function formatShortTime(date: Date): string {
+  return dtfShortTime.format(date)
+}
+
 export function formatCurrency(amount: number, currency = 'KES') {
   try {
-    return new Intl.NumberFormat('en-KE', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount)
+    let fmt = currencyFormatterCache.get(currency)
+    if (!fmt) {
+      fmt = new Intl.NumberFormat('en-KE', {
+        style: 'currency',
+        currency,
+        maximumFractionDigits: 0,
+      })
+      currencyFormatterCache.set(currency, fmt)
+    }
+    return fmt.format(amount)
   } catch {
     return `${currency} ${Math.round(amount)}`
   }
@@ -36,13 +63,13 @@ export function formatCurrency(amount: number, currency = 'KES') {
 
 export function createDefaultCategories(): Category[] {
   const cats: Array<Omit<Category, 'id'>> = [
-    { name: 'Food & Dining', icon: 'restaurant', color: '#E65100', type: 'expense', order: 0 },
-    { name: 'Transport', icon: 'directions_car', color: '#1565C0', type: 'expense', order: 1 },
-    { name: 'Shopping', icon: 'shopping_bag', color: '#6A1B9A', type: 'expense', order: 2 },
-    { name: 'Utilities', icon: 'receipt_long', color: '#1A237E', type: 'expense', order: 3 },
-    { name: 'Health', icon: 'local_hospital', color: '#C62828', type: 'expense', order: 4 },
-    { name: 'Entertainment', icon: 'movie', color: '#8E24AA', type: 'expense', order: 5 },
-    { name: 'Salary', icon: 'payments', color: '#2E7D32', type: 'income', order: 6 },
+    { name: 'Food & Dining', icon: 'expense.food.restaurants', color: '#E65100', type: 'expense', order: 0 },
+    { name: 'Transport', icon: 'expense.transport.taxi', color: '#1565C0', type: 'expense', order: 1 },
+    { name: 'Shopping', icon: 'expense.lifestyle.shopping', color: '#6A1B9A', type: 'expense', order: 2 },
+    { name: 'Utilities', icon: 'expense.bills.other', color: '#1A237E', type: 'expense', order: 3 },
+    { name: 'Health', icon: 'expense.health.hospital', color: '#C62828', type: 'expense', order: 4 },
+    { name: 'Entertainment', icon: 'expense.lifestyle.movies', color: '#8E24AA', type: 'expense', order: 5 },
+    { name: 'Salary', icon: 'income.employment.salary', color: '#2E7D32', type: 'income', order: 6 },
   ]
 
   return cats.map((c) => ({

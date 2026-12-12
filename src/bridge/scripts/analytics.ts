@@ -53,8 +53,22 @@ const signalLargestCaptionNode = document.getElementById('signal-largest-caption
 const insightList = document.getElementById('insight-list');
 const toggleButtons = [...document.querySelectorAll('.analytics-toggle')];
 
-let currentViewName = data.defaultView || 'monthly';
-let currentMonthlyTrendMode = 'weekly';
+let savedAnalyticsView = null;
+let savedTrendMode = null;
+try {
+  savedAnalyticsView = sessionStorage.getItem('xpense:analyticsView');
+  savedTrendMode = sessionStorage.getItem('xpense:analyticsTrendMode');
+} catch (e) {}
+
+const requestedRouteView = data.routeParams && (data.routeParams.view === 'weekly' || data.routeParams.view === 'monthly' || data.routeParams.view === 'yearly')
+  ? data.routeParams.view
+  : null;
+
+let currentViewName = requestedRouteView
+  || ((savedAnalyticsView === 'weekly' || savedAnalyticsView === 'monthly' || savedAnalyticsView === 'yearly') ? savedAnalyticsView : null)
+  || data.defaultView
+  || 'monthly';
+let currentMonthlyTrendMode = (savedTrendMode === 'daily' || savedTrendMode === 'weekly') ? savedTrendMode : 'weekly';
 let selectedTrendIdx = null;
 
 function getAdaptiveColors(hexColor, fallbackBg, fallbackFg) {
@@ -174,19 +188,22 @@ const renderTrendChart = (view, viewName) => {
 
   const isCompact = items.length > 14;
   const colWidthClass = isCompact
-    ? 'min-w-[20px] flex-1'
+    ? 'min-w-[28px] flex-1'
     : items.length > 8
-      ? 'min-w-[26px] flex-1'
-      : 'flex-1 min-w-[34px]';
+      ? 'min-w-[34px] flex-1'
+      : 'flex-1 min-w-[44px]';
 
   trendBarsContainer.innerHTML = items.map((item, idx) => {
     const isSelected = idx === selectedTrendIdx;
     const hasExpense = Number(item.rawAmount || 0) > 0;
     const hasIncome = Number(item.rawIncome || 0) > 0;
+    const selectedStyle = isSelected
+      ? 'background-color: var(--surface-card); box-shadow: inset 0 0 0 1px var(--action-primary);'
+      : 'background-color: transparent;';
     return \`
-      <button type="button" data-trend-idx="\${idx}" class="no-min-touch \${colWidthClass} h-full flex flex-col items-center justify-end gap-1.5 py-1 px-0.5 rounded-xl transition-colors \${isSelected ? 'bg-surface-container-low ring-1 ring-[var(--action-primary)]' : ''}">
-        <div class="w-full flex-1 flex items-end justify-center gap-0.5 px-0.5">
-          <div class="w-2.5 sm:w-3 rounded-t-md transition-all duration-300" style="height:\${escape(item.height)}; background-color:\${hasExpense ? 'var(--action-primary)' : 'var(--surface-container-high)'}; opacity:\${hasExpense ? (isSelected ? '1' : '0.85') : '0.5'};"></div>
+      <button type="button" data-trend-idx="\${idx}" class="no-min-touch \${colWidthClass} h-full flex flex-col items-center justify-end gap-1.5 py-2 px-1.5 rounded-xl transition-colors" style="\${selectedStyle}">
+        <div class="w-full flex-1 flex items-end justify-center gap-1 px-0.5 pt-1">
+          <div class="w-2.5 sm:w-3 rounded-t-md transition-all duration-300" style="height:\${escape(item.height)}; background-color:\${hasExpense ? 'var(--action-primary)' : 'var(--surface-container-high)'}; opacity:\${hasExpense ? (isSelected ? '1' : '0.85') : '0.45'};"></div>
           \${hasIncome ? \`<div class="w-2 sm:w-2.5 rounded-t-md transition-all duration-300" style="height:\${escape(item.incomeHeight)}; background-color:var(--fin-income); opacity:\${isSelected ? '1' : '0.8'};"></div>\` : ''}
         </div>
         <span class="text-[9px] sm:text-[10px] font-bold truncate max-w-full \${isSelected ? 'text-[var(--action-primary)]' : 'text-on-surface-variant'}">\${escape(item.label)}</span>
@@ -238,7 +255,7 @@ const renderAnalyticsCategories = (view, viewName) => {
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border" style="background-color:\${palette.bg}; color:\${palette.fg}; border-color:\${palette.fg}26;">
-              <span class="material-symbols-outlined text-[18px]">\${escape(item.icon)}</span>
+              \${window.__xpRenderIcon ? window.__xpRenderIcon(item.icon, 18) : ('<span class="material-symbols-outlined text-[18px]">' + escape(item.icon) + '</span>')}
             </div>
             <div class="min-w-0">
               <p class="text-xs sm:text-sm font-bold text-on-surface truncate">\${escape(item.name)}</p>
@@ -284,7 +301,7 @@ const renderCategoryBudgetStatuses = (view, viewName) => {
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background-color:\${palette.bg};color:\${palette.fg};">
-              <span class="material-symbols-outlined text-[18px]">\${escape(item.icon)}</span>
+              \${window.__xpRenderIcon ? window.__xpRenderIcon(item.icon, 18) : ('<span class="material-symbols-outlined text-[18px]">' + escape(item.icon) + '</span>')}
             </div>
             <div class="min-w-0">
               <p class="text-xs sm:text-sm font-semibold text-on-surface truncate">\${escape(item.categoryName)}</p>
@@ -408,13 +425,16 @@ const renderView = (viewName) => {
 
 toggleButtons.forEach((button) => {
   button.addEventListener('click', () => {
-    renderView(button.getAttribute('data-view') || 'monthly');
+    const nextView = button.getAttribute('data-view') || 'monthly';
+    try { sessionStorage.setItem('xpense:analyticsView', nextView); } catch (e) {}
+    renderView(nextView);
   });
 });
 
 trendModeButtons.forEach((button) => {
   button.addEventListener('click', () => {
     currentMonthlyTrendMode = button.getAttribute('data-mode') || 'weekly';
+    try { sessionStorage.setItem('xpense:analyticsTrendMode', currentMonthlyTrendMode); } catch (e) {}
     selectedTrendIdx = null;
     renderTrendChart(views[currentViewName] || {}, currentViewName);
   });
@@ -462,9 +482,13 @@ function shiftAnchor(name, a, delta) {
 function periodKey(name, a) { return name + ':' + a.year + '-' + a.month + '-' + a.day; }
 
 function setPeriodLoading(on) {
-  if (!mainEl) return;
-  mainEl.style.transition = 'opacity var(--motion-duration, 140ms) var(--motion-curve, ease-out)';
-  mainEl.style.opacity = on ? '0.55' : '1';
+  if (navLabel) {
+    navLabel.style.opacity = on ? '0.65' : '1';
+  }
+  if (trendBarsContainer) {
+    trendBarsContainer.style.transition = 'opacity 140ms ease-out';
+    trendBarsContainer.style.opacity = on ? '0.68' : '1';
+  }
 }
 
 function applyPeriod(name, view) {
@@ -595,6 +619,6 @@ if (navPickerBtn) navPickerBtn.addEventListener('click', function() {
   navPickerBtn.setAttribute('aria-expanded', 'true');
 });
 
-renderView(data.defaultView || 'monthly');
+renderView(currentViewName);
 `;
 }

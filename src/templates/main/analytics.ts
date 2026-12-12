@@ -109,7 +109,7 @@ export const analytics = `<!DOCTYPE html>
 <span id="header-range-pill" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">Monthly</span>
 </div>
 <div onclick="window.__stitchPost({type:'navigate',route:'profile'})" class="w-8 h-8 rounded-full overflow-hidden bg-surface-variant flex items-center justify-center cursor-pointer active:scale-95 transition-transform">
-<img alt="User profile photo" class="w-full h-full object-cover" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&amp;accessories=shades&amp;top=shortHair"/>
+<img alt="User profile photo" class="w-full h-full object-cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
 </div>
 </div>
 </header>
@@ -240,7 +240,7 @@ Expense Report
 </div>
 
 <!-- Interactive Bar Chart -->
-<div id="trend-bars-container" class="flex items-end gap-1.5 sm:gap-2 h-44 pt-2 pb-1 overflow-x-auto no-scrollbar"></div>
+<div id="trend-bars-container" class="flex items-end gap-2 sm:gap-2.5 h-48 px-3 pt-4 pb-3 rounded-2xl border overflow-x-auto no-scrollbar" style="background-color: var(--surface-container-low); border-color: var(--border-subtle);"></div>
 </section>
 
 <!-- Expounded Category Breakdown & Category Budget Status -->

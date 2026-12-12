@@ -6,6 +6,8 @@ import {
   buildCurrentYearTrend,
   findCategory,
   formatCurrency,
+  formatLongMonthYear,
+  formatShortMonthDay,
   getDaysInMonth,
   getPeriodRange,
   getSummaryForTransactions,
@@ -25,16 +27,15 @@ function getWeekRangeLabel(referenceDate = new Date(), weekStartDay: 'monday' | 
   start.setDate(start.getDate() + diff)
   const end = new Date(start)
   end.setDate(start.getDate() + 6)
-  const fmt = (d: Date) => d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
-  return `${fmt(start)} – ${fmt(end)} ${end.getFullYear()}`
+  return `${formatShortMonthDay(start)} – ${formatShortMonthDay(end)} ${end.getFullYear()}`
 }
 
 function getMonthRangeLabel(referenceDate = new Date()) {
-  return referenceDate.toLocaleDateString('en-KE', { month: 'long', year: 'numeric' })
+  return formatLongMonthYear(referenceDate)
 }
 
 function getYearRangeLabel(referenceDate = new Date()) {
-  return `Jan â€“ Dec ${referenceDate.getFullYear()}`
+  return `Jan – Dec ${referenceDate.getFullYear()}`
 }
 
 function getDayOfYear(date = new Date()) {
@@ -389,19 +390,31 @@ export function buildAnalyticsView(account: Account, viewKey: ReportViewKey, anc
   })
 }
 
+const analyticsPayloadCache = new WeakMap<Account, { dayKey: string; payload: Record<string, unknown> }>()
+
 export function buildAnalyticsPayload(account?: Account) {
   if (!account) {
     return {}
   }
 
   const now = new Date()
+  const y = now.getFullYear()
+  const m = now.getMonth()
+  const d = now.getDate()
+  const dayKey = `${y}-${m}-${d}`
+
+  const existing = analyticsPayloadCache.get(account)
+  if (existing && existing.dayKey === dayKey) {
+    return existing.payload
+  }
+
   const currency = account.settings.currency || 'KES'
   const earliestTime = account.transactions.reduce(
     (min, item) => Math.min(min, new Date(item.date).getTime()),
     Number.POSITIVE_INFINITY,
   )
 
-  return {
+  const payload = {
     currency,
     currencySymbol: getDisplayCurrencyCode(currency),
     defaultView: 'monthly',
@@ -410,14 +423,17 @@ export function buildAnalyticsPayload(account?: Account) {
       earliest: Number.isFinite(earliestTime)
         ? { year: new Date(earliestTime).getFullYear(), month: new Date(earliestTime).getMonth(), day: new Date(earliestTime).getDate() }
         : null,
-      now: { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() },
+      now: { year: y, month: m, day: d },
     },
     views: {
-      weekly: buildAnalyticsView(account, 'weekly', now),
-      monthly: buildAnalyticsView(account, 'monthly', now),
-      yearly: buildAnalyticsView(account, 'yearly', now),
+      weekly: getCachedAnalyticsView(account, 'weekly', y, m, d),
+      monthly: getCachedAnalyticsView(account, 'monthly', y, m, d),
+      yearly: getCachedAnalyticsView(account, 'yearly', y, m, d),
     },
   }
+
+  analyticsPayloadCache.set(account, { dayKey, payload })
+  return payload
 }
 
 const periodViewCache = new WeakMap<Account, Map<string, unknown>>()
@@ -429,9 +445,10 @@ export function getCachedAnalyticsView(account: Account, viewKey: ReportViewKey,
     perAccount = new Map()
     periodViewCache.set(account, perAccount)
   }
+  const weekStartDay = account.settings.weekStartDay || 'monday'
   const anchor = new Date(year, month, day)
-  const periodStart = getPeriodRange(viewKey, anchor).start
-  const key = `${viewKey}:${periodStart.getTime()}:${isSamePeriod(viewKey, anchor, new Date()) ? 'now' : 'past'}`
+  const periodStart = getPeriodRange(viewKey, anchor, weekStartDay).start
+  const key = `${viewKey}:${weekStartDay}:${periodStart.getTime()}:${isSamePeriod(viewKey, anchor, new Date(), weekStartDay) ? 'now' : 'past'}`
   const cached = perAccount.get(key)
   if (cached) return cached
   const built = buildAnalyticsView(account, viewKey, anchor)

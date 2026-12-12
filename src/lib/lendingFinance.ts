@@ -110,15 +110,17 @@ export function formatCalendarDayIso(day: CalendarDay): string {
   return `${day.year}-${String(day.month).padStart(2, '0')}-${String(day.day).padStart(2, '0')}`
 }
 
+const dtfUtcDayDisplay = new Intl.DateTimeFormat('en-KE', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
 export function formatCalendarDayDisplay(day: CalendarDay | null): string {
   if (!day) return 'Flexible / None'
   const utcMidday = new Date(Date.UTC(day.year, day.month - 1, day.day, 12, 0, 0))
-  return utcMidday.toLocaleDateString('en-KE', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  return dtfUtcDayDisplay.format(utcMidday)
 }
 
 export type RolloverSchedule = {
@@ -912,6 +914,17 @@ export function calculateAgreementBalances(
   }
 }
 
+export function indexPaymentsByAgreement(payments: LoanPayment[]): Map<string, LoanPayment[]> {
+  const map = new Map<string, LoanPayment[]>()
+  for (let i = 0; i < payments.length; i++) {
+    const p = payments[i]
+    const list = map.get(p.agreementId)
+    if (list) list.push(p)
+    else map.set(p.agreementId, [p])
+  }
+  return map
+}
+
 export function calculateLendingSummary(
   agreements: LoanAgreement[],
   payments: LoanPayment[]
@@ -919,6 +932,11 @@ export function calculateLendingSummary(
   const now = new Date()
   const currentMonth = now.getMonth()
   const currentYear = now.getFullYear()
+  const paymentsByAgr = indexPaymentsByAgreement(payments)
+  const agreementById = new Map<string, LoanAgreement>()
+  for (let i = 0; i < agreements.length; i++) {
+    agreementById.set(agreements[i].id, agreements[i])
+  }
 
   let totalLentPrincipal = 0
   let totalLentRemaining = 0
@@ -951,7 +969,8 @@ export function calculateLendingSummary(
   }
 
   for (const agreement of agreements) {
-    const balances = calculateAgreementBalances(agreement, payments)
+    const agrPayments = paymentsByAgr.get(agreement.id) ?? []
+    const balances = calculateAgreementBalances(agreement, agrPayments, now)
     const isCasual = isCasualAgreement(agreement)
     const targetCat = isCasual ? casual : formal
 
@@ -987,13 +1006,12 @@ export function calculateLendingSummary(
     }
   }
 
-  // Monthly payment activity
+  // Monthly payment activity (O(P) lookup via agreementById Map)
   for (const payment of payments) {
+    const agreement = agreementById.get(payment.agreementId)
+    if (!agreement) continue
     const payDate = new Date(payment.paymentDate)
     const isThisMonth = payDate.getMonth() === currentMonth && payDate.getFullYear() === currentYear
-
-    const agreement = agreements.find((a) => a.id === payment.agreementId)
-    if (!agreement) continue
 
     if (isThisMonth) {
       if (agreement.direction === 'lent') {

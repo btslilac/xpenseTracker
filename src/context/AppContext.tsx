@@ -466,6 +466,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     lastSyncedAt: undefined,
   })
   const channelRef = useRef<RealtimeChannel | null>(null)
+  const refreshRemoteDataRef = useRef<((uid: string) => Promise<boolean>) | null>(null)
+  const loanAgreementsRef = useRef<LoanAgreement[]>(loanAgreements)
+  loanAgreementsRef.current = loanAgreements
+
+  function setIfChanged<S, T extends S>(setter: (updater: (prev: S) => S) => void, next: T) {
+    setter((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+  }
 
   useEffect(() => {
     void AsyncStorage.getItem(APPEARANCE_STORAGE_KEY).then((raw) => {
@@ -480,8 +487,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const netUnsub = NetInfo.addEventListener((state) => {
-      const online = Boolean(state.isConnected && state.isInternetReachable !== false)
-      setSyncStatus((prev) => ({ ...prev, isOnline: online }))
+      setSyncStatus((prev) => {
+        const online = Boolean(state.isConnected && state.isInternetReachable !== false)
+        return prev.isOnline === online ? prev : { ...prev, isOnline: online }
+      })
     })
     return () => netUnsub()
   }, [])
@@ -551,17 +560,155 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDataReady(false)
     const uid = supabaseUser.id
 
+    async function fetchAndReconcileRemote(
+      cachedAgreementsFallback: LoanAgreement[],
+      storedLocalAppearance?: AppearanceSettings,
+    ): Promise<boolean> {
+      if (!supabase) return false
+      setSyncStatus((prev) =>
+        prev.isRefreshing && !prev.lastRefreshError
+          ? prev
+          : { ...prev, isRefreshing: true, lastRefreshError: undefined }
+      )
+      try {
+        const [userRes, catRes, txRes, agrRes, payRes, profRes] = await Promise.all([
+          supabase.from('users').select('*').eq('id', uid).single(),
+          supabase.from('categories').select('*').eq('user_id', uid).order('order', { ascending: true }),
+          supabase.from('transactions').select('*').eq('user_id', uid).order('date', { ascending: false }),
+          supabase.from('loan_agreements').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+          supabase.from('loan_payments').select('*').eq('user_id', uid).order('payment_date', { ascending: false }),
+          supabase.from('lending_profiles').select('*').eq('user_id', uid).maybeSingle(),
+        ])
+
+        const hasFatalFetchError =
+          Boolean(txRes.error || catRes.error || agrRes.error || payRes.error) ||
+          Boolean(userRes.error && userRes.error.code !== 'PGRST116')
+
+        if (userRes.data) {
+          const remoteSettings = userRes.data.settings as UserSettings
+          const mergedAppearance = mergeAppearanceSafely(storedLocalAppearance, remoteSettings?.appearance)
+          const mergedSettings: UserSettings = {
+            ...remoteSettings,
+            appearance: mergedAppearance,
+          }
+          const doc = { createdAt: userRes.data.created_at, settings: mergedSettings }
+          setIfChanged(setUserDoc, doc)
+          if (mergedAppearance) {
+            setIfChanged(setLocalAppearance, mergedAppearance)
+            void AsyncStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(mergedAppearance))
+          }
+          void AsyncStorage.setItem(`@cache_userDoc_${uid}`, JSON.stringify(doc))
+        } else if (supabaseUser && !hasFatalFetchError) {
+          try {
+            await ensureUserBootstrap(supabaseUser)
+            const { data: freshUser } = await supabase.from('users').select('*').eq('id', uid).single()
+            if (freshUser) {
+              const freshSettings = freshUser.settings as UserSettings
+              const mergedAppearance = mergeAppearanceSafely(storedLocalAppearance, freshSettings?.appearance)
+              const doc = {
+                createdAt: freshUser.created_at,
+                settings: { ...freshSettings, appearance: mergedAppearance },
+              }
+              setIfChanged(setUserDoc, doc)
+              if (mergedAppearance) {
+                setIfChanged(setLocalAppearance, mergedAppearance)
+                void AsyncStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(mergedAppearance))
+              }
+              void AsyncStorage.setItem(`@cache_userDoc_${uid}`, JSON.stringify(doc))
+            }
+          } catch (bErr) {
+            console.error('Failed to bootstrap user record:', bErr)
+          }
+        }
+
+        if (catRes.data) {
+          const cats = catRes.data.map(rowToCategory)
+          setIfChanged(setCategories, cats)
+          void AsyncStorage.setItem(`@cache_categories_${uid}`, JSON.stringify(cats))
+        }
+
+        if (txRes.data) {
+          const txs = txRes.data.map(rowToTransaction)
+          setIfChanged(setTransactions, txs)
+          void AsyncStorage.setItem(`@cache_transactions_${uid}`, JSON.stringify(txs))
+        }
+
+        const pendingQueue = await readSyncQueue(uid)
+
+        if (agrRes.data) {
+          const agrs = reconcileLoanAgreements(agrRes.data, cachedAgreementsFallback, pendingQueue)
+          setIfChanged(setLoanAgreements, agrs)
+          void AsyncStorage.setItem(`@cache_agreements_${uid}`, JSON.stringify(agrs))
+        }
+
+        if (payRes.data) {
+          const pays = payRes.data.map(rowToLoanPayment)
+          setIfChanged(setLoanPayments, pays)
+          void AsyncStorage.setItem(`@cache_payments_${uid}`, JSON.stringify(pays))
+        }
+
+        if (profRes.data) {
+          const prof = rowToLendingProfile(profRes.data)
+          setIfChanged(setLendingProfile, prof)
+          void AsyncStorage.setItem(`@cache_lending_profile_${uid}`, JSON.stringify(prof))
+        }
+
+        if (pendingQueue.length > 0) {
+          void processSyncQueue(uid)
+        }
+
+        setSyncStatus((prev) => ({
+          ...prev,
+          isRefreshing: false,
+          lastRefreshError: hasFatalFetchError && prev.isOnline ? 'Could not refresh cloud data' : undefined,
+        }))
+        return !hasFatalFetchError
+      } catch (err) {
+        console.warn('Network fetch failed, using cache', err)
+        setSyncStatus((prev) => ({
+          ...prev,
+          isRefreshing: false,
+          lastRefreshError: prev.isOnline ? 'Could not refresh cloud data' : undefined,
+        }))
+        return false
+      }
+    }
+
+    refreshRemoteDataRef.current = (targetUid: string) =>
+      targetUid === uid ? fetchAndReconcileRemote(loanAgreementsRef.current) : Promise.resolve(false)
+
     async function loadAll() {
       if (!supabase) return
 
       let cachedAgreementsLocal: LoanAgreement[] = []
+      let storedLocalAppearance: AppearanceSettings | undefined
       try {
-        const cachedUserDoc = await AsyncStorage.getItem(`@cache_userDoc_${uid}`)
-        const cachedCategories = await AsyncStorage.getItem(`@cache_categories_${uid}`)
-        const cachedTransactions = await AsyncStorage.getItem(`@cache_transactions_${uid}`)
-        const cachedAgreements = await AsyncStorage.getItem(`@cache_agreements_${uid}`)
-        const cachedPayments = await AsyncStorage.getItem(`@cache_payments_${uid}`)
-        const cachedProfile = await AsyncStorage.getItem(`@cache_lending_profile_${uid}`)
+        // Single batched AsyncStorage round-trip instead of 7 sequential IPC awaits
+        const entries = await AsyncStorage.multiGet([
+          `@cache_userDoc_${uid}`,
+          `@cache_categories_${uid}`,
+          `@cache_transactions_${uid}`,
+          `@cache_agreements_${uid}`,
+          `@cache_payments_${uid}`,
+          `@cache_lending_profile_${uid}`,
+          APPEARANCE_STORAGE_KEY,
+        ])
+        const byKey = new Map<string, string | null>(entries)
+        const cachedUserDoc = byKey.get(`@cache_userDoc_${uid}`) ?? null
+        const cachedCategories = byKey.get(`@cache_categories_${uid}`) ?? null
+        const cachedTransactions = byKey.get(`@cache_transactions_${uid}`) ?? null
+        const cachedAgreements = byKey.get(`@cache_agreements_${uid}`) ?? null
+        const cachedPayments = byKey.get(`@cache_payments_${uid}`) ?? null
+        const cachedProfile = byKey.get(`@cache_lending_profile_${uid}`) ?? null
+        const rawLocal = byKey.get(APPEARANCE_STORAGE_KEY) ?? null
+
+        if (rawLocal) {
+          try {
+            storedLocalAppearance = normalizeAppearance(JSON.parse(rawLocal))
+          } catch {
+            // ignore
+          }
+        }
 
         if (cachedUserDoc) {
           const parsedCachedDoc = JSON.parse(cachedUserDoc) as UserDocument
@@ -585,100 +732,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       } catch (err) { }
 
-      let storedLocalAppearance: AppearanceSettings | undefined
-      try {
-        const rawLocal = await AsyncStorage.getItem(APPEARANCE_STORAGE_KEY)
-        if (rawLocal) storedLocalAppearance = normalizeAppearance(JSON.parse(rawLocal))
-      } catch {
-        // ignore
-      }
-
-      try {
-        const [userRes, catRes, txRes, agrRes, payRes, profRes] = await Promise.all([
-          supabase.from('users').select('*').eq('id', uid).single(),
-          supabase.from('categories').select('*').eq('user_id', uid).order('order', { ascending: true }),
-          supabase.from('transactions').select('*').eq('user_id', uid).order('date', { ascending: false }),
-          supabase.from('loan_agreements').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
-          supabase.from('loan_payments').select('*').eq('user_id', uid).order('payment_date', { ascending: false }),
-          supabase.from('lending_profiles').select('*').eq('user_id', uid).maybeSingle(),
-        ])
-
-        if (userRes.data) {
-          const remoteSettings = userRes.data.settings as UserSettings
-          const mergedAppearance = mergeAppearanceSafely(storedLocalAppearance, remoteSettings?.appearance)
-          const mergedSettings: UserSettings = {
-            ...remoteSettings,
-            appearance: mergedAppearance,
-          }
-          const doc = { createdAt: userRes.data.created_at, settings: mergedSettings }
-          setUserDoc(doc)
-          if (mergedAppearance) {
-            setLocalAppearance(mergedAppearance)
-            void AsyncStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(mergedAppearance))
-          }
-          void AsyncStorage.setItem(`@cache_userDoc_${uid}`, JSON.stringify(doc))
-        } else if (supabaseUser) {
-          try {
-            await ensureUserBootstrap(supabaseUser)
-            const { data: freshUser } = await supabase.from('users').select('*').eq('id', uid).single()
-            if (freshUser) {
-              const freshSettings = freshUser.settings as UserSettings
-              const mergedAppearance = mergeAppearanceSafely(storedLocalAppearance, freshSettings?.appearance)
-              const doc = {
-                createdAt: freshUser.created_at,
-                settings: { ...freshSettings, appearance: mergedAppearance },
-              }
-              setUserDoc(doc)
-              if (mergedAppearance) {
-                setLocalAppearance(mergedAppearance)
-                void AsyncStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(mergedAppearance))
-              }
-              void AsyncStorage.setItem(`@cache_userDoc_${uid}`, JSON.stringify(doc))
-            }
-          } catch (bErr) {
-            console.error('Failed to bootstrap user record:', bErr)
-          }
-        }
-
-        if (catRes.data) {
-          const cats = catRes.data.map(rowToCategory)
-          setCategories(cats)
-          void AsyncStorage.setItem(`@cache_categories_${uid}`, JSON.stringify(cats))
-        }
-
-        if (txRes.data) {
-          const txs = txRes.data.map(rowToTransaction)
-          setTransactions(txs)
-          void AsyncStorage.setItem(`@cache_transactions_${uid}`, JSON.stringify(txs))
-        }
-
-        const pendingQueue = await readSyncQueue(uid)
-
-        if (agrRes.data) {
-          const agrs = reconcileLoanAgreements(agrRes.data, cachedAgreementsLocal, pendingQueue)
-          setLoanAgreements(agrs)
-          void AsyncStorage.setItem(`@cache_agreements_${uid}`, JSON.stringify(agrs))
-        }
-
-        if (payRes.data) {
-          const pays = payRes.data.map(rowToLoanPayment)
-          setLoanPayments(pays)
-          void AsyncStorage.setItem(`@cache_payments_${uid}`, JSON.stringify(pays))
-        }
-
-        if (profRes.data) {
-          const prof = rowToLendingProfile(profRes.data)
-          setLendingProfile(prof)
-          void AsyncStorage.setItem(`@cache_lending_profile_${uid}`, JSON.stringify(prof))
-        }
-
-        if (pendingQueue.length > 0) {
-          void processSyncQueue(uid)
-        }
-      } catch (err) {
-        console.warn('Network fetch failed, using cache', err)
-      }
-
+      await fetchAndReconcileRemote(cachedAgreementsLocal, storedLocalAppearance)
       setDataReady(true)
     }
 
@@ -698,24 +752,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
               settings: { ...remoteSettings, appearance: mergedAppearance },
             }
             if (mergedAppearance) {
-              setLocalAppearance(mergedAppearance)
+              setIfChanged(setLocalAppearance, mergedAppearance)
               void AsyncStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(mergedAppearance))
             }
             void AsyncStorage.setItem(`@cache_userDoc_${uid}`, JSON.stringify(nextDoc))
-            return nextDoc
+            return JSON.stringify(prev) === JSON.stringify(nextDoc) ? prev : nextDoc
           })
         }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'categories', filter: `user_id=eq.${uid}` }, () => {
         if (!supabase) return
         void supabase.from('categories').select('*').eq('user_id', uid).order('order', { ascending: true }).then(({ data }) => {
-          if (data) setCategories(data.map(rowToCategory))
+          if (data) setIfChanged(setCategories, data.map(rowToCategory))
         })
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions', filter: `user_id=eq.${uid}` }, () => {
         if (!supabase) return
         void supabase.from('transactions').select('*').eq('user_id', uid).order('date', { ascending: false }).then(({ data }) => {
-          if (data) setTransactions(data.map(rowToTransaction))
+          if (data) setIfChanged(setTransactions, data.map(rowToTransaction))
         })
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'loan_agreements', filter: `user_id=eq.${uid}` }, () => {
@@ -728,7 +782,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             setLoanAgreements((prev) => {
               const reconciled = reconcileLoanAgreements(data, prev, pendingQueue)
               void AsyncStorage.setItem(`@cache_agreements_${uid}`, JSON.stringify(reconciled))
-              return reconciled
+              return JSON.stringify(prev) === JSON.stringify(reconciled) ? prev : reconciled
             })
           }
         })
@@ -736,7 +790,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'loan_payments', filter: `user_id=eq.${uid}` }, () => {
         if (!supabase) return
         void supabase.from('loan_payments').select('*').eq('user_id', uid).order('payment_date', { ascending: false }).then(({ data }) => {
-          if (data) setLoanPayments(data.map(rowToLoanPayment))
+          if (data) setIfChanged(setLoanPayments, data.map(rowToLoanPayment))
         })
       })
       .subscribe()
@@ -746,6 +800,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       void supabase?.removeChannel(channel)
       channelRef.current = null
+      refreshRemoteDataRef.current = null
     }
   }, [authReady, supabaseUser])
 
@@ -1405,12 +1460,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
         }
         const res = await processSyncQueue(currentAccount.id)
+        const refreshedOk = refreshRemoteDataRef.current
+          ? await refreshRemoteDataRef.current(currentAccount.id)
+          : true
         const [remainingCount, lastAt] = await Promise.all([
           getSyncQueueCount(currentAccount.id),
           getLastSyncedAt(currentAccount.id),
         ])
-        setSyncStatus({ isOnline: true, pendingCount: remainingCount, lastSyncedAt: lastAt })
-        if (remainingCount === 0) {
+        setSyncStatus({
+          isOnline: true,
+          pendingCount: remainingCount,
+          lastSyncedAt: lastAt,
+          isRefreshing: false,
+          lastRefreshError: refreshedOk ? undefined : 'Could not refresh cloud data',
+        })
+        if (remainingCount === 0 && refreshedOk) {
           return {
             ok: true,
             remaining: 0,

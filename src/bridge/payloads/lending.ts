@@ -9,10 +9,43 @@ import {
   calculateLendingSummary,
   formatCalendarDayDisplay,
   formatStatusBadge,
+  indexPaymentsByAgreement,
   isCasualAgreement,
   toNairobiCalendarDay,
 } from '../../lib/lendingFinance'
-import { formatCurrency } from '../../lib/finance'
+import {
+  formatCurrency,
+  formatShortMonthDay,
+  formatShortMonthDayYear,
+} from '../../lib/finance'
+
+let lendingDashboardCache: {
+  agreements: LoanAgreement[]
+  payments: LoanPayment[]
+  profile: LendingProfile | null | undefined
+  currency: string
+  hideSettledLoans: boolean
+  fullName: string
+  dayKey: string
+  result: Record<string, any>
+} | null = null
+
+let lendingAgreementsBaseCache: {
+  agreements: LoanAgreement[]
+  payments: LoanPayment[]
+  currency: string
+  dayKey: string
+  formattedAgreements: Array<Record<string, any>>
+  settledCount: number
+} | null = null
+
+let lendingAnalyticsCache: {
+  agreements: LoanAgreement[]
+  payments: LoanPayment[]
+  currency: string
+  dayKey: string
+  result: Record<string, any>
+} | null = null
 
 export function buildLendingDashboardPayload(
   account?: Account,
@@ -22,11 +55,30 @@ export function buildLendingDashboardPayload(
 ) {
   const currency = account?.settings.currency || 'KES'
   const hideSettledLoans = account?.settings.lending?.hideSettledLoans ?? false
+  const fullName = account?.settings.fullName || ''
+  const now = new Date()
+  const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
+
+  if (
+    lendingDashboardCache &&
+    lendingDashboardCache.agreements === agreements &&
+    lendingDashboardCache.payments === payments &&
+    lendingDashboardCache.profile === profile &&
+    lendingDashboardCache.currency === currency &&
+    lendingDashboardCache.hideSettledLoans === hideSettledLoans &&
+    lendingDashboardCache.fullName === fullName &&
+    lendingDashboardCache.dayKey === dayKey
+  ) {
+    return lendingDashboardCache.result
+  }
+
+  const paymentsByAgreement = indexPaymentsByAgreement(payments)
   const summary = calculateLendingSummary(agreements, payments)
 
   const mappedAll = agreements
     .map((agreement) => {
-      const balances = calculateAgreementBalances(agreement, payments)
+      const agrPayments = paymentsByAgreement.get(agreement.id) ?? []
+      const balances = calculateAgreementBalances(agreement, agrPayments, now)
       const isSettledRecord = Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled
       const badge = formatStatusBadge(balances.derivedStatus)
       const isCasual = isCasualAgreement(agreement)
@@ -40,7 +92,7 @@ export function buildLendingDashboardPayload(
         remainingFormatted: formatCurrency(balances.totalRemaining, currency),
         principalFormatted: formatCurrency(balances.principalAmount, currency),
         interestRateFormatted: agreement.interestRate ? `${agreement.interestRate}%` : null,
-        dueDateFormatted: agreement.dueDate ? new Date(agreement.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }) : 'No due date',
+        dueDateFormatted: agreement.dueDate ? formatShortMonthDay(new Date(agreement.dueDate)) : 'No due date',
         progress: balances.progressPercent,
         status: balances.derivedStatus,
         isSettled: isSettledRecord,
@@ -59,7 +111,7 @@ export function buildLendingDashboardPayload(
     ...visibleList.filter((a) => a.agreementCategory === 'formal').slice(0, 10),
   ]
 
-  return {
+  const result = {
     currency,
     hideSettledLoans,
     settledCount: summary.settledAgreementsCount,
@@ -95,6 +147,19 @@ export function buildLendingDashboardPayload(
       ...mappedAll.filter((a) => a.agreementCategory === 'formal').slice(0, 12),
     ],
   }
+
+  lendingDashboardCache = {
+    agreements,
+    payments,
+    profile,
+    currency,
+    hideSettledLoans,
+    fullName,
+    dayKey,
+    result,
+  }
+
+  return result
 }
 
 export function buildLendingAgreementsPayload(
@@ -108,50 +173,72 @@ export function buildLendingAgreementsPayload(
   const initialDirection = params?.direction === 'borrowed' ? 'borrowed' : 'lent'
   const initialCategory = params?.category || 'all'
   const initialFilter = params?.filter || 'all'
+  const now = new Date()
+  const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
 
-  const formattedAgreements = agreements.map((agreement) => {
-    const balances = calculateAgreementBalances(agreement, payments)
-    const badge = formatStatusBadge(balances.derivedStatus)
-    const isCasual = isCasualAgreement(agreement)
-    const isSettledRecord = Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled
-    return {
-      id: agreement.id,
-      reference: agreement.agreementReference,
-      direction: agreement.direction,
-      agreementCategory: isCasual ? 'casual' : 'formal',
-      relationship: agreement.relationship || (isCasual ? 'Friend' : null),
-      counterparty: agreement.counterpartyName,
-      counterpartyPhone: agreement.counterpartyPhone || '',
-      principalAmount: balances.principalAmount,
-      principalFormatted: formatCurrency(balances.principalAmount, currency),
-      remainingAmount: balances.totalRemaining,
-      remainingFormatted: formatCurrency(balances.totalRemaining, currency),
-      penaltyAmount: balances.penaltyAmount,
-      penaltyFormatted: formatCurrency(balances.penaltyAmount, currency),
-      remainingPenalty: balances.remainingPenalty,
-      remainingPenaltyFormatted: formatCurrency(balances.remainingPenalty, currency),
-      paidAmount: balances.totalPaid,
-      paidFormatted: formatCurrency(balances.totalPaid, currency),
-      dueDateFormatted: agreement.dueDate ? new Date(agreement.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No due date',
-      agreementDateFormatted: new Date(agreement.agreementDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }),
-      progress: balances.progressPercent,
-      status: balances.derivedStatus,
-      isSettled: isSettledRecord,
-      isArchived: Boolean(agreement.archivedAt),
-      statusLabel: badge.label,
-      statusBg: badge.bg,
-      statusText: badge.text,
+  if (
+    !lendingAgreementsBaseCache ||
+    lendingAgreementsBaseCache.agreements !== agreements ||
+    lendingAgreementsBaseCache.payments !== payments ||
+    lendingAgreementsBaseCache.currency !== currency ||
+    lendingAgreementsBaseCache.dayKey !== dayKey
+  ) {
+    const paymentsByAgreement = indexPaymentsByAgreement(payments)
+    let settledCount = 0
+    const formattedAgreements = agreements.map((agreement) => {
+      const agrPayments = paymentsByAgreement.get(agreement.id) ?? []
+      const balances = calculateAgreementBalances(agreement, agrPayments, now)
+      const badge = formatStatusBadge(balances.derivedStatus)
+      const isCasual = isCasualAgreement(agreement)
+      const isSettledRecord = Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled
+      if (isSettledRecord) settledCount++
+      return {
+        id: agreement.id,
+        reference: agreement.agreementReference,
+        direction: agreement.direction,
+        agreementCategory: isCasual ? 'casual' : 'formal',
+        relationship: agreement.relationship || (isCasual ? 'Friend' : null),
+        counterparty: agreement.counterpartyName,
+        counterpartyPhone: agreement.counterpartyPhone || '',
+        principalAmount: balances.principalAmount,
+        principalFormatted: formatCurrency(balances.principalAmount, currency),
+        remainingAmount: balances.totalRemaining,
+        remainingFormatted: formatCurrency(balances.totalRemaining, currency),
+        penaltyAmount: balances.penaltyAmount,
+        penaltyFormatted: formatCurrency(balances.penaltyAmount, currency),
+        remainingPenalty: balances.remainingPenalty,
+        remainingPenaltyFormatted: formatCurrency(balances.remainingPenalty, currency),
+        paidAmount: balances.totalPaid,
+        paidFormatted: formatCurrency(balances.totalPaid, currency),
+        dueDateFormatted: agreement.dueDate ? formatShortMonthDayYear(new Date(agreement.dueDate)) : 'No due date',
+        agreementDateFormatted: formatShortMonthDayYear(new Date(agreement.agreementDate)),
+        progress: balances.progressPercent,
+        status: balances.derivedStatus,
+        isSettled: isSettledRecord,
+        isArchived: Boolean(agreement.archivedAt),
+        statusLabel: badge.label,
+        statusBg: badge.bg,
+        statusText: badge.text,
+      }
+    })
+    lendingAgreementsBaseCache = {
+      agreements,
+      payments,
+      currency,
+      dayKey,
+      formattedAgreements,
+      settledCount,
     }
-  })
+  }
 
   return {
     currency,
     hideSettledLoans,
-    settledCount: formattedAgreements.filter((a) => a.isSettled).length,
+    settledCount: lendingAgreementsBaseCache.settledCount,
     initialDirection,
     initialCategory,
     initialFilter,
-    agreements: formattedAgreements,
+    agreements: lendingAgreementsBaseCache.formattedAgreements,
   }
 }
 
@@ -387,14 +474,126 @@ export function buildLendingAnalyticsPayload(
   payments: LoanPayment[] = []
 ) {
   const currency = account?.settings.currency || 'KES'
-  const summary = calculateLendingSummary(agreements, payments)
+  const now = new Date()
+  const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
 
-  return {
+  if (
+    lendingAnalyticsCache &&
+    lendingAnalyticsCache.agreements === agreements &&
+    lendingAnalyticsCache.payments === payments &&
+    lendingAnalyticsCache.currency === currency &&
+    lendingAnalyticsCache.dayKey === dayKey
+  ) {
+    return lendingAnalyticsCache.result
+  }
+
+  const summary = calculateLendingSummary(agreements, payments)
+  const netRaw = summary.totalLentRemaining - summary.totalBorrowedRemaining
+  const totalExposure = summary.totalLentRemaining + summary.totalBorrowedRemaining
+  const receivablesSharePct = totalExposure > 0
+    ? Math.round((summary.totalLentRemaining / totalExposure) * 100)
+    : 50
+  const payablesSharePct = totalExposure > 0 ? 100 - receivablesSharePct : 50
+
+  // Recovery & repayment fulfillment percentages
+  const agrById = new Map<string, LoanAgreement>()
+  for (let i = 0; i < agreements.length; i++) {
+    agrById.set(agreements[i].id, agreements[i])
+  }
+
+  let totalLentCollected = 0
+  let totalBorrowedRepaid = 0
+
+  // Build 6-month lending & repayment cash-flow series (fixed 6 buckets -> stable chart geometry)
+  const monthShortNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const buckets: Array<{
+    key: string
+    year: number
+    month: number
+    label: string
+    disbursedOrBorrowed: number
+    repaymentsFlow: number
+    repaymentsReceived: number
+    repaymentsMade: number
+  }> = []
+  const bucketByKey = new Map<string, (typeof buckets)[number]>()
+
+  for (let offset = 5; offset >= 0; offset--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - offset, 1)
+    const key = `${d.getFullYear()}-${d.getMonth()}`
+    const bucket = {
+      key,
+      year: d.getFullYear(),
+      month: d.getMonth(),
+      label: monthShortNames[d.getMonth()],
+      disbursedOrBorrowed: 0,
+      repaymentsFlow: 0,
+      repaymentsReceived: 0,
+      repaymentsMade: 0,
+    }
+    buckets.push(bucket)
+    bucketByKey.set(key, bucket)
+  }
+
+  for (let i = 0; i < agreements.length; i++) {
+    const agr = agreements[i]
+    const d = new Date(agr.agreementDate)
+    const b = bucketByKey.get(`${d.getFullYear()}-${d.getMonth()}`)
+    if (b) {
+      b.disbursedOrBorrowed += Number(agr.principalAmount) || 0
+    }
+  }
+
+  for (let i = 0; i < payments.length; i++) {
+    const pay = payments[i]
+    const agr = agrById.get(pay.agreementId)
+    const amt = Number(pay.amount) || 0
+    if (agr) {
+      if (agr.direction === 'lent') totalLentCollected += amt
+      else totalBorrowedRepaid += amt
+    }
+    const d = new Date(pay.paymentDate)
+    const b = bucketByKey.get(`${d.getFullYear()}-${d.getMonth()}`)
+    if (b) {
+      b.repaymentsFlow += amt
+      if (agr?.direction === 'lent') b.repaymentsReceived += amt
+      else b.repaymentsMade += amt
+    }
+  }
+
+  const lentCollectionPct = summary.totalLentPrincipal > 0
+    ? Math.min(100, Math.round((totalLentCollected / summary.totalLentPrincipal) * 100))
+    : 0
+  const borrowedRepaidPct = summary.totalBorrowedPrincipal > 0
+    ? Math.min(100, Math.round((totalBorrowedRepaid / summary.totalBorrowedPrincipal) * 100))
+    : 0
+
+  const maxMonthlyValue = Math.max(
+    1,
+    ...buckets.map((b) => Math.max(b.disbursedOrBorrowed, b.repaymentsFlow)),
+  )
+  const hasChartActivity = buckets.some((b) => b.disbursedOrBorrowed > 0 || b.repaymentsFlow > 0)
+
+  const result = {
     currency,
+    hasAgreements: agreements.length > 0,
+    totalAgreementsCount: agreements.length,
     lentRemaining: formatCurrency(summary.totalLentRemaining, currency),
+    lentRemainingRaw: summary.totalLentRemaining,
     lentPrincipal: formatCurrency(summary.totalLentPrincipal, currency),
+    lentCollected: formatCurrency(totalLentCollected, currency),
+    lentCollectionPct,
     borrowedRemaining: formatCurrency(summary.totalBorrowedRemaining, currency),
+    borrowedRemainingRaw: summary.totalBorrowedRemaining,
     borrowedPrincipal: formatCurrency(summary.totalBorrowedPrincipal, currency),
+    borrowedRepaid: formatCurrency(totalBorrowedRepaid, currency),
+    borrowedRepaidPct,
+    netPosition: `${netRaw < 0 ? '-' : netRaw > 0 ? '+' : ''}${formatCurrency(Math.abs(netRaw), currency)}`,
+    netPositionRaw: netRaw,
+    receivablesSharePct,
+    payablesSharePct,
+    receivedThisMonth: formatCurrency(summary.repaymentsReceivedThisMonth, currency),
+    repaidThisMonth: formatCurrency(summary.repaymentsMadeThisMonth, currency),
     interestReceived: formatCurrency(summary.interestReceivedTotal, currency),
     interestPaid: formatCurrency(summary.interestPaidTotal, currency),
     penaltiesReceived: formatCurrency(summary.penaltiesReceivedTotal, currency),
@@ -402,5 +601,35 @@ export function buildLendingAnalyticsPayload(
     activeCount: summary.activeAgreementsCount,
     settledCount: summary.settledAgreementsCount,
     overdueCount: summary.overdueCount,
+    casual: {
+      activeCount: summary.casual.activeCount,
+      lentRemaining: formatCurrency(summary.casual.lentRemaining, currency),
+      borrowedRemaining: formatCurrency(summary.casual.borrowedRemaining, currency),
+    },
+    formal: {
+      activeCount: summary.formal.activeCount,
+      lentRemaining: formatCurrency(summary.formal.lentRemaining, currency),
+      borrowedRemaining: formatCurrency(summary.formal.borrowedRemaining, currency),
+    },
+    hasChartActivity,
+    monthlySeries: buckets.map((b) => ({
+      label: b.label,
+      principalPct: Math.round((b.disbursedOrBorrowed / maxMonthlyValue) * 100),
+      repaymentPct: Math.round((b.repaymentsFlow / maxMonthlyValue) * 100),
+      principalFormatted: formatCurrency(b.disbursedOrBorrowed, currency),
+      repaymentFormatted: formatCurrency(b.repaymentsFlow, currency),
+      receivedFormatted: formatCurrency(b.repaymentsReceived, currency),
+      madeFormatted: formatCurrency(b.repaymentsMade, currency),
+    })),
   }
+
+  lendingAnalyticsCache = {
+    agreements,
+    payments,
+    currency,
+    dayKey,
+    result,
+  }
+
+  return result
 }

@@ -109,7 +109,7 @@ function renderCategories() {
           <div class="flex items-center gap-3 min-w-0 flex-1">
             \${canReorder ? '<button type="button" class="text-outline hover:text-on-background cursor-grab active:cursor-grabbing p-1 drag-handle shrink-0"><span class="material-symbols-outlined text-[20px]">drag_indicator</span></button>' : ''}
             <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background-color:\${escape(item.background)};color:\${escape(item.foreground)};">
-              <span class="material-symbols-outlined">\${escape(item.icon)}</span>
+              \${window.__xpRenderIcon ? window.__xpRenderIcon(item.icon, 20) : ('<span class="material-symbols-outlined">' + escape(item.icon) + '</span>')}
             </div>
             <div class="min-w-0 flex-1">
               <h3 class="text-[15px] font-bold text-on-surface truncate">\${escape(item.name)}</h3>

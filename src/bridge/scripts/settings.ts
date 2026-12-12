@@ -954,7 +954,7 @@ const renderCategoryBudgets = () => {
     return '<div class="bg-card p-4 space-y-3 cb-row-card cursor-pointer transition-transform active:scale-[0.99]" data-id="' + escHtml(cb.categoryId) + '">' +
         '<div class="flex items-center gap-3">' +
           '<div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background-color: ' + escHtml(category.color || '#6366f1') + '22; color: ' + escHtml(category.color || '#6366f1') + ';">' +
-            '<span class="material-symbols-outlined text-[20px]">' + escHtml(category.icon || 'category') + '</span>' +
+            (window.__xpRenderIcon ? window.__xpRenderIcon(category.icon, 20) : ('<span class="material-symbols-outlined text-[20px]">' + escHtml(category.icon || 'category') + '</span>')) +
           '</div>' +
           '<div class="flex-1 min-w-0">' +
             '<div class="flex items-center justify-between gap-2">' +
@@ -1681,7 +1681,7 @@ const renderCategoryPicker = () => {
     return '<button type="button" class="category-item relative flex flex-col items-center gap-1.5 p-2.5 rounded-2xl transition-all active:scale-95" style="' + borderStyle + '" data-id="' + escHtml(c.id) + '">' +
       (hasBudget ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full" style="background: var(--action-primary);"></span>' : '') +
       '<div class="w-10 h-10 rounded-xl flex items-center justify-center pointer-events-none" style="background-color: ' + escHtml(c.color || '#6366f1') + '22; color: ' + escHtml(c.color || '#6366f1') + ';">' +
-        '<span class="material-symbols-outlined text-[20px]">' + escHtml(c.icon || 'category') + '</span>' +
+        (window.__xpRenderIcon ? window.__xpRenderIcon(c.icon, 20) : ('<span class="material-symbols-outlined text-[20px]">' + escHtml(c.icon || 'category') + '</span>')) +
       '</div>' +
       '<span class="text-[11px] font-semibold truncate w-full text-center pointer-events-none" style="color: var(--text-primary);">' + escHtml(c.name) + '</span>' +
     '</button>';

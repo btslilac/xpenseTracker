@@ -9,8 +9,13 @@ const isEdit = !!data.category;
 let currentType = isEdit
   ? (data.category.type === 'income' ? 'income' : 'expense')
   : (data.routeParams?.defaultType === 'income' ? 'income' : 'expense');
-let selectedIcon = isEdit ? data.category.icon : (currentType === 'income' ? 'payments' : 'restaurant');
-let selectedColor = isEdit ? data.category.color : (currentType === 'income' ? '#1b6d24' : '#ba1a1a');
+const resolveIconId = (raw) => window.__xpResolveIconId ? window.__xpResolveIconId(raw) : (raw || 'expense.food.restaurants');
+let selectedIcon = isEdit
+  ? resolveIconId(data.category.icon)
+  : (currentType === 'income' ? 'income.employment.salary' : 'expense.food.restaurants');
+let selectedColor = isEdit ? data.category.color : (currentType === 'income' ? '#2E7D32' : '#E65100');
+let activeIconGroup = 'all';
+let iconSearchQuery = '';
 
 const showError = (message) => {
   const nameInput = document.getElementById('name-input');
@@ -30,8 +35,17 @@ const showError = (message) => {
 const submitButton = [...document.querySelectorAll('button')].find(btn => ['Create Category', 'Update Category'].includes(window.__stitchText(btn)));
 const nameInput = document.getElementById('name-input');
 const typeButtons = [...document.querySelectorAll('button')].filter(btn => ['Expense', 'Income'].includes(window.__stitchText(btn)));
-const iconButtons = document.querySelectorAll('button[data-icon]');
 const colorButtons = document.querySelectorAll('button[data-color]');
+const iconPreviewBox = document.getElementById('selected-icon-preview-box');
+const iconPreviewLabel = document.getElementById('selected-icon-preview-label');
+const iconCountBadge = document.getElementById('icon-count-badge');
+const iconSearchInput = document.getElementById('icon-search-input');
+const iconSearchClear = document.getElementById('icon-search-clear');
+const iconGroupChips = document.getElementById('icon-group-chips');
+const iconPickerGrid = document.getElementById('icon-picker-grid');
+const iconPickerEmpty = document.getElementById('icon-picker-empty');
+const catalog = window.__xpIconCatalog || { groups: [], items: [] };
+const escapeHtml = window.__stitchEscape || ((v) => String(v == null ? '' : v));
 
 const syncTypeButtons = () => {
   typeButtons.forEach(btn => {
@@ -52,21 +66,74 @@ const syncTypeButtons = () => {
   });
 };
 
+const syncIconPreview = () => {
+  const entry = (catalog.items || []).find((it) => it.id === selectedIcon);
+  if (iconPreviewBox) {
+    iconPreviewBox.innerHTML = window.__xpRenderIcon ? window.__xpRenderIcon(selectedIcon, 22) : '';
+    iconPreviewBox.style.backgroundColor = selectedColor + '22';
+    iconPreviewBox.style.color = selectedColor;
+    iconPreviewBox.style.borderColor = selectedColor + '55';
+  }
+  if (iconPreviewLabel) {
+    iconPreviewLabel.textContent = entry ? entry.label : 'Custom Icon';
+  }
+};
+
+const renderIconGroupChips = () => {
+  if (!iconGroupChips) return;
+  const groups = [{ id: 'all', label: 'All' }].concat(catalog.groups || []);
+  iconGroupChips.innerHTML = groups.map((g) => {
+    const active = g.id === activeIconGroup;
+    return '<button type="button" data-icon-group="' + escapeHtml(g.id) + '" class="no-min-touch shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95" style="' +
+      (active
+        ? 'background: var(--action-primary); color: var(--action-primary-text);'
+        : 'background: var(--surface-container); color: var(--text-secondary);') +
+      '">' + escapeHtml(g.label) + '</button>';
+  }).join('');
+  iconGroupChips.querySelectorAll('[data-icon-group]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeIconGroup = btn.getAttribute('data-icon-group') || 'all';
+      renderIconGroupChips();
+      syncIconSelection();
+    });
+  });
+};
+
 const syncIconSelection = () => {
-  iconButtons.forEach(btn => {
-    const icon = btn.getAttribute('data-icon');
-    const isActive = icon === selectedIcon;
-    const span = btn.querySelector('.material-symbols-outlined');
-    
-    if (isActive) {
-      btn.className = 'aspect-square rounded-lg flex items-center justify-center bg-primary-fixed text-on-primary-fixed ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest transition-all shadow-sm';
-      if (span) span.style.fontVariationSettings = '"FILL" 1';
-      btn.style.borderColor = selectedColor;
-    } else {
-      btn.className = 'aspect-square rounded-lg flex items-center justify-center bg-surface-container-low text-on-surface hover:bg-surface-container transition-all';
-      if (span) span.style.fontVariationSettings = '"FILL" 0';
-      btn.style.borderColor = 'transparent';
-    }
+  syncIconPreview();
+  if (!iconPickerGrid) return;
+  const q = iconSearchQuery.trim().toLowerCase();
+  const filtered = (catalog.items || []).filter((item) => {
+    const matchesGroup = activeIconGroup === 'all' || item.group === activeIconGroup;
+    if (!matchesGroup) return false;
+    if (!q) return true;
+    return (item.label + ' ' + item.keywords + ' ' + item.id).toLowerCase().includes(q);
+  });
+
+  if (iconCountBadge) {
+    iconCountBadge.textContent = filtered.length + ' ' + (filtered.length === 1 ? 'icon' : 'icons');
+  }
+  if (iconPickerEmpty) {
+    iconPickerEmpty.classList.toggle('hidden', filtered.length > 0);
+  }
+  iconPickerGrid.classList.toggle('hidden', filtered.length === 0);
+
+  iconPickerGrid.innerHTML = filtered.map((item) => {
+    const isActive = item.id === selectedIcon;
+    const style = isActive
+      ? 'background-color: ' + selectedColor + '26; color: ' + selectedColor + '; border: 1.5px solid ' + selectedColor + ';'
+      : 'background-color: var(--surface-container-low); color: var(--text-primary); border: 1px solid var(--border-subtle);';
+    return '<button type="button" data-icon="' + escapeHtml(item.id) + '" title="' + escapeHtml(item.label) + '" aria-label="' + escapeHtml(item.label) + '" aria-pressed="' + String(isActive) + '" class="no-min-touch flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl transition-all active:scale-95" style="' + style + '">' +
+      (window.__xpRenderIcon ? window.__xpRenderIcon(item.id, 20) : '') +
+      '<span class="text-[9px] font-semibold truncate max-w-full leading-tight" style="color: var(--text-secondary);">' + escapeHtml(item.label.split(' ')[0]) + '</span>' +
+    '</button>';
+  }).join('');
+
+  iconPickerGrid.querySelectorAll('button[data-icon]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedIcon = btn.getAttribute('data-icon') || selectedIcon;
+      syncIconSelection();
+    });
   });
 };
 
@@ -92,15 +159,37 @@ typeButtons.forEach(btn => {
   btn.addEventListener('click', () => {
     currentType = window.__stitchText(btn).toLowerCase();
     syncTypeButtons();
+    if (currentType === 'income' && activeIconGroup === 'all') {
+      activeIconGroup = 'income';
+      renderIconGroupChips();
+      syncIconSelection();
+    } else if (currentType === 'expense' && activeIconGroup === 'income') {
+      activeIconGroup = 'all';
+      renderIconGroupChips();
+      syncIconSelection();
+    }
   });
 });
 
-iconButtons.forEach(btn => {
-  btn.addEventListener('click', () => {
-    selectedIcon = btn.getAttribute('data-icon') || selectedIcon;
+if (iconSearchInput) {
+  iconSearchInput.addEventListener('input', (e) => {
+    iconSearchQuery = e.target.value || '';
+    if (iconSearchClear) iconSearchClear.classList.toggle('hidden', !iconSearchQuery.trim());
     syncIconSelection();
   });
-});
+}
+
+if (iconSearchClear && iconSearchInput) {
+  iconSearchClear.addEventListener('click', () => {
+    iconSearchQuery = '';
+    iconSearchInput.value = '';
+    iconSearchClear.classList.add('hidden');
+    syncIconSelection();
+    iconSearchInput.focus();
+  });
+}
+
+renderIconGroupChips();
 
 colorButtons.forEach(btn => {
   btn.addEventListener('click', () => {
@@ -291,7 +380,7 @@ const renderCategories=()=>{
     return \`
       <button type="button" class="\${tileClasses}" style="\${tileStyle}" data-category-name="\${escape(item.name)}" aria-pressed="\${selected}">
         <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors" style="\${iconWrapStyle}">
-          <span class="material-symbols-outlined text-[19px] leading-none" style="\${iconFill}">\${escape(item.icon)}</span>
+          \${window.__xpRenderIcon ? window.__xpRenderIcon(item.icon, 20) : ('<span class="material-symbols-outlined text-[19px] leading-none" style="' + iconFill + '">' + escape(item.icon) + '</span>')}
         </span>
         <span class="w-full text-center text-[11px] font-semibold leading-tight text-on-surface line-clamp-2 break-words">\${escape(item.name)}</span>
       </button>\`;

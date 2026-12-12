@@ -2,6 +2,7 @@ import {
   buildCategoryBreakdownForTransactions,
   findCategory,
   formatCurrency,
+  formatShortMonthDay,
   getAccountSummary,
   getCurrentMonthTransactions,
   getCurrentWeekTransactions,
@@ -13,10 +14,11 @@ import {
   calculateAgreementBalances,
   calculateLendingSummary,
   formatStatusBadge,
+  indexPaymentsByAgreement,
   isCasualAgreement,
 } from '../../lib/lendingFinance'
 import { DEFAULT_COMIC_AVATAR } from '../../lib/avatars'
-import type { Account } from '../../types'
+import type { Account, LoanAgreement, LoanPayment } from '../../types'
 import type { LendingPayloadContext } from '../routeConfig'
 
 function splitGraphemes(text: string): string[] {
@@ -66,6 +68,14 @@ export function extractFirstName(fullName?: string | null): string {
   return result
 }
 
+let dashboardCache: {
+  account: Account
+  agreements: LoanAgreement[]
+  payments: LoanPayment[]
+  dayKey: string
+  basePayload: Record<string, any>
+} | null = null
+
 export function buildDashboardPayload(
   account?: Account,
   params?: Record<string, string>,
@@ -75,22 +85,43 @@ export function buildDashboardPayload(
     return {}
   }
 
+  const now = new Date()
+  const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
+  const lendingAgreements = lending?.agreements || []
+  const lendingPayments = lending?.payments || []
+
+  const requestedWorkspace = params?.workspace || 'expenses'
+
+  if (
+    dashboardCache &&
+    dashboardCache.account === account &&
+    dashboardCache.agreements === lendingAgreements &&
+    dashboardCache.payments === lendingPayments &&
+    dashboardCache.dayKey === dayKey
+  ) {
+    if (dashboardCache.basePayload.preferredWorkspace === requestedWorkspace) {
+      return dashboardCache.basePayload
+    }
+    return {
+      ...dashboardCache.basePayload,
+      preferredWorkspace: requestedWorkspace,
+    }
+  }
+
   const summary = getAccountSummary(account)
   const currency = account.settings.currency || 'KES'
-  const now = new Date()
   const previousMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-  const previousMonthExpense = account.transactions
-    .filter((transaction) => {
-      if (transaction.type !== 'expense') {
-        return false
-      }
-      const date = new Date(transaction.date)
-      return (
-        date.getMonth() === previousMonthDate.getMonth() &&
-        date.getFullYear() === previousMonthDate.getFullYear()
-      )
-    })
-    .reduce((sum, transaction) => sum + transaction.amount, 0)
+  const prevM = previousMonthDate.getMonth()
+  const prevY = previousMonthDate.getFullYear()
+  let previousMonthExpense = 0
+  for (let i = 0; i < account.transactions.length; i++) {
+    const transaction = account.transactions[i]
+    if (transaction.type !== 'expense') continue
+    const date = new Date(transaction.date)
+    if (date.getMonth() === prevM && date.getFullYear() === prevY) {
+      previousMonthExpense += transaction.amount
+    }
+  }
   const expenseDeltaPercent = previousMonthExpense > 0
     ? Math.round(((summary.expenses - previousMonthExpense) / previousMonthExpense) * 100)
     : null
@@ -106,7 +137,7 @@ export function buildDashboardPayload(
 
     return {
       title: transaction.note || category?.name || 'Transaction',
-      subtitle: `${category?.name ?? 'Uncategorized'} • ${new Date(transaction.date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric' })}`,
+      subtitle: `${category?.name ?? 'Uncategorized'} • ${formatShortMonthDay(new Date(transaction.date))}`,
       amount: `${transaction.type === 'expense' ? '-' : '+'}${formatCurrency(transaction.amount, currency)}`,
       kind: transaction.type,
       icon: appearance.icon,
@@ -123,16 +154,48 @@ export function buildDashboardPayload(
   const firstName = extractFirstName(account.settings.fullName)
   const greeting = firstName ? `Welcome, ${firstName}!` : 'Welcome!'
 
-  const lendingAgreements = lending?.agreements || []
-  const lendingPayments = lending?.payments || []
   const hideSettledLoans = account.settings.lending?.hideSettledLoans ?? false
+  const paymentsByAgreement = indexPaymentsByAgreement(lendingPayments)
   const lendingSummary = calculateLendingSummary(lendingAgreements, lendingPayments)
+
+  // Single O(A + P) pass computes both mappedAgreements and upcomingRepayments without recalculating balances
+  const upcomingWindowEnd = now.getTime() + 7 * 24 * 60 * 60 * 1000
+  const upcomingRepayments: Array<{
+    id: string
+    counterparty: string
+    direction: 'lent' | 'borrowed'
+    remainingFormatted: string
+    dueLabel: string
+    isOverdue: boolean
+  }> = []
+
   const mappedAgreements = lendingAgreements
     .map((agreement) => {
-      const balances = calculateAgreementBalances(agreement, lendingPayments)
+      const agrPayments = paymentsByAgreement.get(agreement.id) ?? []
+      const balances = calculateAgreementBalances(agreement, agrPayments, now)
       const isSettledRecord = Boolean(agreement.archivedAt) || agreement.status === 'settled' || balances.isSettled
       const badge = formatStatusBadge(balances.derivedStatus)
       const casual = isCasualAgreement(agreement)
+      const dueDateObj = agreement.dueDate ? new Date(agreement.dueDate) : null
+      const dueFormatted = dueDateObj ? formatShortMonthDay(dueDateObj) : 'No due date'
+
+      if (
+        upcomingRepayments.length < 3 &&
+        !isSettledRecord &&
+        balances.totalRemaining > 0 &&
+        dueDateObj &&
+        dueDateObj.getTime() <= upcomingWindowEnd
+      ) {
+        upcomingRepayments.push({
+          id: agreement.id,
+          counterparty: agreement.counterpartyName,
+          direction: agreement.direction,
+          remainingFormatted: formatCurrency(balances.totalRemaining, currency),
+          dueLabel: dueFormatted,
+          isOverdue: balances.isOverdue,
+        })
+      }
+
       return {
         id: agreement.id,
         reference: agreement.agreementReference,
@@ -141,9 +204,7 @@ export function buildDashboardPayload(
         relationship: agreement.relationship || (casual ? 'Friend' : null),
         counterparty: agreement.counterpartyName,
         remainingFormatted: formatCurrency(balances.totalRemaining, currency),
-        dueDateFormatted: agreement.dueDate
-          ? new Date(agreement.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
-          : 'No due date',
+        dueDateFormatted: dueFormatted,
         isSettled: isSettledRecord,
         statusLabel: badge.label,
         statusBg: badge.bg,
@@ -167,25 +228,6 @@ export function buildDashboardPayload(
     : null
 
   const topCat = breakdown[0]
-  const upcomingWindowEnd = now.getTime() + 7 * 24 * 60 * 60 * 1000
-  const upcomingRepayments = lendingAgreements
-    .map((agr) => {
-      if (agr.archivedAt || agr.status === 'settled' || !agr.dueDate) return null
-      const bal = calculateAgreementBalances(agr, lendingPayments, now)
-      if (bal.isSettled || bal.totalRemaining <= 0) return null
-      const dueMs = new Date(agr.dueDate).getTime()
-      if (dueMs > upcomingWindowEnd) return null
-      return {
-        id: agr.id,
-        counterparty: agr.counterpartyName,
-        direction: agr.direction,
-        remainingFormatted: formatCurrency(bal.totalRemaining, currency),
-        dueLabel: new Date(agr.dueDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }),
-        isOverdue: bal.isOverdue,
-      }
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item))
-    .slice(0, 3)
 
   const savingsGoal = Math.max(0, Number(account.settings.savingsGoal) || 0)
   const netSavedThisMonth = Math.max(0, summary.balance)
@@ -225,7 +267,7 @@ export function buildDashboardPayload(
     recentActivityTimestamps,
   }
 
-  return {
+  const basePayload = {
     greeting,
     firstName,
     userName: account.settings.fullName || 'User',
@@ -303,4 +345,14 @@ export function buildDashboardPayload(
     recentTransactions,
     ethicalOverview,
   }
+
+  dashboardCache = {
+    account,
+    agreements: lendingAgreements,
+    payments: lendingPayments,
+    dayKey,
+    basePayload,
+  }
+
+  return basePayload
 }

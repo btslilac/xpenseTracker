@@ -3,7 +3,7 @@ export const notifications = `<!DOCTYPE html>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>XpenseTracker - Notification Settings</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script src="https://cdn.tailwindcss.com?plugins=container-queries"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
 <script id="tailwind-config">
@@ -78,6 +78,61 @@ export const notifications = `<!DOCTYPE html>
     }
   }
 </script>
+<style>
+  .xp-toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .xp-toggle input[type="checkbox"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .xp-toggle .xp-toggle-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--surface-container-high, #cbd5e1);
+    border: 1.5px solid var(--outline-variant, #94a3b8);
+    transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease;
+    pointer-events: none;
+  }
+  .xp-toggle .xp-toggle-thumb {
+    position: absolute;
+    left: 3px;
+    top: 50%;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.28);
+    transform: translate3d(0, -50%, 0);
+    transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+    pointer-events: none;
+  }
+  .xp-toggle input[type="checkbox"]:checked + .xp-toggle-track {
+    background: var(--action-primary, #4f46e5) !important;
+    border-color: var(--action-primary, #4f46e5) !important;
+  }
+  .xp-toggle input[type="checkbox"]:checked ~ .xp-toggle-thumb {
+    transform: translate3d(20px, -50%, 0) !important;
+  }
+  .xp-toggle input[type="checkbox"]:focus-visible + .xp-toggle-track {
+    outline: 2px solid var(--action-primary, #4f46e5);
+    outline-offset: 2px;
+  }
+</style>
 </head>
 <body class="bg-background text-on-background min-h-screen pb-24">
 <header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md fixed top-0 w-full z-50 border-b border-gray-200 dark:border-gray-800 shadow-sm flex items-center px-5 h-16">
@@ -131,10 +186,10 @@ export const notifications = `<!DOCTYPE html>
             <p class="text-xs leading-5 text-on-surface-variant">Notify when monthly or category expenses exceed 80% or 100% of limit.</p>
           </div>
         </div>
-        <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle1">
-          <input class="peer sr-only" id="toggle1" type="checkbox"/>
-          <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
-          <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+        <label class="xp-toggle" for="toggle1">
+          <input id="toggle1" type="checkbox"/>
+          <span class="xp-toggle-track"></span>
+          <span class="xp-toggle-thumb"></span>
         </label>
       </div>
 
@@ -148,10 +203,10 @@ export const notifications = `<!DOCTYPE html>
             <p class="text-xs leading-5 text-on-surface-variant">Optional weekly summary of your cashflow and top spending categories.</p>
           </div>
         </div>
-        <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle2">
-          <input class="peer sr-only" id="toggle2" type="checkbox"/>
-          <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
-          <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+        <label class="xp-toggle" for="toggle2">
+          <input id="toggle2" type="checkbox"/>
+          <span class="xp-toggle-track"></span>
+          <span class="xp-toggle-thumb"></span>
         </label>
       </div>
 
@@ -165,10 +220,10 @@ export const notifications = `<!DOCTYPE html>
             <p class="text-xs leading-5 text-on-surface-variant">Optional end-of-month recap comparing income, expenses, and savings progress.</p>
           </div>
         </div>
-        <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle-monthly-summary">
-          <input class="peer sr-only" id="toggle-monthly-summary" type="checkbox"/>
-          <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
-          <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+        <label class="xp-toggle" for="toggle-monthly-summary">
+          <input id="toggle-monthly-summary" type="checkbox"/>
+          <span class="xp-toggle-track"></span>
+          <span class="xp-toggle-thumb"></span>
         </label>
       </div>
     </div>
@@ -187,10 +242,10 @@ export const notifications = `<!DOCTYPE html>
           <p class="text-xs leading-5 text-on-surface-variant">Remind before Casual &amp; Formal due dates and flag overdue repayments.</p>
         </div>
       </div>
-      <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle3">
-        <input class="peer sr-only" id="toggle3" type="checkbox"/>
-        <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
-        <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+      <label class="xp-toggle" for="toggle3">
+        <input id="toggle3" type="checkbox"/>
+        <span class="xp-toggle-track"></span>
+        <span class="xp-toggle-thumb"></span>
       </label>
     </div>
   </section>
@@ -222,10 +277,10 @@ export const notifications = `<!DOCTYPE html>
               <p class="text-xs leading-5 text-on-surface-variant">Pause optional alerts during rest hours so reminders never disturb you.</p>
             </div>
           </div>
-          <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle-quiet-hours">
-            <input class="peer sr-only" id="toggle-quiet-hours" type="checkbox"/>
-            <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
-            <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+          <label class="xp-toggle" for="toggle-quiet-hours">
+            <input id="toggle-quiet-hours" type="checkbox"/>
+            <span class="xp-toggle-track"></span>
+            <span class="xp-toggle-thumb"></span>
           </label>
         </div>
         <div id="quiet-hours-range" class="hidden grid grid-cols-2 gap-3 pl-1">
@@ -266,10 +321,10 @@ export const notifications = `<!DOCTYPE html>
             <p class="text-xs leading-5 text-on-surface-variant">Parse incoming &amp; outgoing mobile-money/bank SMS locally on your device. Raw SMS inbox text is never uploaded or shared with third parties.</p>
           </div>
         </div>
-        <label class="relative flex h-7 w-12 shrink-0 cursor-pointer items-center" for="toggle-sms-detection">
-          <input class="peer sr-only" id="toggle-sms-detection" type="checkbox"/>
-          <span class="xp-switch-track absolute inset-0 rounded-full border border-outline-variant bg-surface-container-high transition-colors duration-200 peer-checked:border-primary peer-checked:bg-primary"></span>
-          <span class="xp-switch-thumb pointer-events-none absolute left-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5"></span>
+        <label class="xp-toggle" for="toggle-sms-detection">
+          <input id="toggle-sms-detection" type="checkbox"/>
+          <span class="xp-toggle-track"></span>
+          <span class="xp-toggle-thumb"></span>
         </label>
       </div>
       <div class="pt-3 border-t border-outline-variant/30 flex items-center justify-between gap-3">

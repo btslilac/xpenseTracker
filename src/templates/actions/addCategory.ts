@@ -124,84 +124,32 @@ export const addCategory = `<!DOCTYPE html>
             </div>
         </section>
 
-        <section class="bg-surface-container-lowest rounded-xl shadow-sm p-card-padding flex flex-col gap-gutter">
-            <label class="font-label-sm text-label-sm text-on-surface-variant ml-1">Select Icon</label>
-            <div class="grid grid-cols-5 md:grid-cols-10 gap-3">
-                <button data-icon="restaurant" class="aspect-square rounded-lg flex items-center justify-center transition-all shadow-sm">
-                    <span class="material-symbols-outlined">restaurant</span>
+        <section class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm p-card-padding border border-outline-variant/40 flex flex-col gap-3.5">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="selected-icon-preview-box" class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border transition-all" style="background-color: var(--primary-container); color: var(--on-primary-container); border-color: var(--border-subtle);"></div>
+                    <div class="min-w-0">
+                        <label class="font-label-sm text-xs font-bold uppercase tracking-wider text-on-surface-variant block">Select Icon</label>
+                        <p id="selected-icon-preview-label" class="text-sm font-bold text-on-surface truncate">Restaurants &amp; Dining</p>
+                    </div>
+                </div>
+                <span id="icon-count-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--surface-container); color: var(--text-secondary);">100+ icons</span>
+            </div>
+
+            <div class="relative">
+                <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant pointer-events-none">search</span>
+                <input id="icon-search-input" type="search" placeholder="Search icons (e.g. groceries, fuel, salary, rent…)" class="w-full h-11 rounded-xl border border-outline-variant/60 bg-surface-container-low pl-10 pr-9 text-xs font-medium text-on-surface outline-none focus:border-primary" autocomplete="off"/>
+                <button id="icon-search-clear" type="button" aria-label="Clear icon search" class="hidden no-min-touch absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
+                    <span class="material-symbols-outlined text-[16px]">close</span>
                 </button>
-                <button data-icon="directions_car" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">directions_car</span>
-                </button>
-                <button data-icon="shopping_bag" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">shopping_bag</span>
-                </button>
-                <button data-icon="flight" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">flight</span>
-                </button>
-                <button data-icon="home" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">home</span>
-                </button>
-                <button data-icon="local_hospital" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">local_hospital</span>
-                </button>
-                <button data-icon="school" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">school</span>
-                </button>
-                <button data-icon="pets" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">pets</span>
-                </button>
-                <button data-icon="receipt_long" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">receipt_long</span>
-                </button>
-                <button data-icon="stadia_controller" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">stadia_controller</span>
-                </button>
-                <button data-icon="payments" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">payments</span>
-                </button>
-                <button data-icon="savings" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">savings</span>
-                </button>
-                <button data-icon="account_balance" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">account_balance</span>
-                </button>
-                <button data-icon="work" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">work</span>
-                </button>
-                <button data-icon="fitness_center" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">fitness_center</span>
-                </button>
-                <button data-icon="shopping_cart" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">shopping_cart</span>
-                </button>
-                <button data-icon="movie" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">movie</span>
-                </button>
-                <button data-icon="celebration" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">celebration</span>
-                </button>
-                <button data-icon="redeem" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">redeem</span>
-                </button>
-                <button data-icon="wifi" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">wifi</span>
-                </button>
-                <button data-icon="bolt" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">bolt</span>
-                </button>
-                <button data-icon="water_drop" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">water_drop</span>
-                </button>
-                <button data-icon="stroller" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">stroller</span>
-                </button>
-                <button data-icon="shield" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">shield</span>
-                </button>
-                <button data-icon="volunteer_activism" class="aspect-square rounded-lg flex items-center justify-center transition-all">
-                    <span class="material-symbols-outlined">volunteer_activism</span>
-                </button>
+            </div>
+
+            <div id="icon-group-chips" class="flex items-center gap-1.5 overflow-x-auto pb-1 hide-scrollbar" data-no-page-swipe="true"></div>
+
+            <div id="icon-picker-grid" class="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-[296px] overflow-y-auto pr-0.5"></div>
+            <div id="icon-picker-empty" class="hidden py-6 px-4 rounded-xl border border-dashed border-outline-variant text-center">
+                <p class="text-xs font-bold text-on-surface">No matching icons found</p>
+                <p class="text-[11px] text-on-surface-variant mt-1">Try a broader keyword like food, car, bill, health, or salary.</p>
             </div>
         </section>
 

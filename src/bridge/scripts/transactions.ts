@@ -33,6 +33,22 @@ let categoryFilter = 'All'; // 'All' | categoryId
 let selectedDate = null; // YYYY-MM-DD
 let visibleCount = PAGE_SIZE;
 
+try {
+  const paramFilter = data.routeParams && data.routeParams.filter;
+  if (paramFilter === 'Expenses' || paramFilter === 'Income' || paramFilter === 'All') {
+    typeFilter = paramFilter;
+  } else {
+    const savedType = sessionStorage.getItem('xpense:txTypeFilter');
+    if (savedType === 'Expenses' || savedType === 'Income' || savedType === 'All') {
+      typeFilter = savedType;
+    }
+  }
+  const savedCat = sessionStorage.getItem('xpense:txCatFilter');
+  if (savedCat && savedCat !== 'All' && Array.isArray(data.categories) && data.categories.some((c) => c.id === savedCat)) {
+    categoryFilter = savedCat;
+  }
+} catch (e) {}
+
 const typeTabButtons = [...document.querySelectorAll('.tx-type-tab')];
 const searchInput = document.getElementById('tx-search-input') || document.querySelector('input[type="text"]');
 const clearSearchBtn = document.getElementById('clear-search-btn');
@@ -159,6 +175,7 @@ const renderChips = () => {
 
 window.setCategoryFilter = (catId) => {
   categoryFilter = catId || 'All';
+  try { sessionStorage.setItem('xpense:txCatFilter', categoryFilter); } catch (e) {}
   visibleCount = PAGE_SIZE;
   renderChips();
   render();
@@ -167,6 +184,10 @@ window.setCategoryFilter = (catId) => {
 window.clearAllFilters = () => {
   typeFilter = 'All';
   categoryFilter = 'All';
+  try {
+    sessionStorage.removeItem('xpense:txTypeFilter');
+    sessionStorage.removeItem('xpense:txCatFilter');
+  } catch (e) {}
   search = '';
   selectedDate = null;
   visibleCount = PAGE_SIZE;
@@ -218,7 +239,7 @@ const rowHtml = (item) => {
       <div class="swipe-row theme-card relative bg-surface-container-lowest rounded-2xl px-3.5 py-3 shadow-sm flex items-center justify-between gap-3 z-10 border border-outline-variant/60" data-id="\${escape(item.id)}" style="transform: translateX(0px); touch-action: pan-y;">
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border" style="background-color:\${pal.bg};color:\${pal.fg};border-color:\${pal.fg}26;">
-            <span class="material-symbols-outlined text-[20px]">\${escape(item.icon)}</span>
+            \${window.__xpRenderIcon ? window.__xpRenderIcon(item.icon, 20) : ('<span class="material-symbols-outlined text-[20px]">' + escape(item.icon) + '</span>')}
           </div>
           <div class="min-w-0">
             <h3 class="text-sm font-bold text-on-surface truncate leading-snug">\${escape(item.title)}</h3>
@@ -370,6 +391,7 @@ const render = () => {
 typeTabButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     typeFilter = btn.getAttribute('data-type-filter') || 'All';
+    try { sessionStorage.setItem('xpense:txTypeFilter', typeFilter); } catch (e) {}
     visibleCount = PAGE_SIZE;
     syncTypeTabs();
     renderChips();

@@ -187,7 +187,7 @@ export const profile = `<!DOCTYPE html>
       <img id="profile-avatar"
         alt="User Avatar"
         class="w-full h-full rounded-full object-cover ring-4 ring-[var(--primary-container)] shadow-md"
-        src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&accessories=shades&top=shortHair"/>
+        src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
       <button aria-label="Edit Photo" id="btn-edit-photo"
         class="no-min-touch absolute bottom-0 right-0 w-7 h-7 rounded-full flex items-center justify-center shadow-md active:scale-90 transition-transform bg-[var(--action-primary)] text-[var(--action-primary-text)]"
         style="z-index:10;">

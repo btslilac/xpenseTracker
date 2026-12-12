@@ -634,7 +634,10 @@ export const dashboard = `<!DOCTYPE html>
                     </div>
                     <button type="button" onclick="switchRoute('analytics')" class="text-[11px] font-bold uppercase tracking-[0.12em] bg-[var(--primary-container)] text-[var(--on-primary-container)] px-3 py-1 rounded-full active:scale-95 transition-transform">This month</button>
                 </div>
-                <div id="category-breakdown-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                <div id="category-breakdown-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3" style="min-height: 124px;">
+                    <div class="xp-skel xp-skel-card" style="height: 124px;"></div>
+                    <div class="xp-skel xp-skel-card" style="height: 124px;"></div>
+                </div>
             </section>
 
             <section id="recent-activity-section" class="mb-6">
@@ -648,7 +651,11 @@ export const dashboard = `<!DOCTYPE html>
                         <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
                     </button>
                 </div>
-                <div id="recent-transactions-list" class="space-y-3"></div>
+                <div id="recent-transactions-list" class="space-y-3" style="min-height: 222px;">
+                    <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
+                    <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
+                    <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
+                </div>
             </section>
         </div>
     </div>
@@ -723,7 +730,10 @@ export const dashboard = `<!DOCTYPE html>
                     <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
                 </button>
             </div>
-            <div id="lending-recent-list" class="space-y-3"></div>
+            <div id="lending-recent-list" class="space-y-3" style="min-height: 144px;">
+                <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
+                <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
+            </div>
         </section>
     </div>
 </main>
@@ -1381,7 +1391,7 @@ export const dashboard = `<!DOCTYPE html>
                 <div class="bg-surface-container-low rounded-2xl p-3.5 border border-outline-variant flex flex-col justify-between hover:shadow-sm transition-all">
                     <div class="flex items-center justify-between mb-2">
                         <div class="w-8 h-8 rounded-xl flex items-center justify-center border shadow-2xs" style="\${bgStyle}">
-                            <span class="material-symbols-outlined text-[18px]">\${cat.icon || 'category'}</span>
+                            \${window.__xpRenderIcon ? window.__xpRenderIcon(cat.icon, 18) : '<span class="material-symbols-outlined text-[18px]">' + (cat.icon || 'category') + '</span>'}
                         </div>
                         <span class="text-xs font-bold text-on-surface-variant">\${cat.percent}%</span>
                     </div>
@@ -1429,7 +1439,7 @@ export const dashboard = `<!DOCTYPE html>
                 <div class="flex items-center justify-between p-3.5 bg-surface-container-lowest rounded-2xl border border-outline-variant shadow-2xs hover:shadow-sm transition-all">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-2xs" style="\${bgStyle}">
-                            <span class="material-symbols-outlined text-[20px]">\${tx.icon || 'receipt'}</span>
+                            \${window.__xpRenderIcon ? window.__xpRenderIcon(tx.icon, 20) : '<span class="material-symbols-outlined text-[20px]">' + (tx.icon || 'receipt') + '</span>'}
                         </div>
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-on-surface truncate">\${tx.title}</p>
@@ -1783,14 +1793,25 @@ export const dashboard = `<!DOCTYPE html>
     }
     window.togglePhoneMenu = togglePhoneMenu;
 
+    let initialHydrationDone = false;
+
     window.__stitchRenderDashboard = function(data) {
+        initialHydrationDone = true;
         hydrateDashboardWithData(data);
+    };
+
+    window.__stitchUpdateDashboardData = function(nextData) {
+        if (!nextData) return;
+        window.__STITCH_DATA__ = nextData;
+        initialHydrationDone = true;
+        hydrateDashboardWithData(nextData);
     };
 
     window.addEventListener('DOMContentLoaded', () => {
         updateTimezoneAndGreeting();
         initScrollEffects();
-        if (window.__STITCH_DATA__) {
+        if (!initialHydrationDone && window.__STITCH_DATA__) {
+            initialHydrationDone = true;
             hydrateDashboardWithData(window.__STITCH_DATA__);
         }
         setInterval(updateTimezoneAndGreeting, 60000);

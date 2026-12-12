@@ -11,7 +11,14 @@ import {
 } from './src/lib/loanNotifications'
 import { generateAndShareAgreementStatementPdf } from './src/lib/pdfStatement'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, ActivityIndicator, AppState, Image, Keyboard, Linking, Platform, Share, StyleSheet, View, Animated, BackHandler, useColorScheme, Vibration, Modal, Text, TouchableOpacity } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, AppState, Image, Keyboard, Linking, Platform, Share, StyleSheet, View, BackHandler, useColorScheme, Vibration, Text } from 'react-native'
+import {
+  AnimatedButton,
+  AnimatedCard,
+  AnimatedModal,
+  AnimatedOverlay,
+  AnimatedScreen,
+} from './src/motion'
 import { BRAND_LOGO_DATA_URI } from './src/lib/brandLogo'
 import * as LocalAuthentication from 'expo-local-authentication'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -72,7 +79,7 @@ import {
   scanRecentInboxSmsEvents,
   syncSmsExpenseCaptureConfiguration,
 } from './src/native/smsExpenseCapture'
-import { buildStitchHtml, type StitchRoute } from './src/stitchBridge'
+import { buildStitchHtml, buildStitchRoutePayload, type StitchRoute } from './src/stitchBridge'
 import { getCachedAnalyticsView } from './src/bridge/payloads/analytics'
 
 const mainRoutes: StitchRoute[] = [
@@ -274,7 +281,6 @@ function RootApp() {
   const [authStack, setAuthStack] = useState<StitchRoute[]>(['signin'])
   const [authParams, setAuthParams] = useState<Record<string, string>>({})
   const [authTransition, setAuthTransition] = useState<{ title: string; subtitle: string } | null>(null)
-  const authOverlayOpacity = useRef(new Animated.Value(0)).current
   const authRoute = authStack[authStack.length - 1] || 'signin'
   const setAuthRoute = useCallback((route: StitchRoute, params: Record<string, string> = {}) => {
     setAuthParams(params)
@@ -295,9 +301,8 @@ function RootApp() {
   const insets = useSafeAreaInsets()
   const colorScheme = useColorScheme()
 
-  // Animation state for smooth HTML updates
-  const fadeAnim = useRef(new Animated.Value(1)).current
-  const [displayHtml, setDisplayHtml] = useState('')
+  // Immediate WebView HTML tracking (UI-thread transitions handled by Reanimated)
+  const activeWebSourceRef = useRef<{ routeKey: string; html: string }>({ routeKey: '', html: '' })
   const [statusBarOverride, setStatusBarOverride] = useState<'light' | 'dark' | null>(null)
 
   // OS Permissions Diagnostics (silent check) + SMS Classification Queue + Budget Overrun
@@ -313,6 +318,10 @@ function RootApp() {
     queueCount: number
   } | null>(null)
   const presentedSmsKeyRef = useRef<string | null>(null)
+  const activeSmsDetectionRef = useRef(activeSmsDetection)
+  activeSmsDetectionRef.current = activeSmsDetection
+  const authTransitionRef = useRef(authTransition)
+  authTransitionRef.current = authTransition
   const pendingSmsCreateLinkRef = useRef<string | null>(null)
   const [budgetOverrunPrompt, setBudgetOverrunPrompt] = useState<{
     amount: number
@@ -347,12 +356,12 @@ function RootApp() {
     queueForNextLoad = false
   ) => {
     const script = `if (window.__stitchToast) { window.__stitchToast(${JSON.stringify({ message, variant })}); }`
-    if (queueForNextLoad || !displayHtml || !webViewRef.current) {
+    if (queueForNextLoad || !isWebViewLoadedRef.current || !webViewRef.current) {
       queuedWebScriptRef.current = script
     } else {
       webViewRef.current.injectJavaScript(`${script} true;`)
     }
-  }, [displayHtml])
+  }, [])
 
   const showAppFeedback = useCallback((opts: {
     variant?: 'success' | 'error' | 'warning' | 'info' | 'offline'
@@ -367,9 +376,9 @@ function RootApp() {
       message: opts.message,
       primaryLabel: opts.primaryLabel || 'OK',
     }
-    if (displayHtml && webViewRef.current) {
+    if ((isWebViewLoadedRef.current || activeWebSourceRef.current.html) && webViewRef.current) {
       const script = `if (window.__stitchFeedback) { window.__stitchFeedback(${JSON.stringify(payload)}); }`
-      if (opts.queueForNextLoad) {
+      if (opts.queueForNextLoad || !isWebViewLoadedRef.current) {
         queuedWebScriptRef.current = script
       } else {
         webViewRef.current.injectJavaScript(`${script} true;`)
@@ -382,7 +391,7 @@ function RootApp() {
         confirmLabel: payload.primaryLabel,
       })
     }
-  }, [displayHtml])
+  }, [])
 
   const showAppConfirm = useCallback((opts: {
     variant?: 'danger' | 'warning' | 'info'
@@ -392,7 +401,7 @@ function RootApp() {
     cancelLabel?: string
     onConfirm: () => void
   }) => {
-    if (displayHtml && webViewRef.current) {
+    if (isWebViewLoadedRef.current && webViewRef.current) {
       const actionId = `cf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
       pendingConfirmMapRef.current[actionId] = opts.onConfirm
       const payload = {
@@ -414,7 +423,7 @@ function RootApp() {
         onConfirm: opts.onConfirm,
       })
     }
-  }, [displayHtml])
+  }, [])
 
   const authenticateWithBiometrics = useCallback(async () => {
     if (isAuthenticatingRef.current) return
@@ -712,7 +721,6 @@ function RootApp() {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
       appStateRef.current = nextAppState
       if (nextAppState === 'active') {
-        fadeAnim.setValue(1)
         void refreshDynamicPalette()
         void refreshOsPermissionsSilently()
         void syncNativeSmsQueue()
@@ -736,7 +744,7 @@ function RootApp() {
     return () => {
       subscription.remove()
     }
-  }, [currentAccount?.settings?.biometricLock, isAuthenticated, authenticateWithBiometrics, fadeAnim, reconcileInAppUpdateState, refreshDynamicPalette, refreshOsPermissionsSilently, syncNativeSmsQueue])
+  }, [currentAccount?.settings?.biometricLock, isAuthenticated, authenticateWithBiometrics, reconcileInAppUpdateState, refreshDynamicPalette, refreshOsPermissionsSilently, syncNativeSmsQueue])
 
   // Initialize opt-in SMS detection listener & restore any queued local detections
   useEffect(() => {
@@ -931,7 +939,7 @@ function RootApp() {
 
   useEffect(() => {
     // Reset any route-specific or scroll-induced status bar overrides when navigating
-    setStatusBarOverride(null)
+    setStatusBarOverride((prev) => (prev === null ? prev : null))
   }, [currentRoute])
 
   const userAppearance = currentAccount?.settings.appearance ?? localAppearance
@@ -1011,20 +1019,24 @@ function RootApp() {
   const htmlCacheRef = useRef<Map<string, { deps: unknown[]; html: string }>>(new Map())
 
   const html = useMemo(() => {
-    // Per-route HTML cache: revisiting a screen with unchanged inputs skips the full rebuild.
+    // Per-route HTML cache: revisiting a screen with unchanged data skips payload + template rebuild.
+    // Navigation direction is swapped via O(1) attribute replacement so tab/back/forward never miss cache.
     const cacheDeps: unknown[] = [
       coreAccountKey, JSON.stringify(currentParams), JSON.stringify(authParams), isAuthenticated,
       JSON.stringify(osPermissions), insets.top, insets.bottom, loanAgreements, loanPayments, lendingProfile,
-      currentThemeSignature, navDirectionRef.current,
+      currentThemeSignature,
     ]
     const cached = htmlCacheRef.current.get(currentRoute)
     if (cached && cached.deps.length === cacheDeps.length && cached.deps.every((dep, index) => Object.is(dep, cacheDeps[index]))) {
       htmlThemeSignatureRef.current = currentThemeSignature
-      return cached.html
+      return cached.html.replace(
+        /data-nav-dir="(?:tab|forward|back)"/,
+        `data-nav-dir="${navDirectionRef.current}"`,
+      )
     }
     const built = buildHtmlForRoute()
     htmlCacheRef.current.set(currentRoute, { deps: cacheDeps, html: built })
-    if (htmlCacheRef.current.size > 8) {
+    if (htmlCacheRef.current.size > 20) {
       const oldest = htmlCacheRef.current.keys().next().value
       if (oldest !== undefined) htmlCacheRef.current.delete(oldest)
     }
@@ -1081,26 +1093,66 @@ function RootApp() {
     lendingProfile,
   ])
 
+  const activeRouteKey = useMemo(
+    () => `${isAuthenticated ? 'auth' : 'guest'}:${currentRoute}:${JSON.stringify(isAuthenticated ? currentParams : authParams)}`,
+    [authParams, currentParams, currentRoute, isAuthenticated],
+  )
+
+  // Zero-delay route presentation: route changes update WebView source on the exact render frame
+  // (no 45ms animation gate or secondary setDisplayHtml render). When already viewing Home or
+  // Lending Reports, background data refreshes update the DOM in-place without reloading WebView.
+  const displayHtml = useMemo(() => {
+    const canPatchInPlace =
+      isAuthenticated &&
+      (currentRoute === 'dashboard' || currentRoute === 'lendingAnalytics') &&
+      activeWebSourceRef.current.routeKey === activeRouteKey &&
+      Boolean(activeWebSourceRef.current.html) &&
+      isWebViewLoadedRef.current &&
+      Boolean(webViewRef.current)
+
+    if (!canPatchInPlace) {
+      activeWebSourceRef.current = { routeKey: activeRouteKey, html }
+    }
+    return activeWebSourceRef.current.html || html
+  }, [activeRouteKey, currentRoute, html, isAuthenticated])
+
   useEffect(() => {
-    if (!displayHtml) {
-      setDisplayHtml(html)
-      return
+    if (!isAuthenticated || !isWebViewLoadedRef.current || !webViewRef.current) return
+    if (activeWebSourceRef.current.routeKey !== activeRouteKey) return
+    if (activeWebSourceRef.current.html === html) return
+
+    if (currentRoute === 'dashboard' || currentRoute === 'lendingAnalytics') {
+      const livePayload = buildStitchRoutePayload(
+        currentRoute,
+        currentAccountRef.current ?? undefined,
+        {
+          ...currentParams,
+          workspace: currentParams.workspace || preferredWorkspaceRef.current,
+        },
+        {
+          agreements: loanAgreements,
+          payments: loanPayments,
+          profile: lendingProfile,
+        },
+      )
+      const updaterFn =
+        currentRoute === 'dashboard'
+          ? '__stitchUpdateDashboardData'
+          : '__stitchUpdateLendingAnalytics'
+      webViewRef.current.injectJavaScript(
+        `if (window.${updaterFn}) { window.${updaterFn}(${JSON.stringify(livePayload)}); } true;`
+      )
     }
-    if (displayHtml !== html) {
-      if (resolvedAppearance.reducedMotion) {
-        setDisplayHtml(html)
-        fadeAnim.setValue(1)
-        return
-      }
-      Animated.timing(fadeAnim, {
-        toValue: 0.92,
-        duration: 45,
-        useNativeDriver: true,
-      }).start(() => {
-        setDisplayHtml(html)
-      })
-    }
-  }, [html, resolvedAppearance.reducedMotion])
+  }, [activeRouteKey, currentParams, currentRoute, html, isAuthenticated, lendingProfile, loanAgreements, loanPayments])
+
+  // Push honest sync/freshness metadata in-place without invalidating cached route HTML
+  useEffect(() => {
+    if (!isWebViewLoadedRef.current || !webViewRef.current) return
+    const syncJson = JSON.stringify(syncStatus)
+    webViewRef.current.injectJavaScript(
+      `if (window.__applyXpenseSyncStatus) { window.__applyXpenseSyncStatus(${syncJson}); } true;`
+    )
+  }, [syncStatus])
 
   // Present active SMS detection via centralized WebView modal ONLY after WebView finished loading
   useEffect(() => {
@@ -1673,7 +1725,6 @@ function RootApp() {
               message: result.message,
             })
           } else if (result.ok && !result.requiresEmailVerification) {
-            authOverlayOpacity.setValue(1)
             setAuthTransition({ title: 'Welcome to XpenseTracker', subtitle: 'Setting up your financial workspace…' })
           }
           return
@@ -1684,7 +1735,6 @@ function RootApp() {
           `if (window.__stitchAuthResult) { window.__stitchAuthResult(${JSON.stringify(result)}); } true;`
         )
         if (result.ok) {
-          authOverlayOpacity.setValue(1)
           setAuthTransition({ title: 'Welcome back', subtitle: 'Preparing your dashboard…' })
         } else if (result.errorType === 'invalid_credentials') {
           // Strict haptic scoping: trigger single haptic feedback ONLY on confirmed wrong password response
@@ -2017,17 +2067,25 @@ function RootApp() {
         return
       }
 
-      if (type === 'settings.sync.retry') {
+      if (type === 'settings.sync.retry' || type === 'sync.retry') {
         const result = await retrySync()
+        const nextMeta = {
+          ...syncStatusRef.current,
+          pendingCount: result.remaining,
+          isRefreshing: false,
+          lastRefreshError: result.ok ? undefined : syncStatusRef.current.lastRefreshError,
+        }
         const injectPayload = JSON.stringify({
           ok: result.ok,
           message: result.message,
-          syncStatus: {
-            ...syncStatusRef.current,
-            pendingCount: result.remaining,
-          },
+          syncStatus: nextMeta,
         })
-        webViewRef.current?.injectJavaScript(`if (window.__onSyncResult) { window.__onSyncResult(${injectPayload}); } true;`)
+        webViewRef.current?.injectJavaScript(
+          `if (window.__onSyncResult) { window.__onSyncResult(${injectPayload}); } if (window.__applyXpenseSyncStatus) { window.__applyXpenseSyncStatus(${JSON.stringify(nextMeta)}); } true;`
+        )
+        if (type === 'sync.retry') {
+          showAppToast(result.message, result.ok ? 'success' : 'warning')
+        }
         return
       }
 
@@ -2692,18 +2750,7 @@ function RootApp() {
   useEffect(() => {
     if (!authTransition) return
     if (isAuthenticated && currentAccount && isWebViewLoadedRef.current) {
-      if (resolvedAppearance.reducedMotion) {
-        authOverlayOpacity.setValue(0)
-        setAuthTransition(null)
-        return
-      }
-      Animated.timing(authOverlayOpacity, {
-        toValue: 0,
-        duration: 160,
-        useNativeDriver: true,
-      }).start(() => {
-        setAuthTransition(null)
-      })
+      setAuthTransition(null)
       return
     }
     // Safety fallback if sign-in gets cancelled or fails silently
@@ -2711,7 +2758,7 @@ function RootApp() {
       setAuthTransition(null)
     }, 6000)
     return () => clearTimeout(guard)
-  }, [authTransition, isAuthenticated, currentAccount, webLoadTick, resolvedAppearance.reducedMotion, authOverlayOpacity])
+  }, [authTransition, isAuthenticated, currentAccount, webLoadTick])
 
   // Branded, theme-aware session restoration view — never flashes login screen for signed-in users
   if (!isReady) {
@@ -2722,14 +2769,17 @@ function RootApp() {
     return (
       <View style={[styles.authSplashRoot, { backgroundColor: appBg }]}>
         <StatusBar style={isDarkBoot ? 'light' : 'dark'} animated={true} />
-        <View style={[styles.authSplashCard, isDarkBoot ? styles.authSplashCardDark : null]}>
+        <AnimatedCard
+          reducedMotion={resolvedAppearance.reducedMotion}
+          style={[styles.authSplashCard, isDarkBoot ? styles.authSplashCardDark : null]}
+        >
           <Image source={{ uri: BRAND_LOGO_DATA_URI }} style={styles.authSplashLogo} resizeMode="contain" />
           <Text style={[styles.authSplashTitle, { color: textMain }]}>XpenseTracker</Text>
           <View style={styles.authSplashStatusRow}>
             <ActivityIndicator size="small" color={accentColor} />
             <Text style={[styles.authSplashSub, { color: textSub }]}>Restoring your session…</Text>
           </View>
-        </View>
+        </AnimatedCard>
       </View>
     )
   }
@@ -2738,7 +2788,7 @@ function RootApp() {
     <View style={{ flex: 1, backgroundColor: appBg }}>
       <StatusBar style={activeStatusBarStyle} animated={true} />
       <SafeAreaView style={[styles.root, { backgroundColor: appBg }]} edges={['left', 'right', 'bottom']}>
-        <Animated.View style={[styles.webviewWrap, { opacity: fadeAnim, backgroundColor: appBg }]}>
+        <AnimatedScreen style={[styles.webviewWrap, { backgroundColor: appBg }]}>
           <WebView
             ref={webViewRef}
             key={webViewKey}
@@ -2756,12 +2806,14 @@ function RootApp() {
             }}
             onLoadEnd={() => {
               isWebViewLoadedRef.current = true
-              setWebLoadTick((n) => n + 1)
-              Animated.timing(fadeAnim, {
-                toValue: 1,
-                duration: resolvedAppearance.reducedMotion ? 0 : 75,
-                useNativeDriver: true,
-              }).start()
+              if (activeSmsDetectionRef.current || authTransitionRef.current) {
+                setWebLoadTick((n) => n + 1)
+              }
+              if (syncStatusRef.current && webViewRef.current) {
+                webViewRef.current.injectJavaScript(
+                  `if (window.__applyXpenseSyncStatus) { window.__applyXpenseSyncStatus(${JSON.stringify(syncStatusRef.current)}); } true;`
+                )
+              }
               if (queuedWebScriptRef.current && webViewRef.current) {
                 const pending = queuedWebScriptRef.current
                 queuedWebScriptRef.current = null
@@ -2769,16 +2821,14 @@ function RootApp() {
               }
             }}
             onError={() => {
-              fadeAnim.setValue(1)
+              // handled gracefully by WebView shell
             }}
             onRenderProcessGone={() => {
               isWebViewLoadedRef.current = false
-              fadeAnim.setValue(1)
               webViewRef.current?.reload?.()
             }}
             onContentProcessDidTerminate={() => {
               isWebViewLoadedRef.current = false
-              fadeAnim.setValue(1)
               webViewRef.current?.reload?.()
             }}
             onMessage={(event: any) => {
@@ -2793,19 +2843,15 @@ function RootApp() {
             nestedScrollEnabled={true}
             overScrollMode="content"
           />
-        </Animated.View>
+        </AnimatedScreen>
 
-        {authTransition && (
-          <Animated.View
-            pointerEvents="auto"
-            style={[
-              styles.authTransitionOverlay,
-              {
-                backgroundColor: appBg,
-                opacity: authOverlayOpacity,
-              },
-            ]}
-          >
+        <AnimatedOverlay
+          visible={Boolean(authTransition)}
+          reducedMotion={resolvedAppearance.reducedMotion}
+          backgroundColor={appBg}
+          style={styles.authTransitionOverlay}
+        >
+          {authTransition && (
             <View style={[styles.authSplashCard, effectiveColorScheme === 'dark' ? styles.authSplashCardDark : null]}>
               <Image source={{ uri: BRAND_LOGO_DATA_URI }} style={styles.authSplashLogo} resizeMode="contain" />
               <Text style={[styles.authSplashTitle, { color: effectiveColorScheme === 'dark' ? '#f8fafc' : '#0f172a' }]}>
@@ -2818,164 +2864,169 @@ function RootApp() {
                 </Text>
               </View>
             </View>
-          </Animated.View>
-        )}
+          )}
+        </AnimatedOverlay>
       </SafeAreaView>
 
-      {/* Budget Overrun Borrowing Flow Modal */}
+      {/* Budget Overrun Borrowing Flow Modal (Reanimated) */}
       {budgetOverrunPrompt && (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setBudgetOverrunPrompt(null)}>
-          <View style={styles.modalBackdrop}>
-            <View style={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.outlineVariant, borderWidth: effectiveColorScheme === 'dark' ? 1 : 0 }]}>
-              <Text style={[styles.modalTitle, { color: themeVars.tokens.textPrimary }]}>
-                Budget Limit Exceeded
-              </Text>
-              <Text style={[styles.modalBody, { color: themeVars.tokens.textSecondary }]}>
-                This expense brings your monthly spending to KSh {budgetOverrunPrompt.currentExpenses.toLocaleString()}, exceeding your monthly budget of KSh {budgetOverrunPrompt.monthlyBudget.toLocaleString()}.
-              </Text>
-              <Text style={[styles.modalPrompt, { color: themeVars.tokens.textPrimary }]}>
-                Did you borrow funds to cover this expense?
-              </Text>
-              <View style={styles.modalBtnCol}>
-                <TouchableOpacity
-                  style={[styles.modalBtn, { backgroundColor: '#0d9488' }]}
-                  onPress={() => {
-                    const amountToBorrow = budgetOverrunPrompt.amount
-                    setBudgetOverrunPrompt(null)
-                    navigate('createAgreement', {
-                      mode: 'casual',
-                      origin: 'casual',
-                      modeLocked: 'true',
-                      direction: 'borrowed',
-                      principalAmount: String(amountToBorrow),
-                      notes: 'Casual borrowing to cover budget limit overrun',
-                    })
-                  }}
-                >
-                  <Text style={styles.modalBtnText}>Borrowed from Friend / Peer (Casual)</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.modalBtn, { backgroundColor: themeVars.tokens.primary }]}
-                  onPress={() => {
-                    const amountToBorrow = budgetOverrunPrompt.amount
-                    setBudgetOverrunPrompt(null)
-                    navigate('createAgreement', {
-                      mode: 'formal',
-                      origin: 'formal',
-                      modeLocked: 'true',
-                      direction: 'borrowed',
-                      principalAmount: String(amountToBorrow),
-                      notes: 'Institutional borrowing to cover budget limit overrun',
-                    })
-                  }}
-                >
-                  <Text style={[styles.modalBtnText, { color: themeVars.tokens.onPrimary }]}>Borrowed from Institution (Loan Agreement)</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.modalBtn, styles.modalBtnCancel, { backgroundColor: themeVars.tokens.surfaceContainerHigh }]}
-                  onPress={() => {
-                    setBudgetOverrunPrompt(null)
-                    setRouteStack(['transactions'])
-                  }}
-                >
-                  <Text style={[styles.modalBtnCancelText, { color: themeVars.tokens.textSecondary }]}>
-                    No, Used Savings (Dismiss)
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      )}
-      {/* Native Fallback Modal (used only when WebView is unavailable, e.g. splash or lock state) */}
-      {nativeFallbackModal && (
-        <Modal
+        <AnimatedModal
           visible={true}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setNativeFallbackModal(null)}
+          reducedMotion={resolvedAppearance.reducedMotion}
+          onRequestClose={() => setBudgetOverrunPrompt(null)}
+          cardStyle={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.outlineVariant, borderWidth: effectiveColorScheme === 'dark' ? 1 : 0 }]}
         >
-          <View style={styles.modalBackdrop}>
-            <View style={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.outlineVariant, borderWidth: 1, borderRadius: resolvedAppearance.style === 'material-expressive' ? 28 : 24 }]}>
-              <Text style={[styles.modalTitle, { color: themeVars.tokens.textPrimary }]}>
-                {nativeFallbackModal.title}
-              </Text>
-              <Text style={[styles.modalBody, { color: themeVars.tokens.textSecondary }]}>
-                {nativeFallbackModal.message}
-              </Text>
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
-                {nativeFallbackModal.cancelLabel ? (
-                  <TouchableOpacity
-                    style={{
-                      paddingVertical: 11,
-                      paddingHorizontal: 18,
-                      borderRadius: 14,
-                      borderWidth: 1,
-                      borderColor: themeVars.tokens.outlineVariant,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                    onPress={() => setNativeFallbackModal(null)}
-                  >
-                    <Text style={[styles.modalBtnCancelText, { color: themeVars.tokens.textSecondary }]}>
-                      {nativeFallbackModal.cancelLabel}
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-                <TouchableOpacity
-                  style={{
-                    paddingVertical: 11,
-                    paddingHorizontal: 18,
-                    borderRadius: 14,
-                    backgroundColor: themeVars.tokens.primary,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                  onPress={() => {
-                    const cb = nativeFallbackModal.onConfirm
-                    setNativeFallbackModal(null)
-                    if (cb) cb()
-                  }}
-                >
-                  <Text style={{ color: themeVars.tokens.onPrimary, fontWeight: '700', fontSize: 13 }}>
-                    {nativeFallbackModal.confirmLabel}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      )}
-
-      {/* Biometric Privacy Shield App Lock Overlay */}
-      {isAppLocked && isAuthenticated && (
-        <View style={[styles.lockContainer, { backgroundColor: appBg }]}>
-          <StatusBar style={activeStatusBarStyle} animated={true} />
-          <View style={styles.lockContent}>
-            <View style={[styles.lockIconCircle, { backgroundColor: themeVars.tokens.primaryContainer }]}>
-              <Text style={styles.lockEmoji}>🛡️</Text>
-            </View>
-            <Text style={[styles.lockTitle, { color: themeVars.tokens.textPrimary }]}>
-              XpenseTracker Protected
-            </Text>
-            <Text style={[styles.lockSubtitle, { color: themeVars.tokens.textSecondary }]}>
-              Biometric authentication is required to access your financial records, loans, and sensitive balances.
-            </Text>
-
-            <TouchableOpacity
-              style={[styles.lockPrimaryBtn, { backgroundColor: themeVars.tokens.primary, shadowColor: themeVars.tokens.primary }]}
-              activeOpacity={0.8}
-              onPress={() => void authenticateWithBiometrics()}
+          <Text style={[styles.modalTitle, { color: themeVars.tokens.textPrimary }]}>
+            Budget Limit Exceeded
+          </Text>
+          <Text style={[styles.modalBody, { color: themeVars.tokens.textSecondary }]}>
+            This expense brings your monthly spending to KSh {budgetOverrunPrompt.currentExpenses.toLocaleString()}, exceeding your monthly budget of KSh {budgetOverrunPrompt.monthlyBudget.toLocaleString()}.
+          </Text>
+          <Text style={[styles.modalPrompt, { color: themeVars.tokens.textPrimary }]}>
+            Did you borrow funds to cover this expense?
+          </Text>
+          <View style={styles.modalBtnCol}>
+            <AnimatedButton
+              reducedMotion={resolvedAppearance.reducedMotion}
+              style={[styles.modalBtn, { backgroundColor: '#0d9488' }]}
+              onPress={() => {
+                const amountToBorrow = budgetOverrunPrompt.amount
+                setBudgetOverrunPrompt(null)
+                navigate('createAgreement', {
+                  mode: 'casual',
+                  origin: 'casual',
+                  modeLocked: 'true',
+                  direction: 'borrowed',
+                  principalAmount: String(amountToBorrow),
+                  notes: 'Casual borrowing to cover budget limit overrun',
+                })
+              }}
             >
-              <Text style={[styles.lockPrimaryBtnText, { color: themeVars.tokens.onPrimary }]}>Unlock with Face / Fingerprint</Text>
-            </TouchableOpacity>
-
-            <Text style={[styles.lockHint, { color: themeVars.tokens.textMuted }]}>
-              Device PIN / passcode fallback is available
-            </Text>
+              <Text style={styles.modalBtnText}>Borrowed from Friend / Peer (Casual)</Text>
+            </AnimatedButton>
+            <AnimatedButton
+              reducedMotion={resolvedAppearance.reducedMotion}
+              style={[styles.modalBtn, { backgroundColor: themeVars.tokens.primary }]}
+              onPress={() => {
+                const amountToBorrow = budgetOverrunPrompt.amount
+                setBudgetOverrunPrompt(null)
+                navigate('createAgreement', {
+                  mode: 'formal',
+                  origin: 'formal',
+                  modeLocked: 'true',
+                  direction: 'borrowed',
+                  principalAmount: String(amountToBorrow),
+                  notes: 'Institutional borrowing to cover budget limit overrun',
+                })
+              }}
+            >
+              <Text style={[styles.modalBtnText, { color: themeVars.tokens.onPrimary }]}>Borrowed from Institution (Loan Agreement)</Text>
+            </AnimatedButton>
+            <AnimatedButton
+              reducedMotion={resolvedAppearance.reducedMotion}
+              style={[styles.modalBtn, styles.modalBtnCancel, { backgroundColor: themeVars.tokens.surfaceContainerHigh }]}
+              onPress={() => {
+                setBudgetOverrunPrompt(null)
+                setRouteStack(['transactions'])
+              }}
+            >
+              <Text style={[styles.modalBtnCancelText, { color: themeVars.tokens.textSecondary }]}>
+                No, Used Savings (Dismiss)
+              </Text>
+            </AnimatedButton>
           </View>
-        </View>
+        </AnimatedModal>
       )}
+      {/* Native Fallback Modal (Reanimated; used only when WebView is unavailable, e.g. splash or lock state) */}
+      {nativeFallbackModal && (
+        <AnimatedModal
+          visible={true}
+          reducedMotion={resolvedAppearance.reducedMotion}
+          onRequestClose={() => setNativeFallbackModal(null)}
+          cardStyle={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.outlineVariant, borderWidth: 1, borderRadius: resolvedAppearance.style === 'material-expressive' ? 28 : 24 }]}
+        >
+          <Text style={[styles.modalTitle, { color: themeVars.tokens.textPrimary }]}>
+            {nativeFallbackModal.title}
+          </Text>
+          <Text style={[styles.modalBody, { color: themeVars.tokens.textSecondary }]}>
+            {nativeFallbackModal.message}
+          </Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+            {nativeFallbackModal.cancelLabel ? (
+              <AnimatedButton
+                reducedMotion={resolvedAppearance.reducedMotion}
+                style={{
+                  paddingVertical: 11,
+                  paddingHorizontal: 18,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: themeVars.tokens.outlineVariant,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                onPress={() => setNativeFallbackModal(null)}
+              >
+                <Text style={[styles.modalBtnCancelText, { color: themeVars.tokens.textSecondary }]}>
+                  {nativeFallbackModal.cancelLabel}
+                </Text>
+              </AnimatedButton>
+            ) : null}
+            <AnimatedButton
+              reducedMotion={resolvedAppearance.reducedMotion}
+              style={{
+                paddingVertical: 11,
+                paddingHorizontal: 18,
+                borderRadius: 14,
+                backgroundColor: themeVars.tokens.primary,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onPress={() => {
+                const cb = nativeFallbackModal.onConfirm
+                setNativeFallbackModal(null)
+                if (cb) cb()
+              }}
+            >
+              <Text style={{ color: themeVars.tokens.onPrimary, fontWeight: '700', fontSize: 13 }}>
+                {nativeFallbackModal.confirmLabel}
+              </Text>
+            </AnimatedButton>
+          </View>
+        </AnimatedModal>
+      )}
+
+      {/* Biometric Privacy Shield App Lock Overlay (Reanimated) */}
+      <AnimatedOverlay
+        visible={Boolean(isAppLocked && isAuthenticated)}
+        reducedMotion={resolvedAppearance.reducedMotion}
+        backgroundColor={appBg}
+        style={styles.lockContainer}
+      >
+        <StatusBar style={activeStatusBarStyle} animated={true} />
+        <View style={styles.lockContent}>
+          <View style={[styles.lockIconCircle, { backgroundColor: themeVars.tokens.primaryContainer }]}>
+            <Text style={styles.lockEmoji}>🛡️</Text>
+          </View>
+          <Text style={[styles.lockTitle, { color: themeVars.tokens.textPrimary }]}>
+            XpenseTracker Protected
+          </Text>
+          <Text style={[styles.lockSubtitle, { color: themeVars.tokens.textSecondary }]}>
+            Biometric authentication is required to access your financial records, loans, and sensitive balances.
+          </Text>
+
+          <AnimatedButton
+            reducedMotion={resolvedAppearance.reducedMotion}
+            style={[styles.lockPrimaryBtn, { backgroundColor: themeVars.tokens.primary, shadowColor: themeVars.tokens.primary }]}
+            onPress={() => void authenticateWithBiometrics()}
+          >
+            <Text style={[styles.lockPrimaryBtnText, { color: themeVars.tokens.onPrimary }]}>Unlock with Face / Fingerprint</Text>
+          </AnimatedButton>
+
+          <Text style={[styles.lockHint, { color: themeVars.tokens.textMuted }]}>
+            Device PIN / passcode fallback is available
+          </Text>
+        </View>
+      </AnimatedOverlay>
     </View>
   )
 }

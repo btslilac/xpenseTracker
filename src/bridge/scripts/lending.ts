@@ -67,18 +67,22 @@ export function lendingDashboardScript(): string {
         overdueText.textContent = summary.overdueCount + ' Overdue ' + (summary.overdueCount === 1 ? 'Obligation' : 'Obligations');
       }
 
-      // Mode Switcher Filter Logic
-      function setModeFilter(mode) {
-        if (btnModeAll) btnModeAll.className = 'mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all' + (mode === 'all' ? ' active' : ' text-slate-600 dark:text-[var(--text-secondary)]');
-        if (btnModeCasual) btnModeCasual.className = 'mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all flex items-center justify-center gap-1' + (mode === 'casual' ? ' active' : ' text-slate-600 dark:text-[var(--text-secondary)]');
-        if (btnModeFormal) btnModeFormal.className = 'mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all flex items-center justify-center gap-1' + (mode === 'formal' ? ' active' : ' text-slate-600 dark:text-[var(--text-secondary)]');
+      // Mode Switcher Filter Logic (preserved across tab switches within session)
+      function setModeFilter(mode, skipPersist) {
+        var nextMode = (mode === 'casual' || mode === 'formal') ? mode : 'all';
+        if (!skipPersist) {
+          try { sessionStorage.setItem('xpense:lendingModeFilter', nextMode); } catch (e) {}
+        }
+        if (btnModeAll) btnModeAll.className = 'mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all' + (nextMode === 'all' ? ' active' : ' text-slate-600 dark:text-[var(--text-secondary)]');
+        if (btnModeCasual) btnModeCasual.className = 'mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all flex items-center justify-center gap-1' + (nextMode === 'casual' ? ' active' : ' text-slate-600 dark:text-[var(--text-secondary)]');
+        if (btnModeFormal) btnModeFormal.className = 'mode-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all flex items-center justify-center gap-1' + (nextMode === 'formal' ? ' active' : ' text-slate-600 dark:text-[var(--text-secondary)]');
 
         if (sectionCasual) {
-          if (mode === 'formal') sectionCasual.classList.add('hidden');
+          if (nextMode === 'formal') sectionCasual.classList.add('hidden');
           else sectionCasual.classList.remove('hidden');
         }
         if (sectionFormal) {
-          if (mode === 'casual') sectionFormal.classList.add('hidden');
+          if (nextMode === 'casual') sectionFormal.classList.add('hidden');
           else sectionFormal.classList.remove('hidden');
         }
       }
@@ -86,6 +90,13 @@ export function lendingDashboardScript(): string {
       if (btnModeAll) btnModeAll.addEventListener('click', function() { setModeFilter('all'); });
       if (btnModeCasual) btnModeCasual.addEventListener('click', function() { setModeFilter('casual'); });
       if (btnModeFormal) btnModeFormal.addEventListener('click', function() { setModeFilter('formal'); });
+
+      try {
+        var savedLendingMode = sessionStorage.getItem('xpense:lendingModeFilter');
+        if (savedLendingMode === 'casual' || savedLendingMode === 'formal') {
+          setModeFilter(savedLendingMode, true);
+        }
+      } catch (e) {}
 
       // Action Handlers
       function navigate(route, params) {
@@ -1775,27 +1786,217 @@ export function lendingAnalyticsScript(): string {
   return `
     ${sharedScript()}
     (function() {
-      var data = window.__STITCH_DATA__ || {};
+      var escape = window.__stitchEscape || function(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      };
 
-      var statLentRem = document.getElementById('stat-report-lent-rem');
-      var statLentTot = document.getElementById('stat-report-lent-tot');
-      var statBorrowRem = document.getElementById('stat-report-borrow-rem');
-      var statBorrowTot = document.getElementById('stat-report-borrow-tot');
-      var statIntRecv = document.getElementById('stat-interest-received');
-      var statIntPaid = document.getElementById('stat-interest-paid');
-      var statActive = document.getElementById('stat-active-count');
-      var statSettled = document.getElementById('stat-settled-count');
-      var statOverdue = document.getElementById('stat-overdue-count');
+      var selectedMonthIdx = -1;
 
-      if (statLentRem) statLentRem.textContent = data.lentRemaining || 'KSh 0';
-      if (statLentTot) statLentTot.textContent = 'Total Lent: ' + (data.lentPrincipal || 'KSh 0');
-      if (statBorrowRem) statBorrowRem.textContent = data.borrowedRemaining || 'KSh 0';
-      if (statBorrowTot) statBorrowTot.textContent = 'Total Borrowed: ' + (data.borrowedPrincipal || 'KSh 0');
-      if (statIntRecv) statIntRecv.textContent = '+' + (data.interestReceived || 'KSh 0');
-      if (statIntPaid) statIntPaid.textContent = '-' + (data.interestPaid || 'KSh 0');
-      if (statActive) statActive.textContent = data.activeCount || '0';
-      if (statSettled) statSettled.textContent = data.settledCount || '0';
-      if (statOverdue) statOverdue.textContent = data.overdueCount || '0';
+      function renderChart(payload) {
+        var stage = document.getElementById('lending-chart-stage');
+        var detail = document.getElementById('chart-selected-detail');
+        if (!stage) return;
+
+        var series = Array.isArray(payload.monthlySeries) ? payload.monthlySeries : [];
+        var hasActivity = Boolean(payload.hasChartActivity) && series.length > 0;
+
+        if (!hasActivity) {
+          stage.style.display = 'flex';
+          stage.style.alignItems = 'center';
+          stage.style.justifyContent = 'center';
+          stage.innerHTML =
+            '<div style="text-align:center;padding:8px 14px;">' +
+              '<span class="material-symbols-outlined" style="font-size:26px;color:var(--text-muted);opacity:0.75;">equalizer</span>' +
+              '<p style="margin:4px 0 0;font-size:12px;font-weight:700;color:var(--text-primary);">No 6-month lending cash-flow yet</p>' +
+              '<p style="margin:2px 0 0;font-size:11px;color:var(--text-muted);">Disbursements and repayments over the last 6 months appear here.</p>' +
+            '</div>';
+          if (detail) {
+            detail.textContent = payload.hasAgreements
+              ? 'No principal or repayment movement in the past 6 months'
+              : 'Create a casual record or formal agreement to track monthly flow';
+          }
+          return;
+        }
+
+        stage.style.display = 'grid';
+        stage.style.alignItems = 'end';
+        stage.style.justifyContent = '';
+
+        if (selectedMonthIdx < 0 || selectedMonthIdx >= series.length) {
+          selectedMonthIdx = series.length - 1;
+          for (var i = series.length - 1; i >= 0; i--) {
+            if ((series[i].principalPct || 0) > 0 || (series[i].repaymentPct || 0) > 0) {
+              selectedMonthIdx = i;
+              break;
+            }
+          }
+        }
+
+        function updateDetailText(idx) {
+          var item = series[idx];
+          if (!detail || !item) return;
+          detail.textContent =
+            item.label + ': Principal ' + (item.principalFormatted || 'KSh 0') +
+            ' · Repayments ' + (item.repaymentFormatted || 'KSh 0');
+        }
+
+        var colsHtml = '';
+        for (var j = 0; j < series.length; j++) {
+          var m = series[j];
+          var isSel = j === selectedMonthIdx;
+          var pH = Math.max(4, Number(m.principalPct) || 0);
+          var rH = Math.max(4, Number(m.repaymentPct) || 0);
+          var colOpacity = isSel ? '1' : '0.68';
+          var labelColor = isSel ? 'var(--action-primary, #6366f1)' : 'var(--text-muted, #64748b)';
+          var labelWeight = isSel ? '800' : '600';
+          colsHtml +=
+            '<div class="lr-bar-col" data-month-idx="' + j + '" role="button" tabindex="0" aria-label="' + escape(m.label) + ' cash flow" style="opacity:' + colOpacity + ';">' +
+              '<div class="lr-bar-pair">' +
+                '<div class="lr-bar" style="height:' + pH + '%;background:var(--action-primary, #6366f1);"></div>' +
+                '<div class="lr-bar" style="height:' + rH + '%;background:var(--fin-income, #16a34a);"></div>' +
+              '</div>' +
+              '<span class="text-[10px] tabular-nums" style="color:' + labelColor + ';font-weight:' + labelWeight + ';">' + escape(m.label) + '</span>' +
+            '</div>';
+        }
+        stage.innerHTML = colsHtml;
+        updateDetailText(selectedMonthIdx);
+
+        var cols = stage.querySelectorAll('[data-month-idx]');
+        cols.forEach(function(col) {
+          col.addEventListener('click', function() {
+            var nextIdx = parseInt(col.getAttribute('data-month-idx') || '0', 10);
+            if (isNaN(nextIdx) || !series[nextIdx]) return;
+            selectedMonthIdx = nextIdx;
+            cols.forEach(function(c, k) {
+              var active = k === selectedMonthIdx;
+              c.style.opacity = active ? '1' : '0.68';
+              var lbl = c.querySelector('span');
+              if (lbl) {
+                lbl.style.color = active ? 'var(--action-primary, #6366f1)' : 'var(--text-muted, #64748b)';
+                lbl.style.fontWeight = active ? '800' : '600';
+              }
+            });
+            updateDetailText(selectedMonthIdx);
+          });
+        });
+      }
+
+      function renderReport(payload) {
+        var d = payload || {};
+
+        var statNet = document.getElementById('stat-net-position');
+        var statMonthPill = document.getElementById('stat-this-month-pill');
+        var lblRecShare = document.getElementById('label-receivables-share');
+        var lblPayShare = document.getElementById('label-payables-share');
+        var barRecShare = document.getElementById('bar-receivables-share');
+        var barPayShare = document.getElementById('bar-payables-share');
+
+        var statLentRem = document.getElementById('stat-report-lent-rem');
+        var statLentTot = document.getElementById('stat-report-lent-tot');
+        var statBorrowRem = document.getElementById('stat-report-borrow-rem');
+        var statBorrowTot = document.getElementById('stat-report-borrow-tot');
+
+        var statLentPct = document.getElementById('stat-lent-recovery-pct');
+        var barLentPct = document.getElementById('bar-lent-recovery');
+        var statLentSub = document.getElementById('stat-lent-recovery-sub');
+        var statBorrowPct = document.getElementById('stat-borrow-repaid-pct');
+        var barBorrowPct = document.getElementById('bar-borrow-repaid');
+        var statBorrowSub = document.getElementById('stat-borrow-repaid-sub');
+
+        var statCasualActive = document.getElementById('stat-casual-active');
+        var statCasualLent = document.getElementById('stat-casual-lent');
+        var statCasualBorrow = document.getElementById('stat-casual-borrow');
+        var statFormalActive = document.getElementById('stat-formal-active');
+        var statFormalLent = document.getElementById('stat-formal-lent');
+        var statFormalBorrow = document.getElementById('stat-formal-borrow');
+
+        var statIntRecv = document.getElementById('stat-interest-received');
+        var statPenRecv = document.getElementById('stat-penalties-received');
+        var statIntPaid = document.getElementById('stat-interest-paid');
+        var statPenPaid = document.getElementById('stat-penalties-paid');
+
+        var statActive = document.getElementById('stat-active-count');
+        var statSettled = document.getElementById('stat-settled-count');
+        var statOverdue = document.getElementById('stat-overdue-count');
+
+        if (statNet) {
+          statNet.textContent = d.netPosition || 'KSh 0';
+          var netNum = Number(d.netPositionRaw) || 0;
+          statNet.style.color = netNum > 0
+            ? 'var(--fin-income, #16a34a)'
+            : netNum < 0
+              ? 'var(--fin-expense, #dc2626)'
+              : 'var(--text-primary)';
+        }
+        if (statMonthPill) {
+          statMonthPill.textContent = 'This Month: +' + (d.receivedThisMonth || 'KSh 0') + ' in · -' + (d.repaidThisMonth || 'KSh 0') + ' out';
+        }
+
+        var recPct = typeof d.receivablesSharePct === 'number' ? d.receivablesSharePct : 50;
+        var payPct = typeof d.payablesSharePct === 'number' ? d.payablesSharePct : 50;
+        if (lblRecShare) lblRecShare.textContent = 'Receivables ' + recPct + '%';
+        if (lblPayShare) lblPayShare.textContent = 'Payables ' + payPct + '%';
+        if (barRecShare) barRecShare.style.width = recPct + '%';
+        if (barPayShare) barPayShare.style.width = payPct + '%';
+
+        if (statLentRem) statLentRem.textContent = d.lentRemaining || 'KSh 0';
+        if (statLentTot) statLentTot.textContent = 'Total Lent: ' + (d.lentPrincipal || 'KSh 0');
+        if (statBorrowRem) statBorrowRem.textContent = d.borrowedRemaining || 'KSh 0';
+        if (statBorrowTot) statBorrowTot.textContent = 'Total Borrowed: ' + (d.borrowedPrincipal || 'KSh 0');
+
+        var lCollPct = Math.max(0, Math.min(100, Number(d.lentCollectionPct) || 0));
+        var bRepPct = Math.max(0, Math.min(100, Number(d.borrowedRepaidPct) || 0));
+        if (statLentPct) statLentPct.textContent = lCollPct + '%';
+        if (barLentPct) barLentPct.style.width = lCollPct + '%';
+        if (statLentSub) statLentSub.textContent = (d.lentCollected || 'KSh 0') + ' collected of ' + (d.lentPrincipal || 'KSh 0');
+
+        if (statBorrowPct) statBorrowPct.textContent = bRepPct + '%';
+        if (barBorrowPct) barBorrowPct.style.width = bRepPct + '%';
+        if (statBorrowSub) statBorrowSub.textContent = (d.borrowedRepaid || 'KSh 0') + ' repaid of ' + (d.borrowedPrincipal || 'KSh 0');
+
+        var casual = d.casual || {};
+        var formal = d.formal || {};
+        if (statCasualActive) statCasualActive.textContent = String(casual.activeCount || 0);
+        if (statCasualLent) statCasualLent.textContent = 'Lent: ' + (casual.lentRemaining || 'KSh 0');
+        if (statCasualBorrow) statCasualBorrow.textContent = 'Owe: ' + (casual.borrowedRemaining || 'KSh 0');
+        if (statFormalActive) statFormalActive.textContent = String(formal.activeCount || 0);
+        if (statFormalLent) statFormalLent.textContent = 'Lent: ' + (formal.lentRemaining || 'KSh 0');
+        if (statFormalBorrow) statFormalBorrow.textContent = 'Owe: ' + (formal.borrowedRemaining || 'KSh 0');
+
+        if (statIntRecv) statIntRecv.textContent = '+' + (d.interestReceived || 'KSh 0');
+        if (statPenRecv) statPenRecv.textContent = 'Penalties: +' + (d.penaltiesReceived || 'KSh 0');
+        if (statIntPaid) statIntPaid.textContent = '-' + (d.interestPaid || 'KSh 0');
+        if (statPenPaid) statPenPaid.textContent = 'Penalties: -' + (d.penaltiesPaid || 'KSh 0');
+
+        if (statActive) statActive.textContent = String(d.activeCount || 0);
+        if (statSettled) statSettled.textContent = String(d.settledCount || 0);
+        if (statOverdue) statOverdue.textContent = String(d.overdueCount || 0);
+
+        renderChart(d);
+      }
+
+      var overdueBtn = document.querySelector('[data-stitch-route="lendingAgreements"][data-filter="overdue"]');
+      if (overdueBtn) {
+        overdueBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (window.__stitchPost) {
+            window.__stitchPost({ type: 'navigate', route: 'lendingAgreements', filter: 'overdue', params: { filter: 'overdue' } });
+          }
+        });
+      }
+
+      window.__stitchUpdateLendingAnalytics = function(nextData) {
+        if (!nextData) return;
+        window.__STITCH_DATA__ = nextData;
+        renderReport(nextData);
+      };
+
+      renderReport(window.__STITCH_DATA__ || {});
     })();
   `
 }

@@ -34,6 +34,7 @@ const compile = spawnSync(
     path.join('tests', 'lendingLifecycleAndEngagement.test.ts'),
     path.join('tests', 'inputsDarkModeAndUpdates.test.ts'),
     path.join('tests', 'penaltyRolloverPdfAndReminders.test.ts'),
+    path.join('tests', 'navigationPerformanceAudit.test.ts'),
     path.join('tests', 'env.d.ts'),
   ],
   { stdio: 'inherit', cwd: root }
@@ -50,6 +51,7 @@ const compiledTestFiles = [
   'lendingLifecycleAndEngagement.test.js',
   'inputsDarkModeAndUpdates.test.js',
   'penaltyRolloverPdfAndReminders.test.js',
+  'navigationPerformanceAudit.test.js',
 ].map((name) => path.join(outDir, 'tests', name))
 const run = spawnSync(process.execPath, ['--test', ...compiledTestFiles], {
   stdio: 'inherit',
