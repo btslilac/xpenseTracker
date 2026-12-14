@@ -2,7 +2,9 @@ package com.xpensetracker
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -114,6 +116,19 @@ class InAppUpdateModule(
     else -> "UNKNOWN"
   }
 
+  private fun canRequestApkInstallsInternal(): Boolean {
+    if (BuildConfig.DISTRIBUTION_CHANNEL != "sideload") return false
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      try {
+        reactContext.packageManager.canRequestPackageInstalls()
+      } catch (_: Throwable) {
+        false
+      }
+    } else {
+      true
+    }
+  }
+
   private fun buildInfoMap(info: AppUpdateInfo): WritableMap {
     val installer = getInstallerPackage()
     val isPlay = installer == "com.android.vending"
@@ -121,6 +136,8 @@ class InAppUpdateModule(
       putBoolean("supported", true)
       putBoolean("isPlayStoreInstalled", isPlay)
       putString("installerPackage", installer ?: "")
+      putString("buildChannel", BuildConfig.DISTRIBUTION_CHANNEL)
+      putBoolean("canRequestPackageInstalls", canRequestApkInstallsInternal())
       putString("availability", mapAvailability(info.updateAvailability()))
       putBoolean(
         "updateAvailable",
@@ -162,6 +179,8 @@ class InAppUpdateModule(
       putString("installerPackage", installer ?: "")
       putBoolean("isPlayStoreInstalled", installer == "com.android.vending")
       putString("packageName", reactContext.packageName)
+      putString("buildChannel", BuildConfig.DISTRIBUTION_CHANNEL)
+      putBoolean("canRequestPackageInstalls", canRequestApkInstallsInternal())
     }
     promise.resolve(map)
   }
@@ -184,6 +203,8 @@ class InAppUpdateModule(
             putBoolean("supported", false)
             putBoolean("isPlayStoreInstalled", isPlay)
             putString("installerPackage", installer ?: "")
+            putString("buildChannel", BuildConfig.DISTRIBUTION_CHANNEL)
+            putBoolean("canRequestPackageInstalls", canRequestApkInstallsInternal())
             putString("availability", "UNAVAILABLE")
             putBoolean("updateAvailable", false)
             putString("installStatus", "UNKNOWN")
@@ -196,12 +217,67 @@ class InAppUpdateModule(
         putBoolean("supported", false)
         putBoolean("isPlayStoreInstalled", isPlay)
         putString("installerPackage", installer ?: "")
+        putString("buildChannel", BuildConfig.DISTRIBUTION_CHANNEL)
+        putBoolean("canRequestPackageInstalls", canRequestApkInstallsInternal())
         putString("availability", "UNAVAILABLE")
         putBoolean("updateAvailable", false)
         putString("installStatus", "UNKNOWN")
         putString("errorMessage", t.message ?: "Google Play In-App Updates unavailable")
       }
       promise.resolve(fallback)
+    }
+  }
+
+  @ReactMethod
+  fun installDownloadedApk(contentUriString: String, promise: Promise) {
+    if (BuildConfig.DISTRIBUTION_CHANNEL != "sideload") {
+      promise.reject(
+        "UNSUPPORTED_CHANNEL",
+        "Direct APK package installation is disabled on Google Play Store builds."
+      )
+      return
+    }
+    if (contentUriString.isBlank()) {
+      promise.reject("INVALID_URI", "Missing downloaded APK content URI.")
+      return
+    }
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !canRequestApkInstallsInternal()) {
+        val settingsIntent = Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:${reactContext.packageName}")
+        ).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val activity = reactContext.currentActivity
+        if (activity != null) {
+          activity.startActivity(settingsIntent)
+        } else {
+          reactContext.startActivity(settingsIntent)
+        }
+        val res = Arguments.createMap().apply {
+          putString("status", "PERMISSION_REQUIRED")
+        }
+        promise.resolve(res)
+        return
+      }
+
+      val installIntent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(Uri.parse(contentUriString), "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      val activity = reactContext.currentActivity
+      if (activity != null) {
+        activity.startActivity(installIntent)
+      } else {
+        reactContext.startActivity(installIntent)
+      }
+      val res = Arguments.createMap().apply {
+        putString("status", "LAUNCHED")
+      }
+      promise.resolve(res)
+    } catch (t: Throwable) {
+      promise.reject("INSTALL_LAUNCH_FAILED", t.message ?: "Unable to launch Android Package Installer.", t)
     }
   }
 

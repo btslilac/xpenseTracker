@@ -7,6 +7,7 @@ import { generateThemeCss } from '../src/bridge/themeTokens'
 import { getUiModalsScript } from '../src/bridge/uiModals'
 import {
   computeDownloadProgress,
+  isDirectApkDownloadUrl,
   mapPlayInstallStatusToState,
   resolveUpdateSnapshot,
   type PlayUpdateInfoSnapshot,
@@ -156,14 +157,80 @@ test('Update state machine handles Play Core Flexible, Immediate, Downloaded res
   assert.equal(mapPlayInstallStatusToState('DOWNLOADING'), 'DOWNLOADING')
   assert.equal(mapPlayInstallStatusToState('DOWNLOADED'), 'DOWNLOADED')
   assert.equal(mapPlayInstallStatusToState('FAILED'), 'FAILED')
+
+  // 5. Sideload build (-PdistributionChannel=sideload) with HTTPS .apk release -> direct_apk in-app download + install modal
+  assert.equal(isDirectApkDownloadUrl(release.storeUrl), true)
+  assert.equal(isDirectApkDownloadUrl('http://example.com/XpenseTracker.apk'), false)
+  assert.equal(isDirectApkDownloadUrl('https://github.com/btslilac/xpenseTracker/releases/tag/v1.0.6'), false)
+
+  const sideloadAvailableSnap = resolveUpdateSnapshot({
+    currentVersion: '1.0.5',
+    playInfo: {
+      supported: false,
+      isPlayStoreInstalled: false,
+      installerPackage: '',
+      buildChannel: 'sideload',
+      availability: 'UNAVAILABLE',
+      updateAvailable: false,
+      installStatus: 'UNKNOWN',
+    },
+    backendRelease: release,
+    backendHasNewerVersion: true,
+  })
+  assert.equal(sideloadAvailableSnap.state, 'UPDATE_AVAILABLE')
+  assert.equal(sideloadAvailableSnap.channel, 'direct_apk')
+  assert.equal(sideloadAvailableSnap.flowType, 'direct')
+  assert.equal(sideloadAvailableSnap.storeUrl, release.storeUrl)
+
+  // 6. Sideload build with cached verified APK ready -> INSTALL_CONFIRMATION (100% progress, ready for Install Now)
+  const sideloadReadySnap = resolveUpdateSnapshot({
+    currentVersion: '1.0.5',
+    playInfo: {
+      supported: false,
+      isPlayStoreInstalled: false,
+      installerPackage: '',
+      buildChannel: 'sideload',
+      availability: 'UNAVAILABLE',
+      updateAvailable: false,
+      installStatus: 'UNKNOWN',
+    },
+    backendRelease: release,
+    backendHasNewerVersion: true,
+    readyDirectApkVersion: 'v1.0.6',
+    readyDirectApkBytes: 34 * 1024 * 1024,
+  })
+  assert.equal(sideloadReadySnap.state, 'INSTALL_CONFIRMATION')
+  assert.equal(sideloadReadySnap.channel, 'direct_apk')
+  assert.equal(sideloadReadySnap.flowType, 'direct')
+  assert.equal(sideloadReadySnap.progress.percent, 100)
+  assert.equal(sideloadReadySnap.progress.totalLabel, '34.0 MB')
 })
 
 test('AndroidManifest does not declare restricted REQUEST_INSTALL_PACKAGES permission', () => {
-  const manifestPath = path.join((globalThis as any).process.cwd(), 'android', 'app', 'src', 'main', 'AndroidManifest.xml')
+  const cwd = (globalThis as any).process.cwd()
+  const manifestPath = path.join(cwd, 'android', 'app', 'src', 'main', 'AndroidManifest.xml')
   const manifest = fs.readFileSync(manifestPath, 'utf8')
   assert.equal(
     manifest.includes('REQUEST_INSTALL_PACKAGES'),
     false,
-    'Google Play self-updates must NOT declare REQUEST_INSTALL_PACKAGES'
+    'Google Play self-updates must NOT declare REQUEST_INSTALL_PACKAGES in main manifest'
   )
+
+  const sideloadManifestPath = path.join(cwd, 'android', 'app', 'src', 'sideload', 'AndroidManifest.xml')
+  const sideloadManifest = fs.readFileSync(sideloadManifestPath, 'utf8')
+  assert.equal(
+    sideloadManifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'),
+    true,
+    'Sideload overlay manifest must declare REQUEST_INSTALL_PACKAGES for direct in-app APK installer'
+  )
+
+  const gradlePath = path.join(cwd, 'android', 'app', 'build.gradle')
+  const gradleText = fs.readFileSync(gradlePath, 'utf8')
+  assert.ok(gradleText.includes('DISTRIBUTION_CHANNEL'), 'build.gradle must expose BuildConfig.DISTRIBUTION_CHANNEL')
+  assert.ok(gradleText.includes("src/sideload/AndroidManifest.xml"), 'build.gradle must conditionally merge sideload manifest')
+
+  const workflowPath = path.join(cwd, '.github', 'workflows', 'release-update.yml')
+  const workflowText = fs.readFileSync(workflowPath, 'utf8')
+  assert.ok(workflowText.includes('-PdistributionChannel=sideload'), 'Release APK job must pass -PdistributionChannel=sideload')
+  assert.ok(workflowText.includes('-PdistributionChannel=play'), 'Play Store AAB job must pass -PdistributionChannel=play')
 })

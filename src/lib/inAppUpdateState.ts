@@ -15,12 +15,16 @@ export type UpdateLifecycleState =
   | 'FAILED'
   | 'UNAVAILABLE'
 
-export type UpdateDistributionChannel = 'google_play' | 'external_release' | 'none'
+export type UpdateDistributionChannel = 'google_play' | 'direct_apk' | 'external_release' | 'none'
+
+export type BuildDistributionChannel = 'play' | 'sideload'
 
 export type PlayUpdateInfoSnapshot = {
   supported: boolean
   isPlayStoreInstalled: boolean
   installerPackage?: string
+  buildChannel?: BuildDistributionChannel
+  canRequestPackageInstalls?: boolean
   availability: 'UNKNOWN' | 'UPDATE_NOT_AVAILABLE' | 'UPDATE_AVAILABLE' | 'IN_PROGRESS' | 'UNAVAILABLE'
   updateAvailable: boolean
   availableVersionCode?: number
@@ -46,7 +50,7 @@ export type DownloadProgressView = {
 export type UpdateUiSnapshot = {
   state: UpdateLifecycleState
   channel: UpdateDistributionChannel
-  flowType: 'flexible' | 'immediate' | 'external'
+  flowType: 'flexible' | 'immediate' | 'direct' | 'external'
   currentVersion: string
   availableVersion: string
   availableVersionCode?: number
@@ -57,6 +61,21 @@ export type UpdateUiSnapshot = {
   progress: DownloadProgressView
   statusMessage: string
   installerPackage?: string
+}
+
+/**
+ * Validates that a release URL points to an HTTPS-served `.apk` binary suitable
+ * for direct in-app download on sideloaded builds.
+ */
+export function isDirectApkDownloadUrl(url?: string | null): boolean {
+  const trimmed = String(url || '').trim()
+  if (!/^https:\/\//i.test(trimmed)) return false
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' && /\.apk$/i.test(parsed.pathname)
+  } catch {
+    return /^https:\/\/[^\s?#]+\.apk(?:[?#].*)?$/i.test(trimmed)
+  }
 }
 
 function formatMegabytes(bytes: number): string {
@@ -130,8 +149,21 @@ export function resolveUpdateSnapshot(params: {
   playInfo?: PlayUpdateInfoSnapshot | null
   backendRelease?: AppReleaseMetadata | null
   backendHasNewerVersion?: boolean
+  buildChannel?: BuildDistributionChannel
+  readyDirectApkVersion?: string | null
+  readyDirectApkBytes?: number
 }): UpdateUiSnapshot {
-  const { currentVersion, playInfo, backendRelease, backendHasNewerVersion } = params
+  const {
+    currentVersion,
+    playInfo,
+    backendRelease,
+    backendHasNewerVersion,
+    buildChannel,
+    readyDirectApkVersion,
+    readyDirectApkBytes,
+  } = params
+  const effectiveBuildChannel: BuildDistributionChannel =
+    buildChannel || (playInfo?.buildChannel === 'sideload' ? 'sideload' : 'play')
   const releaseTitle = backendRelease?.releaseTitle || 'New version available'
   const releaseNotes = backendRelease?.releaseNotes || 'Improvements, security fixes, and stability enhancements.'
   const isMandatory = Boolean(backendRelease?.isMandatory)
@@ -200,8 +232,51 @@ export function resolveUpdateSnapshot(params: {
     }
   }
 
-  // 4. Non-Play installation (e.g. sideloaded / GitHub Release APK) with newer release in Supabase
+  // 4. Non-Play installation with newer release in Supabase
   if (backendHasNewerVersion && backendRelease) {
+    // 4a. Sideload build with verified HTTPS .apk asset -> Direct in-app download + Android Package Installer
+    if (
+      !playInfo?.isPlayStoreInstalled &&
+      effectiveBuildChannel === 'sideload' &&
+      isDirectApkDownloadUrl(backendRelease.storeUrl)
+    ) {
+      const cleanAvail = String(backendRelease.version || '').replace(/^v/i, '')
+      const cleanReady = String(readyDirectApkVersion || '').replace(/^v/i, '')
+      if (cleanAvail && cleanReady === cleanAvail) {
+        const size = Math.max(1, Number(readyDirectApkBytes) || 1)
+        return {
+          state: 'INSTALL_CONFIRMATION',
+          channel: 'direct_apk',
+          flowType: 'direct',
+          currentVersion,
+          availableVersion: backendRelease.version,
+          releaseTitle,
+          releaseNotes,
+          isMandatory,
+          storeUrl: backendRelease.storeUrl,
+          progress: computeDownloadProgress(size, size),
+          statusMessage: 'ExpenseTracker has downloaded the latest version and is ready to install.',
+          installerPackage: playInfo?.installerPackage,
+        }
+      }
+
+      return {
+        state: 'UPDATE_AVAILABLE',
+        channel: 'direct_apk',
+        flowType: 'direct',
+        currentVersion,
+        availableVersion: backendRelease.version,
+        releaseTitle,
+        releaseNotes,
+        isMandatory,
+        storeUrl: backendRelease.storeUrl,
+        progress: computeDownloadProgress(0, 0),
+        statusMessage: 'Downloads directly inside ExpenseTracker with live progress — no browser redirect.',
+        installerPackage: playInfo?.installerPackage,
+      }
+    }
+
+    // 4b. Play Store build installed outside Google Play (no REQUEST_INSTALL_PACKAGES) -> external release fallback
     return {
       state: 'UPDATE_AVAILABLE',
       channel: 'external_release',
@@ -222,8 +297,12 @@ export function resolveUpdateSnapshot(params: {
 
   return {
     state: playInfo?.supported ? 'IDLE' : 'UNAVAILABLE',
-    channel: playInfo?.isPlayStoreInstalled ? 'google_play' : 'none',
-    flowType: 'flexible',
+    channel: playInfo?.isPlayStoreInstalled
+      ? 'google_play'
+      : effectiveBuildChannel === 'sideload'
+        ? 'direct_apk'
+        : 'none',
+    flowType: effectiveBuildChannel === 'sideload' && !playInfo?.isPlayStoreInstalled ? 'direct' : 'flexible',
     currentVersion,
     availableVersion: currentVersion,
     releaseTitle: '',

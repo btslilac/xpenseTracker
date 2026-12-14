@@ -61,10 +61,17 @@ import {
   addNativePlayUpdateListener,
   checkNativePlayUpdate,
   completeNativeFlexibleUpdate,
+  getNativeDistributionInfo,
   startNativeFlexibleUpdate,
   startNativeImmediateUpdate,
   unregisterNativePlayUpdateListener,
 } from './src/native/inAppUpdate'
+import {
+  downloadDirectApkUpdate,
+  getCachedDirectApk,
+  installDirectApkUpdate,
+  isDirectApkDownloadActive,
+} from './src/lib/directApkUpdater'
 import {
   markUpdateVersionAnnounced,
   notifyUpdateReadyInBackground,
@@ -297,6 +304,7 @@ function RootApp() {
   const isSyncingCapturedExpenses = useRef(false)
   const updateSnapshotRef = useRef<UpdateUiSnapshot | null>(null)
   const updateCheckInFlightRef = useRef(false)
+  const pendingApkInstallVersionRef = useRef<string | null>(null)
   const appStateRef = useRef(AppState.currentState)
   const insets = useSafeAreaInsets()
   const colorScheme = useColorScheme()
@@ -572,6 +580,17 @@ function RootApp() {
   }, [])
 
   const reconcileInAppUpdateState = useCallback(async (opts: { interactive?: boolean; forceOpenModal?: boolean } = {}) => {
+    // Preserve active in-app APK download progress if the user reopens the modal mid-download
+    if (
+      isDirectApkDownloadActive() &&
+      updateSnapshotRef.current?.channel === 'direct_apk' &&
+      updateSnapshotRef.current.state === 'DOWNLOADING'
+    ) {
+      if (opts.forceOpenModal || opts.interactive) {
+        pushUpdateModalToWeb(updateSnapshotRef.current, true)
+      }
+      return updateSnapshotRef.current
+    }
     if (updateCheckInFlightRef.current) return updateSnapshotRef.current
     updateCheckInFlightRef.current = true
     try {
@@ -582,11 +601,19 @@ function RootApp() {
       if (backendOutcome.latestRelease) {
         latestReleaseRef.current = backendOutcome.latestRelease
       }
+      const cachedDirectApk =
+        backendOutcome.status === 'update_available' && backendOutcome.latestRelease
+          ? getCachedDirectApk(backendOutcome.latestRelease.version)
+          : null
+
       const snapshot = resolveUpdateSnapshot({
         currentVersion: APP_VERSION,
         playInfo,
         backendRelease: backendOutcome.latestRelease,
         backendHasNewerVersion: backendOutcome.status === 'update_available',
+        buildChannel: playInfo.buildChannel,
+        readyDirectApkVersion: cachedDirectApk?.version || null,
+        readyDirectApkBytes: cachedDirectApk?.sizeBytes,
       })
       updateSnapshotRef.current = snapshot
 
@@ -594,9 +621,14 @@ function RootApp() {
         webViewRef.current?.injectJavaScript(
           `if (window.__stitchUpdateCenterResult) { window.__stitchUpdateCenterResult(${JSON.stringify(backendOutcome)}); } true;`
         )
+        if (snapshot.state === 'INSTALL_CONFIRMATION' || snapshot.state === 'DOWNLOADED') {
+          webViewRef.current?.injectJavaScript(
+            `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('ready'); } true;`
+          )
+        }
       }
 
-      // 1. If a Play Core flexible update finished downloading (e.g. while backgrounded or prior session),
+      // 1. If an update finished downloading (Play Core flexible or cached direct APK),
       //    ALWAYS prompt for explicit user confirmation to install — never auto-restart!
       if (snapshot.state === 'INSTALL_CONFIRMATION' || snapshot.state === 'DOWNLOADED') {
         pushUpdateModalToWeb(snapshot, true)
@@ -607,7 +639,7 @@ function RootApp() {
       if (snapshot.state === 'UPDATE_AVAILABLE' || snapshot.state === 'DOWNLOADING' || snapshot.state === 'PENDING') {
         if (opts.forceOpenModal || opts.interactive) {
           pushUpdateModalToWeb(snapshot, true)
-        } else if (snapshot.channel === 'google_play' && snapshot.availableVersion) {
+        } else if ((snapshot.channel === 'google_play' || snapshot.channel === 'direct_apk') && snapshot.availableVersion) {
           const shouldAnnounce = await shouldAnnounceUpdateVersion(snapshot.availableVersion)
           if (shouldAnnounce) {
             await markUpdateVersionAnnounced(snapshot.availableVersion)
@@ -725,7 +757,17 @@ function RootApp() {
         void syncNativeSmsQueue()
         // User opened/resumed the app: acknowledge delivered persistent due-date reminders & clear icon badge
         void acknowledgeLoanNotificationsOnAppOpen()
-        // Re-verify Play Core state on resume (surfaces Ready-to-Install confirmation if finished in background)
+        // If user just returned from granting "Install unknown apps" permission, resume APK installer
+        if (pendingApkInstallVersionRef.current) {
+          const pendingVersion = pendingApkInstallVersionRef.current
+          void getNativeDistributionInfo().then((dist) => {
+            if (dist.canRequestPackageInstalls && pendingApkInstallVersionRef.current === pendingVersion) {
+              pendingApkInstallVersionRef.current = null
+              void installDirectApkUpdate(pendingVersion).catch(() => {})
+            }
+          })
+        }
+        // Re-verify update state on resume (surfaces Ready-to-Install confirmation if finished in background)
         if (isAuthenticated) {
           void reconcileInAppUpdateState({ interactive: false })
         }
@@ -2617,6 +2659,80 @@ function RootApp() {
       if (type === 'updates.start') {
         const flowType = message.flowType === 'immediate' ? 'immediate' : 'flexible'
         const currentSnap = updateSnapshotRef.current
+
+        if (currentSnap?.channel === 'direct_apk') {
+          if (isDirectApkDownloadActive()) {
+            pushUpdateModalToWeb(currentSnap, true)
+            return
+          }
+          const targetUrl = String(currentSnap.storeUrl || latestReleaseRef.current?.storeUrl || '').trim()
+          const targetVersion = String(message.version || currentSnap.availableVersion || '').trim()
+
+          const initialDlSnap: UpdateUiSnapshot = {
+            ...currentSnap,
+            state: 'DOWNLOADING',
+            progress: computeDownloadProgress(0, 0),
+            statusMessage: 'Starting download inside ExpenseTracker…',
+          }
+          pushUpdateModalToWeb(initialDlSnap, true)
+          webViewRef.current?.injectJavaScript(
+            `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('downloading'); } true;`
+          )
+
+          void (async () => {
+            try {
+              const downloaded = await downloadDirectApkUpdate({
+                url: targetUrl,
+                version: targetVersion,
+                onProgress: (progress) => {
+                  const statusMessage =
+                    progress.percent !== null
+                      ? `Downloading update (${progress.percent}%)…`
+                      : 'Downloading update package…'
+                  pushUpdateModalToWeb(
+                    {
+                      ...currentSnap,
+                      state: 'DOWNLOADING',
+                      progress,
+                      statusMessage,
+                    },
+                    false
+                  )
+                },
+              })
+
+              const readySnap: UpdateUiSnapshot = {
+                ...currentSnap,
+                state: 'INSTALL_CONFIRMATION',
+                progress: computeDownloadProgress(downloaded.sizeBytes, downloaded.sizeBytes),
+                statusMessage: 'ExpenseTracker has downloaded the update package and verified it is ready to install.',
+              }
+              updateSnapshotRef.current = readySnap
+              webViewRef.current?.injectJavaScript(
+                `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('ready'); } true;`
+              )
+
+              if (appStateRef.current !== 'active') {
+                void notifyUpdateReadyInBackground(readySnap.availableVersion || targetVersion || 'latest')
+              } else {
+                pushUpdateModalToWeb(readySnap, true)
+              }
+            } catch (err: any) {
+              const failedSnap: UpdateUiSnapshot = {
+                ...currentSnap,
+                state: 'FAILED',
+                statusMessage:
+                  err?.message || 'Download could not finish. Check your internet connection or storage space and try again.',
+              }
+              pushUpdateModalToWeb(failedSnap, true)
+              webViewRef.current?.injectJavaScript(
+                `if (window.__stitchUpdateDownloadState) { window.__stitchUpdateDownloadState('reset'); } true;`
+              )
+            }
+          })()
+          return
+        }
+
         if (currentSnap?.channel === 'google_play') {
           try {
             const pendingSnap: UpdateUiSnapshot = {
@@ -2663,6 +2779,46 @@ function RootApp() {
       }
 
       if (type === 'updates.install') {
+        const currentSnap = updateSnapshotRef.current
+        if (currentSnap?.channel === 'direct_apk') {
+          const targetVersion = String(message.version || currentSnap.availableVersion || '').trim()
+          try {
+            const res = await installDirectApkUpdate(targetVersion)
+            if (res.status === 'PERMISSION_REQUIRED') {
+              pendingApkInstallVersionRef.current = targetVersion
+              pushUpdateModalToWeb(
+                {
+                  ...currentSnap,
+                  state: 'INSTALL_CONFIRMATION',
+                  statusMessage:
+                    'Allow "Install unknown apps" for ExpenseTracker in the Android settings screen, then return here to finish installing.',
+                },
+                true
+              )
+            } else {
+              pendingApkInstallVersionRef.current = null
+              pushUpdateModalToWeb(
+                {
+                  ...currentSnap,
+                  state: 'INSTALL_CONFIRMATION',
+                  statusMessage: 'Android installer opened. Confirm installation in the system prompt to complete the update.',
+                },
+                false
+              )
+            }
+          } catch (err: any) {
+            pushUpdateModalToWeb(
+              {
+                ...currentSnap,
+                state: 'FAILED',
+                statusMessage: err?.message || 'Could not launch the Android installer. Tap Try Again to re-download.',
+              },
+              true
+            )
+          }
+          return
+        }
+
         try {
           await completeNativeFlexibleUpdate()
         } catch (err: any) {

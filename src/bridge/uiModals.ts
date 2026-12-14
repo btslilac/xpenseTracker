@@ -2337,6 +2337,7 @@ export function getUiModalsScript(): string {
       var isReady = state === 'DOWNLOADED' || state === 'INSTALL_CONFIRMATION';
       var isFailed = state === 'FAILED';
       var isExternal = snap.channel === 'external_release';
+      var isDirectApk = snap.channel === 'direct_apk';
       var curVer = String(snap.currentVersion || '').replace(/^v/i, '');
       var newVer = String(snap.availableVersion || '').replace(/^v/i, '');
       var prog = snap.progress || {};
@@ -2344,6 +2345,44 @@ export function getUiModalsScript(): string {
       var sizeLine = prog.downloadedLabel && prog.totalLabel
         ? (prog.downloadedLabel + ' / ' + prog.totalLabel)
         : (prog.downloadedLabel ? (prog.downloadedLabel + ' downloaded') : '');
+
+      var dlDefaultMsg = isDirectApk
+        ? 'Downloading update inside ExpenseTracker…'
+        : 'Downloading update via Google Play…';
+
+      // Fast in-place DOM update during active download so CSS width transitions glide smoothly
+      // and taps on "Continue in Background" are never dropped by innerHTML replacement.
+      if (isDownloading && card.getAttribute('data-upd-mode') === 'downloading') {
+        var statusEl = card.querySelector('[data-upd-status-msg]');
+        var pctEl = card.querySelector('[data-upd-pct]');
+        var barWrap = card.querySelector('[data-upd-bar-wrap]');
+        var sizeEl = card.querySelector('[data-upd-size]');
+        if (statusEl) statusEl.textContent = snap.statusMessage || dlDefaultMsg;
+        if (pctEl) {
+          pctEl.textContent = pct !== null ? (pct + '%') : '';
+          pctEl.style.display = pct !== null ? '' : 'none';
+        }
+        if (barWrap) {
+          var fillEl = barWrap.querySelector('[data-upd-bar-fill]');
+          if (!prog.indeterminate && pct !== null) {
+            if (fillEl) {
+              fillEl.style.width = pct + '%';
+            } else {
+              barWrap.innerHTML = '<div data-upd-bar-fill style="height:100%;border-radius:999px;background:var(--action-primary);width:' + pct + '%;transition:width 180ms ease;"></div>';
+            }
+          } else if (!barWrap.querySelector('.xp-update-bar-indet')) {
+            barWrap.innerHTML = '<div class="xp-update-bar-indet" style="height:100%;border-radius:999px;background:var(--action-primary);"></div>';
+          }
+        }
+        if (sizeEl) {
+          sizeEl.textContent = sizeLine || '';
+          sizeEl.style.display = sizeLine ? '' : 'none';
+        }
+        return;
+      }
+
+      var modeKey = isDownloading ? 'downloading' : (isReady ? 'ready' : (isFailed ? 'failed' : 'available'));
+      card.setAttribute('data-upd-mode', modeKey);
 
       var titleText = isReady
         ? 'Update ready'
@@ -2359,34 +2398,43 @@ export function getUiModalsScript(): string {
 
       if (isDownloading) {
         var barHtml = (!prog.indeterminate && pct !== null)
-          ? '<div style="height:100%;border-radius:999px;background:var(--action-primary);width:' + pct + '%;transition:width 180ms ease;"></div>'
+          ? '<div data-upd-bar-fill style="height:100%;border-radius:999px;background:var(--action-primary);width:' + pct + '%;transition:width 180ms ease;"></div>'
           : '<div class="xp-update-bar-indet" style="height:100%;border-radius:999px;background:var(--action-primary);"></div>';
+
+        var bgHint = isDirectApk
+          ? 'You can keep using ExpenseTracker while the update downloads in the background. Tap Install Now once complete.'
+          : 'You can keep using ExpenseTracker while Google Play downloads in the background. We will ask before installing.';
 
         bodyHtml =
           '<div style="padding:14px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px;">' +
             '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">' +
-              '<span style="font-size:12.5px;font-weight:700;color:var(--text-primary);">' + escapeHtml(snap.statusMessage || 'Downloading update via Google Play…') + '</span>' +
-              (pct !== null ? '<span style="font-size:13px;font-weight:900;color:var(--action-primary);font-variant-numeric:tabular-nums;">' + pct + '%</span>' : '') +
+              '<span data-upd-status-msg style="font-size:12.5px;font-weight:700;color:var(--text-primary);">' + escapeHtml(snap.statusMessage || dlDefaultMsg) + '</span>' +
+              '<span data-upd-pct style="font-size:13px;font-weight:900;color:var(--action-primary);font-variant-numeric:tabular-nums;' + (pct !== null ? '' : 'display:none;') + '">' + (pct !== null ? (pct + '%') : '') + '</span>' +
             '</div>' +
-            '<div style="width:100%;height:8px;border-radius:999px;background:var(--surface-container-high);overflow:hidden;">' + barHtml + '</div>' +
-            (sizeLine ? '<div style="font-size:11px;font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums;">' + escapeHtml(sizeLine) + '</div>' : '') +
+            '<div data-upd-bar-wrap style="width:100%;height:8px;border-radius:999px;background:var(--surface-container-high);overflow:hidden;">' + barHtml + '</div>' +
+            '<div data-upd-size style="font-size:11px;font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums;' + (sizeLine ? '' : 'display:none;') + '">' + escapeHtml(sizeLine) + '</div>' +
           '</div>' +
-          '<p style="margin:0;font-size:11.5px;line-height:1.45;color:var(--text-secondary);">You can keep using ExpenseTracker while Google Play downloads in the background. We will ask before installing.</p>';
+          '<p style="margin:0;font-size:11.5px;line-height:1.45;color:var(--text-secondary);">' + escapeHtml(bgHint) + '</p>';
 
         footerHtml =
           '<button type="button" class="stitch-btn stitch-btn-secondary" style="width:100%;" data-upd-minimize>' +
             '<span class="material-symbols-outlined text-[18px]">minimize</span> Continue in Background' +
           '</button>';
       } else if (isReady) {
+        var readySubMsg = snap.statusMessage || 'ExpenseTracker has downloaded the latest version successfully.';
+        var readyHint = isDirectApk
+          ? 'Tap Install Now to launch the Android installer directly inside ExpenseTracker — no browser required.'
+          : 'Tap Install Now to apply the update through Google Play. ExpenseTracker will restart briefly to finish installing.';
+
         bodyHtml =
           '<div style="padding:14px;border-radius:16px;background:var(--fin-income-bg);border:1px solid var(--border-subtle);display:flex;align-items:center;gap:12px;">' +
             '<span class="material-symbols-outlined" style="font-size:26px;color:var(--fin-income);">check_circle</span>' +
             '<div style="min-width:0;">' +
               '<div style="font-size:13px;font-weight:800;color:var(--text-primary);">Download complete</div>' +
-              '<div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">ExpenseTracker has downloaded the latest version successfully.</div>' +
+              '<div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">' + escapeHtml(readySubMsg) + '</div>' +
             '</div>' +
           '</div>' +
-          '<p style="margin:0;font-size:11.5px;line-height:1.45;color:var(--text-secondary);">Tap Install Now to apply the update through Google Play. ExpenseTracker will restart briefly to finish installing.</p>';
+          '<p style="margin:0;font-size:11.5px;line-height:1.45;color:var(--text-secondary);">' + escapeHtml(readyHint) + '</p>';
 
         footerHtml =
           '<button type="button" class="stitch-btn stitch-btn-secondary" data-upd-later>Later</button>' +
@@ -2402,13 +2450,19 @@ export function getUiModalsScript(): string {
           '<button type="button" class="stitch-btn stitch-btn-secondary" data-upd-later>Close</button>' +
           '<button type="button" class="stitch-btn stitch-btn-primary" data-upd-start>Try Again</button>';
       } else {
+        var availDefaultMsg = isExternal
+          ? 'Installed outside Google Play. Review the official release page to install.'
+          : (isDirectApk
+              ? 'Downloads directly inside ExpenseTracker with live progress.'
+              : 'Downloads securely in-app through Google Play.');
+
         bodyHtml =
           '<div style="padding:12px 14px;border-radius:16px;background:var(--surface-container-low);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:6px;">' +
             '<div style="font-size:12px;font-weight:800;color:var(--text-primary);">' + escapeHtml(snap.releaseTitle || 'What&#39;s new') + '</div>' +
             '<p style="margin:0;font-size:12px;line-height:1.5;color:var(--text-secondary);">' + escapeHtml(snap.releaseNotes || 'Bug fixes, dark mode improvements, and stability updates.') + '</p>' +
           '</div>' +
           '<p style="margin:0;font-size:11px;line-height:1.45;color:var(--text-muted);">' +
-            escapeHtml(snap.statusMessage || (isExternal ? 'Installed outside Google Play. Review the official release page to install.' : 'Downloads securely in-app through Google Play.')) +
+            escapeHtml(snap.statusMessage || availDefaultMsg) +
           '</p>';
 
         footerHtml =

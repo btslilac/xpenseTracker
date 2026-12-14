@@ -1,5 +1,5 @@
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native'
-import type { PlayUpdateInfoSnapshot } from '../lib/inAppUpdateState'
+import type { BuildDistributionChannel, PlayUpdateInfoSnapshot } from '../lib/inAppUpdateState'
 
 export type PlayInstallStateEvent = {
   status: PlayUpdateInfoSnapshot['installStatus']
@@ -8,16 +8,27 @@ export type PlayInstallStateEvent = {
   installErrorCode: number
 }
 
+export type NativeDistributionInfo = {
+  installerPackage: string
+  isPlayStoreInstalled: boolean
+  packageName: string
+  buildChannel: BuildDistributionChannel
+  canRequestPackageInstalls: boolean
+}
+
 type NativeInAppUpdateModule = {
   getDistributionInfo: () => Promise<{
     installerPackage: string
     isPlayStoreInstalled: boolean
     packageName: string
+    buildChannel?: string
+    canRequestPackageInstalls?: boolean
   }>
   checkPlayUpdate: () => Promise<PlayUpdateInfoSnapshot>
   startFlexibleUpdate: () => Promise<{ status: string; resultCode?: number }>
   startImmediateUpdate: () => Promise<{ status: string; resultCode?: number }>
   completeFlexibleUpdate: () => Promise<boolean>
+  installDownloadedApk?: (contentUri: string) => Promise<{ status: 'LAUNCHED' | 'PERMISSION_REQUIRED' }>
   unregisterListener: () => void
 }
 
@@ -70,6 +81,45 @@ export async function startNativeImmediateUpdate(): Promise<{ status: string; re
     throw new Error('Google Play In-App Updates are unavailable on this build.')
   }
   return nativeModule.startImmediateUpdate()
+}
+
+export async function getNativeDistributionInfo(): Promise<NativeDistributionInfo> {
+  if (!nativeModule) {
+    return {
+      installerPackage: '',
+      isPlayStoreInstalled: false,
+      packageName: 'com.xpensetracker',
+      buildChannel: 'play',
+      canRequestPackageInstalls: false,
+    }
+  }
+  try {
+    const info = await nativeModule.getDistributionInfo()
+    return {
+      installerPackage: info.installerPackage || '',
+      isPlayStoreInstalled: Boolean(info.isPlayStoreInstalled),
+      packageName: info.packageName || 'com.xpensetracker',
+      buildChannel: info.buildChannel === 'sideload' ? 'sideload' : 'play',
+      canRequestPackageInstalls: Boolean(info.canRequestPackageInstalls),
+    }
+  } catch {
+    return {
+      installerPackage: '',
+      isPlayStoreInstalled: false,
+      packageName: 'com.xpensetracker',
+      buildChannel: 'play',
+      canRequestPackageInstalls: false,
+    }
+  }
+}
+
+export async function installNativeDownloadedApk(
+  contentUri: string
+): Promise<{ status: 'LAUNCHED' | 'PERMISSION_REQUIRED' } | null> {
+  if (!nativeModule || typeof nativeModule.installDownloadedApk !== 'function') {
+    return null
+  }
+  return nativeModule.installDownloadedApk(contentUri)
 }
 
 export async function completeNativeFlexibleUpdate(): Promise<boolean> {

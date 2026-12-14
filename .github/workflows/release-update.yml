@@ -160,13 +160,14 @@ jobs:
             echo "Using repository release.keystore."
           fi
 
-      - name: Build signed Release APK
+      - name: Build signed Release APK (Sideload / Direct In-App Update Channel)
         working-directory: android
         env:
           EXPO_NO_TELEMETRY: '1'
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease \
+            -PdistributionChannel=sideload \
             -PMYAPP_UPLOAD_STORE_FILE=release.keystore \
             -PMYAPP_UPLOAD_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS || 'xpensetracker' }} \
             -PMYAPP_UPLOAD_STORE_PASSWORD=${{ secrets.ANDROID_STORE_PASSWORD || 'xpensetracker' }} \
@@ -179,6 +180,7 @@ jobs:
           EXPO_NO_TELEMETRY: '1'
         run: |
           ./gradlew bundleRelease \
+            -PdistributionChannel=play \
             -PMYAPP_UPLOAD_STORE_FILE=release.keystore \
             -PMYAPP_UPLOAD_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS || 'xpensetracker' }} \
             -PMYAPP_UPLOAD_STORE_PASSWORD=${{ secrets.ANDROID_STORE_PASSWORD || 'xpensetracker' }} \

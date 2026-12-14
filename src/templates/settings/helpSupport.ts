@@ -210,7 +210,7 @@ Switch anytime between Liquid Glass and Material 3 Expressive visual styles, Lig
 <div>
 <p class="text-[11px] uppercase tracking-[0.18em] text-on-surface-variant font-bold">Need direct help?</p>
 <h3 class="mt-1 text-base font-bold text-on-surface">Contact XpenseTracker Support</h3>
-<p class="mt-1 text-xs leading-5 text-on-surface-variant">Include your issue details and we will follow up via <span class="font-semibold text-on-surface">support@xpensetracker.app</span>.</p>
+<p class="mt-1 text-xs leading-5 text-on-surface-variant">Include your issue details and we will follow up via <span class="font-semibold text-on-surface">timtheesam@gmail.com</span>.</p>
 </div>
 <span class="px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold shrink-0">Direct</span>
 </div>

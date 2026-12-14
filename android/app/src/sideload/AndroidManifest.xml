@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Merged ONLY for sideload / direct GitHub Release APK builds (-PdistributionChannel=sideload).
+       Never merged into Google Play Store (.aab / -PdistributionChannel=play) builds. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

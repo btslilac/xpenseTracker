@@ -81,6 +81,16 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/**
+ * Distribution channel separation:
+ * - 'play' (default): Google Play Store compliant build (NO REQUEST_INSTALL_PACKAGES permission).
+ * - 'sideload': Direct GitHub Release APK build with in-app APK download & PackageInstaller permission.
+ * Pass `-PdistributionChannel=sideload` or env `XPENSE_DISTRIBUTION=sideload` for sideload APK builds.
+ */
+def rawDistributionChannel = (findProperty('distributionChannel') ?: System.getenv('XPENSE_DISTRIBUTION') ?: 'play').toString().trim().toLowerCase()
+def resolvedDistributionChannel = rawDistributionChannel == 'sideload' ? 'sideload' : 'play'
+def isSideloadBuild = resolvedDistributionChannel == 'sideload'
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -92,10 +102,21 @@ android {
         applicationId 'com.xpensetracker'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "1.2.1"
+        versionCode 10
+        versionName "1.2.2"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+        buildConfigField "String", "DISTRIBUTION_CHANNEL", "\"${resolvedDistributionChannel}\""
+    }
+    sourceSets {
+        if (isSideloadBuild) {
+            debug {
+                manifest.srcFile 'src/sideloadDebug/AndroidManifest.xml'
+            }
+            release {
+                manifest.srcFile 'src/sideload/AndroidManifest.xml'
+            }
+        }
     }
     signingConfigs {
         debug {
