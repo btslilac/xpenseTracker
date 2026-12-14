@@ -8,9 +8,15 @@ export type SyncAction = {
   payload: any
   matchKey?: string
   matchValue?: string
+  attempts?: number
 }
 
-type SyncListener = (info: { userId: string; pendingCount: number; lastSyncedAt?: string }) => void
+type SyncListener = (info: {
+  userId: string
+  pendingCount: number
+  isSyncing: boolean
+  lastSyncedAt?: string
+}) => void
 const syncListeners = new Set<SyncListener>()
 
 /**
@@ -55,21 +61,37 @@ function extractMissingColumn(table: string, error: unknown): string | null {
     return null
   }
 
+  const protectedCols = new Set(['id', 'user_id'])
+
   // Postgres: column loan_agreements.agreement_category does not exist
   const pgMatch = msg.match(/column\s+(?:[a-z0-9_]+\.)?([a-z0-9_]+)\s+does not exist/i)
   if (pgMatch?.[1]) {
     const col = pgMatch[1].toLowerCase()
-    if (OPTIONAL_SCHEMA_COLUMNS[table]?.has(col)) return col
+    if (!protectedCols.has(col) && (OPTIONAL_SCHEMA_COLUMNS[table]?.has(col) || col !== 'amount')) return col
   }
 
   // PostgREST schema cache: Could not find the 'agreement_category' column of 'loan_agreements'
   const pgrstMatch = msg.match(/Could not find the ['"]([a-z0-9_]+)['"] column/i)
   if (pgrstMatch?.[1]) {
     const col = pgrstMatch[1].toLowerCase()
-    if (OPTIONAL_SCHEMA_COLUMNS[table]?.has(col)) return col
+    if (!protectedCols.has(col) && (OPTIONAL_SCHEMA_COLUMNS[table]?.has(col) || col !== 'amount')) return col
   }
 
   return null
+}
+
+function isNonRetryableDbError(error: unknown): boolean {
+  const errObj = error as { code?: string; message?: string } | null
+  if (!errObj) return false
+  const code = String(errObj.code || '')
+  // 23503 = FK parent deleted, 42P01/PGRST205 = table missing, 22P02 = bad type syntax, 42501 = RLS denied
+  return (
+    code === '23503' ||
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    code === '22P02' ||
+    code === '42501'
+  )
 }
 
 async function executeSyncAction(userId: string, item: SyncAction): Promise<void> {
@@ -84,6 +106,11 @@ async function executeSyncAction(userId: string, item: SyncAction): Promise<void
     if (item.action === 'insert') {
       const res = await supabase.from(item.table).insert(payload)
       error = res.error
+      // Idempotent recovery: if row already exists (23505), upsert by id so it clears cleanly
+      if (error && String(error.code) === '23505' && payload && typeof payload === 'object' && 'id' in payload) {
+        const upRes = await supabase.from(item.table).upsert(payload, { onConflict: 'id' })
+        error = upRes.error
+      }
     } else if (item.action === 'update' && item.matchKey) {
       if (payload && typeof payload === 'object' && Object.keys(payload).length === 0) {
         return
@@ -108,6 +135,11 @@ async function executeSyncAction(userId: string, item: SyncAction): Promise<void
       continue
     }
 
+    if (isNonRetryableDbError(error)) {
+      console.warn(`[Sync] Dropping non-retryable mutation (${error?.code}) on ${item.table}`)
+      return
+    }
+
     throw error
   }
 }
@@ -119,10 +151,10 @@ export function subscribeSyncStatus(listener: SyncListener) {
   }
 }
 
-async function emitSyncStatus(userId: string, pendingCount: number, lastSyncedAt?: string) {
+async function emitSyncStatus(userId: string, pendingCount: number, lastSyncedAt?: string, syncing = false) {
   for (const listener of syncListeners) {
     try {
-      listener({ userId, pendingCount, lastSyncedAt })
+      listener({ userId, pendingCount, isSyncing: syncing, lastSyncedAt })
     } catch {
       // ignore subscriber errors
     }
@@ -199,10 +231,18 @@ export async function processSyncQueue(userId: string): Promise<{ processed: num
   try {
     const queue = await readSyncQueue(userId)
     if (queue.length === 0) {
-      await emitSyncStatus(userId, 0, await getLastSyncedAt(userId))
+      await emitSyncStatus(userId, 0, await getLastSyncedAt(userId), false)
       return { processed: 0, remaining: 0 }
     }
 
+    const net = await NetInfo.fetch()
+    const online = Boolean(net.isConnected && net.isInternetReachable !== false)
+    if (!online) {
+      await emitSyncStatus(userId, queue.length, await getLastSyncedAt(userId), false)
+      return { processed: 0, remaining: queue.length }
+    }
+
+    await emitSyncStatus(userId, queue.length, await getLastSyncedAt(userId), true)
     console.log(`[Sync] Processing ${queue.length} queued mutations...`)
     const remainingQueue: SyncAction[] = []
     let processed = 0
@@ -212,8 +252,13 @@ export async function processSyncQueue(userId: string): Promise<{ processed: num
         await executeSyncAction(userId, item)
         processed++
       } catch (err) {
-        console.warn(`[Sync] Failed to process queued item on ${item.table}, keeping in queue`, err)
-        remainingQueue.push(item)
+        const nextAttempts = (item.attempts || 0) + 1
+        if (nextAttempts < 3) {
+          console.warn(`[Sync] Failed queued item on ${item.table} (attempt ${nextAttempts}/3), keeping in queue`, err)
+          remainingQueue.push({ ...item, attempts: nextAttempts })
+        } else {
+          console.warn(`[Sync] Dropping permanently failing queued item on ${item.table} after ${nextAttempts} online attempts`, err)
+        }
       }
     }
 
@@ -221,7 +266,7 @@ export async function processSyncQueue(userId: string): Promise<{ processed: num
     if (processed > 0 || remainingQueue.length === 0) {
       await recordSyncedTimestamp(userId, remainingQueue.length)
     } else {
-      await emitSyncStatus(userId, remainingQueue.length, await getLastSyncedAt(userId))
+      await emitSyncStatus(userId, remainingQueue.length, await getLastSyncedAt(userId), false)
     }
     return { processed, remaining: remainingQueue.length }
   } finally {

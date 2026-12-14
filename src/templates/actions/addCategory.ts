@@ -6,7 +6,7 @@ export const addCategory = `<!DOCTYPE html>
     <title>XpenseTracker - Add Category</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script src="https://cdn.tailwindcss.com?plugins=container-queries"></script>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -94,33 +94,41 @@ export const addCategory = `<!DOCTYPE html>
     </style>
 </head>
 <body class="bg-background text-on-background font-body-base antialiased min-h-screen pt-16 flex flex-col relative selection:bg-primary-fixed selection:text-on-primary-fixed">
-    <header class="bg-white/80 backdrop-blur-lg fixed top-0 left-0 w-full z-50 shadow-sm px-5 h-16 flex items-center">
+    <header class="backdrop-blur-lg fixed top-0 left-0 w-full z-50 px-5 h-16 flex items-center border-b" style="background: var(--header-bg, rgba(255,255,255,0.88)); border-color: var(--border-subtle, rgba(148,163,184,0.22));">
         <div class="w-full max-w-xl md:max-w-2xl mx-auto flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <button class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors">
-                    <span class="material-symbols-outlined text-on-surface">arrow_back</span>
+                <button type="button" aria-label="Back" class="w-10 h-10 -ml-1.5 rounded-full flex items-center justify-center active:scale-95 transition-transform" style="color: var(--text-primary);">
+                    <span class="material-symbols-outlined">arrow_back</span>
                 </button>
-                <h1 class="text-xl font-bold text-indigo-900 font-title-lg">Add New Category</h1>
-            </div>
-            <div class="w-10 h-10 rounded-full bg-surface-container-high overflow-hidden shadow-sm ring-2 ring-primary-fixed">
-                 <span class="material-symbols-outlined text-primary w-full h-full flex items-center justify-center">person</span>
+                <h1 class="text-lg font-bold tracking-tight font-title-lg" style="color: var(--text-primary);">Add New Category</h1>
             </div>
         </div>
     </header>
 
     <main class="w-full max-w-xl md:max-w-2xl mx-auto flex-1 px-container-margin py-gutter pb-[40px] flex flex-col gap-gutter">
-        <section class="bg-surface-container-lowest rounded-xl shadow-sm p-card-padding flex flex-col gap-6">
-            <div class="flex p-1 bg-surface-container rounded-lg">
-                <button class="flex-1 py-2 px-4 rounded-md font-label-sm text-label-sm transition-all">Expense</button>
-                <button class="flex-1 py-2 px-4 rounded-md font-label-sm text-label-sm transition-all">Income</button>
+        <section class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm p-card-padding border border-outline-variant/40 flex flex-col gap-4">
+            <div class="flex p-1 rounded-xl border" style="background: var(--surface-container); border-color: var(--border-subtle);">
+                <button type="button" class="flex-1 py-2.5 px-4 rounded-lg font-label-sm text-xs font-bold transition-all">Expense</button>
+                <button type="button" class="flex-1 py-2.5 px-4 rounded-lg font-label-sm text-xs font-bold transition-all">Income</button>
             </div>
             
             <div class="flex flex-col gap-2">
-                <label class="font-label-sm text-label-sm text-on-surface-variant ml-1">Category Name</label>
+                <label for="name-input" class="font-label-sm text-xs font-bold uppercase tracking-wider text-on-surface-variant ml-0.5">Category Name</label>
                 <div class="relative">
-                    <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline-variant">edit_square</span>
-                    <input id="name-input" type="text" placeholder="e.g. Dining Out" class="w-full h-touch-target-min bg-surface-container-lowest border border-outline-variant/60 rounded-lg pl-12 pr-4 text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all placeholder:text-outline-variant/80 shadow-sm"/>
+                    <div id="name-leading-icon" class="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none" style="color: var(--action-primary);">
+                        <span class="material-symbols-outlined text-[19px]">edit_square</span>
+                    </div>
+                    <input id="name-input" type="text" placeholder="e.g. Groceries, Fuel, Salary, Freelance…" autocomplete="off" class="w-full h-12 bg-surface-container-low border border-outline-variant/60 rounded-xl pl-11 pr-4 text-sm font-semibold text-on-surface focus:border-primary outline-none transition-all"/>
                 </div>
+            </div>
+
+            <!-- Live Smart Category & Icon Options based on Expense/Income type + typed name -->
+            <div id="name-suggestions-section" class="flex flex-col gap-2 pt-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="name-suggestions-heading" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">Suggested Expense Options</span>
+                    <span class="text-[10px] font-medium" style="color: var(--text-muted);">Tap to apply</span>
+                </div>
+                <div id="name-suggestions-chips" class="flex flex-wrap gap-1.5"></div>
             </div>
         </section>
 
@@ -153,8 +161,8 @@ export const addCategory = `<!DOCTYPE html>
             </div>
         </section>
 
-        <section class="bg-surface-container-lowest rounded-xl shadow-sm p-card-padding flex flex-col gap-gutter">
-            <label class="font-label-sm text-label-sm text-on-surface-variant ml-1">Icon Color</label>
+        <section class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm p-card-padding border border-outline-variant/40 flex flex-col gap-3">
+            <label class="font-label-sm text-xs font-bold uppercase tracking-wider text-on-surface-variant ml-0.5">Accent Color</label>
             <div class="flex gap-4 overflow-x-auto py-2 px-1 snap-x hide-scrollbar">
                 <button data-color="#ba1a1a" class="w-11 h-11 rounded-full shrink-0 snap-center shadow-sm"></button>
                 <button data-color="#F59E0B" class="w-11 h-11 rounded-full shrink-0 snap-center shadow-sm"></button>

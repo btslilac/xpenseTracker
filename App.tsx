@@ -429,7 +429,6 @@ function RootApp() {
     if (isAuthenticatingRef.current) return
     isAuthenticatingRef.current = true
     try {
-      void hapticLight()
       const hasHardware = await LocalAuthentication.hasHardwareAsync()
       const isEnrolled = await LocalAuthentication.isEnrolledAsync()
       if (!hasHardware || !isEnrolled) {
@@ -1657,6 +1656,9 @@ function RootApp() {
       }
 
       if (type === 'haptic') {
+        if (resolvedAppearanceRef.current.reducedMotion) {
+          return
+        }
         if (message.style === 'heavy') {
           void hapticMedium()
         } else if (message.style === 'selection') {
@@ -2289,7 +2291,6 @@ function RootApp() {
       }
 
       if (type === 'open_relationship_dropdown') {
-        void hapticLight()
         const selected = String(message.selected || 'Friend')
         webViewRef.current?.injectJavaScript(`if (window.__stitchDropdown) { window.__stitchDropdown({ title: 'Select Relationship', subtitle: 'Choose your relationship with this contact', value: ${JSON.stringify(selected)}, options: [{ value: 'Family', label: 'Family', icon: 'family_restroom', subtitle: 'Immediate or extended family member' }, { value: 'Friend', label: 'Friend', icon: 'group', subtitle: 'Close friend or peer' }, { value: 'Co-worker', label: 'Co-worker', icon: 'work', subtitle: 'Colleague, associate, or business partner' }, { value: 'Business Partner', label: 'Business Partner', icon: 'handshake', subtitle: 'Vendor, partner, or client contact' }, { value: 'Other', label: 'Other', icon: 'person', subtitle: 'Other personal contact' }], onSelect: function(v) { if (window.__onRelationshipSelected) window.__onRelationshipSelected(v); } }); } true;`)
         return
@@ -3003,15 +3004,30 @@ function RootApp() {
         style={styles.lockContainer}
       >
         <StatusBar style={activeStatusBarStyle} animated={true} />
-        <View style={styles.lockContent}>
+        <View
+          style={[
+            styles.lockContent,
+            {
+              backgroundColor: themeVars.tokens.surfaceElevated,
+              borderColor: themeVars.tokens.outlineVariant,
+            },
+          ]}
+        >
+          <View style={[styles.lockBadgePill, { backgroundColor: themeVars.tokens.primaryContainer }]}>
+            <Text style={[styles.lockBadgeText, { color: themeVars.tokens.onPrimaryContainer }]}>
+              PRIVACY SHIELD
+            </Text>
+          </View>
+
           <View style={[styles.lockIconCircle, { backgroundColor: themeVars.tokens.primaryContainer }]}>
             <Text style={styles.lockEmoji}>🛡️</Text>
           </View>
+
           <Text style={[styles.lockTitle, { color: themeVars.tokens.textPrimary }]}>
             XpenseTracker Protected
           </Text>
           <Text style={[styles.lockSubtitle, { color: themeVars.tokens.textSecondary }]}>
-            Biometric authentication is required to access your financial records, loans, and sensitive balances.
+            Authenticate with biometrics or your device PIN / password to view your balances, transactions, and lending records.
           </Text>
 
           <AnimatedButton
@@ -3019,12 +3035,16 @@ function RootApp() {
             style={[styles.lockPrimaryBtn, { backgroundColor: themeVars.tokens.primary, shadowColor: themeVars.tokens.primary }]}
             onPress={() => void authenticateWithBiometrics()}
           >
-            <Text style={[styles.lockPrimaryBtnText, { color: themeVars.tokens.onPrimary }]}>Unlock with Face / Fingerprint</Text>
+            <Text style={[styles.lockPrimaryBtnText, { color: themeVars.tokens.onPrimary }]}>
+              Unlock XpenseTracker
+            </Text>
           </AnimatedButton>
 
-          <Text style={[styles.lockHint, { color: themeVars.tokens.textMuted }]}>
-            Device PIN / passcode fallback is available
-          </Text>
+          <View style={[styles.lockHintBox, { backgroundColor: themeVars.tokens.surfaceContainer, borderColor: themeVars.tokens.outlineVariant }]}>
+            <Text style={[styles.lockHint, { color: themeVars.tokens.textSecondary }]}>
+              Fingerprint, Face Unlock, or Device PIN / Password supported
+            </Text>
+          </View>
         </View>
       </AnimatedOverlay>
     </View>
@@ -3151,53 +3171,77 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 9999,
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 28,
   },
   lockContent: {
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 384,
     alignItems: 'center',
+    borderRadius: 28,
+    borderWidth: 1,
+    paddingHorizontal: 26,
+    paddingVertical: 30,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  lockBadgePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 16,
+  },
+  lockBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
   },
   lockIconCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
+    width: 76,
+    height: 76,
+    borderRadius: 24,
     backgroundColor: '#e0e7ff',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   lockIconCircleDark: {
     backgroundColor: '#312e81',
   },
   lockEmoji: {
-    fontSize: 38,
+    fontSize: 34,
   },
   lockTitle: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '800',
     color: '#0f172a',
     textAlign: 'center',
     marginBottom: 10,
+    paddingHorizontal: 4,
   },
   lockSubtitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: '#64748b',
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 32,
-    paddingHorizontal: 8,
+    marginBottom: 26,
+    paddingHorizontal: 6,
   },
   lockPrimaryBtn: {
     width: '100%',
+    minHeight: 52,
     borderRadius: 16,
     backgroundColor: '#4f46e5',
     paddingVertical: 15,
+    paddingHorizontal: 22,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#4f46e5',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.28,
     shadowRadius: 10,
     elevation: 4,
   },
@@ -3205,12 +3249,23 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
+    textAlign: 'center',
+  },
+  lockHintBox: {
+    width: '100%',
+    marginTop: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   lockHint: {
     fontSize: 12,
     color: '#94a3b8',
-    marginTop: 16,
     textAlign: 'center',
+    lineHeight: 17,
   },
 
   // Dropdown Modal Styles

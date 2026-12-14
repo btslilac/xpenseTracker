@@ -184,8 +184,18 @@ export function AnimatedButton({
     transform: [{ scale: scale.value }],
   }))
 
+  const flatStyle = StyleSheet.flatten(style)
+  const wrapperLayoutStyle: ViewStyle | null =
+    flatStyle && (flatStyle.width !== undefined || flatStyle.alignSelf !== undefined || flatStyle.flex !== undefined)
+      ? {
+          ...(flatStyle.width !== undefined ? { width: flatStyle.width } : null),
+          ...(flatStyle.alignSelf !== undefined ? { alignSelf: flatStyle.alignSelf } : null),
+          ...(flatStyle.flex !== undefined ? { flex: flatStyle.flex } : null),
+        }
+      : null
+
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View style={[wrapperLayoutStyle, animatedStyle]}>
       <Pressable
         disabled={disabled}
         style={style}

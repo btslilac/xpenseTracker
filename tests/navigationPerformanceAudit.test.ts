@@ -332,3 +332,145 @@ test('Templates contain zero blocking external avatar requests and non-avatar ro
   assert.ok(dashPayload.avatarUrl.length > 1000, 'Avatar routes should receive default avatar fallback')
   assert.equal(lendingReportPayload.avatarUrl, '', 'Non-avatar routes must omit ~145 KB base64 default avatar')
 })
+
+test('Every injected StitchRoute compiles all inline <script> blocks with zero SyntaxError and addCategory renders Tabler icons + live name options', () => {
+  const { account, agreements, payments } = createSamplePortfolio()
+  const allRoutes = [
+    'signin',
+    'signup',
+    'forgotPassword',
+    'dashboard',
+    'transactions',
+    'analytics',
+    'categories',
+    'addCategory',
+    'editCategory',
+    'addExpense',
+    'profile',
+    'personalInfo',
+    'budget',
+    'notifications',
+    'appearance',
+    'helpSupport',
+    'lendingDashboard',
+    'lendingAgreements',
+    'createAgreement',
+    'agreementDetails',
+    'recordPayment',
+    'lendingProfile',
+    'lendingAnalytics',
+    'updateCenter',
+    'privacyDataCenter',
+    'parentalConsent',
+    'privacyPolicy',
+    'termsOfService',
+  ] as const
+
+  for (const route of allRoutes) {
+    const html = buildStitchHtml(
+      route,
+      account,
+      { id: agreements[0].id, agreementId: agreements[0].id, _colorScheme: 'dark' },
+      { agreements, payments, profile: null },
+    )
+    const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]
+    assert.ok(scripts.length >= 2, `Route ${route} should contain injected scripts`)
+    for (let i = 0; i < scripts.length; i++) {
+      const code = scripts[i][1]
+      if (!code.trim()) continue
+      assert.doesNotThrow(
+        () => new Function(code),
+        `Route "${route}" script #${i} must compile with zero SyntaxError`,
+      )
+    }
+  }
+
+  // Execute full injected addCategory bundle against a minimal DOM to verify Tabler icons & live name suggestions render
+  const addCatHtml = buildStitchHtml('addCategory', account, { _colorScheme: 'dark' })
+  const addCatScripts = [...addCatHtml.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]
+  const injectedBundle = addCatScripts[addCatScripts.length - 1][1]
+
+  const els = new Map<string, any>()
+  const makeEl = (id: string) => ({
+    id,
+    value: '',
+    textContent: '',
+    innerText: '',
+    innerHTML: '',
+    style: {},
+    listeners: {} as Record<string, Function[]>,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {},
+    removeAttribute() {},
+    getAttribute: () => null,
+    querySelectorAll: () => [],
+    addEventListener(ev: string, cb: Function) {
+      this.listeners[ev] = this.listeners[ev] || []
+      this.listeners[ev].push(cb)
+    },
+    focus() {},
+  })
+  const getEl = (id: string) => {
+    if (!els.has(id)) els.set(id, makeEl(id))
+    return els.get(id)
+  }
+
+  const fakeWin: any = {
+    innerWidth: 390,
+    addEventListener() {},
+    requestAnimationFrame: (cb: Function) => cb(),
+  }
+  const fakeDoc: any = {
+    documentElement: {
+      className: 'dark',
+      setAttribute() {},
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => true },
+    },
+    body: { appendChild() {} },
+    getElementById: getEl,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: (tag: string) => makeEl(tag),
+    addEventListener() {},
+    dispatchEvent() {},
+  }
+
+  const exec = new Function('window', 'document', 'localStorage', 'sessionStorage', 'CustomEvent', injectedBundle)
+  exec(
+    fakeWin,
+    fakeDoc,
+    { getItem: () => null, setItem() {}, removeItem() {} },
+    { getItem: () => null, setItem() {}, removeItem() {} },
+    function CustomEvent() {},
+  )
+
+  assert.ok(
+    getEl('icon-picker-grid').innerHTML.includes('xp-tabler-icon'),
+    'Add New Category grid must render Tabler SVG icons immediately on load',
+  )
+  assert.ok(
+    getEl('name-suggestions-chips').innerHTML.includes('data-suggest-id='),
+    'Popular Expense/Income option chips must render immediately below Category Name',
+  )
+
+  // Simulate user typing "Fuel" into Category Name
+  const nameInput = getEl('name-input')
+  nameInput.value = 'Fuel'
+  for (const fn of nameInput.listeners.input || []) {
+    fn({ target: nameInput })
+  }
+
+  assert.ok(
+    getEl('name-suggestions-heading').textContent.includes('Fuel'),
+    'Suggestions heading must update live to match typed category name',
+  )
+  assert.ok(
+    getEl('name-suggestions-chips').innerHTML.includes('expense.transport.fuel'),
+    'Typing "Fuel" must surface the Fuel Tabler icon option',
+  )
+  assert.equal(
+    getEl('selected-icon-preview-label').textContent,
+    'Fuel',
+    'Typing "Fuel" must auto-preview the matching Fuel Tabler icon when unlocked',
+  )
+})

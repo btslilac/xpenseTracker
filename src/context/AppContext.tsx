@@ -509,6 +509,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSyncStatus((prev) => ({
           ...prev,
           pendingCount: info.pendingCount,
+          isSyncing: info.isSyncing,
           lastSyncedAt: info.lastSyncedAt ?? prev.lastSyncedAt,
         }))
       }

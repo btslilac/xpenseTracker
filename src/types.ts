@@ -75,6 +75,7 @@ export type SyncMetadata = {
   pendingCount: number
   lastSyncedAt?: string
   isRefreshing?: boolean
+  isSyncing?: boolean
   lastRefreshError?: string
 }
 

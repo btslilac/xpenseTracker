@@ -201,7 +201,8 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
       position: fixed;
       top: calc(var(--safe-area-top, 0px) + ${route === 'dashboard' ? '0.6rem' : '4.25rem'});
       left: 50%;
-      transform: translate3d(-50%, 0, 0);
+      transform: translate3d(-50%, -6px, 0);
+      opacity: 0;
       z-index: 65;
       display: none;
       align-items: center;
@@ -218,9 +219,15 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
       color: var(--text-primary, ${vars.tokens.textPrimary});
       border: 1px solid var(--border-subtle, ${vars.tokens.borderSubtle});
       box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.32);
-      pointer-events: none;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 160ms ease, transform 160ms ease;
     }
-    #xp-sync-freshness-pill.is-visible { display: inline-flex; }
+    #xp-sync-freshness-pill.is-visible {
+      display: inline-flex;
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
     #xp-sync-freshness-pill.is-actionable {
       pointer-events: auto;
       cursor: pointer;
@@ -415,6 +422,21 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
     (function() {
       var suppressFreshness = ${isAuthOrOnboardingRoute ? 'true' : 'false'};
       var pillEl = null;
+      var autoHideTimer = null;
+      var wasActivelySyncing = false;
+
+      function hideFreshnessPill() {
+        clearTimeout(autoHideTimer);
+        autoHideTimer = null;
+        if (pillEl) {
+          pillEl.classList.remove('is-visible', 'is-actionable');
+        }
+      }
+
+      function scheduleAutoHide(ms) {
+        clearTimeout(autoHideTimer);
+        autoHideTimer = setTimeout(hideFreshnessPill, ms);
+      }
 
       function ensureFreshnessPill() {
         if (suppressFreshness || !document.body) return null;
@@ -427,12 +449,14 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
           pillEl.setAttribute('role', 'status');
           pillEl.setAttribute('aria-live', 'polite');
           pillEl.addEventListener('click', function() {
-            if (!pillEl.classList.contains('is-actionable')) return;
-            if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
-              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'sync.retry' }));
-            } else if (window.__stitchPost) {
-              window.__stitchPost({ type: 'sync.retry' });
+            if (pillEl.classList.contains('is-actionable')) {
+              if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'sync.retry' }));
+              } else if (window.__stitchPost) {
+                window.__stitchPost({ type: 'sync.retry' });
+              }
             }
+            hideFreshnessPill();
           });
           document.body.appendChild(pillEl);
         }
@@ -446,65 +470,87 @@ export function inject(baseHtml: string, script: string, payload?: any, route?: 
           if (!el) return;
 
           var isOnline = meta.isOnline !== false;
-          var isRefreshing = Boolean(meta.isRefreshing);
+          var activeSync = Boolean(meta.isRefreshing || meta.isSyncing);
           var pending = Math.max(0, Number(meta.pendingCount) || 0);
           var hasError = Boolean(meta.lastRefreshError);
 
-          el.classList.remove('is-visible', 'is-actionable');
-          el.removeAttribute('role');
+          clearTimeout(autoHideTimer);
+          el.classList.remove('is-actionable');
           el.setAttribute('role', 'status');
 
           if (!isOnline) {
+            wasActivelySyncing = false;
             var offlineText = pending > 0
-              ? 'Offline · Cached data (' + pending + ' queued)'
+              ? 'Offline · Saved locally (' + pending + ' queued)'
               : 'Offline · Showing cached data';
             el.innerHTML = '<span class="xp-sync-dot" style="background:#f59e0b;"></span><span>' + offlineText + '</span>';
             el.classList.add('is-visible');
+            scheduleAutoHide(4000);
             return;
           }
 
-          if (isRefreshing) {
-            el.innerHTML = '<span class="xp-sync-spinner"></span><span>Refreshing latest data…</span>';
+          if (activeSync) {
+            wasActivelySyncing = true;
+            var syncLabel = pending > 0
+              ? ('Syncing ' + pending + ' ' + (pending === 1 ? 'change' : 'changes') + '…')
+              : 'Syncing latest data…';
+            el.innerHTML = '<span class="xp-sync-spinner"></span><span>' + syncLabel + '</span>';
             el.classList.add('is-visible');
+            scheduleAutoHide(5000);
             return;
           }
 
           if (hasError) {
+            wasActivelySyncing = false;
             el.innerHTML = '<span class="xp-sync-dot" style="background:#ef4444;"></span><span>Sync paused · Tap to retry</span>';
             el.setAttribute('role', 'button');
             el.classList.add('is-visible', 'is-actionable');
+            scheduleAutoHide(6000);
             return;
           }
 
-          if (pending > 0) {
-            el.innerHTML = '<span class="xp-sync-spinner"></span><span>Syncing ' + pending + ' pending ' + (pending === 1 ? 'change' : 'changes') + '…</span>';
+          if (wasActivelySyncing && el.classList.contains('is-visible')) {
+            wasActivelySyncing = false;
+            el.innerHTML = '<span class="xp-sync-dot" style="background:#10b981;"></span><span>Synced</span>';
             el.classList.add('is-visible');
+            scheduleAutoHide(1100);
             return;
           }
+
+          wasActivelySyncing = false;
+          hideFreshnessPill();
         } catch (e) {}
       };
-
-      try {
-        var rawSync = ${escapeJson(payload?.routeParams?._syncMetaJson || '')};
-        if (rawSync) {
-          window.__applyXpenseSyncStatus(JSON.parse(rawSync));
-        }
-      } catch (e) {}
     })();
   `
 
   const hapticScript = `
-    document.addEventListener('touchstart', function(e) {
-      var target = e.target;
-      while (target && target !== document) {
-        if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.getAttribute('data-stitch-route') || target.getAttribute('data-stitch-event') || (target.classList && target.classList.contains('touch-manipulation'))) {
-          var style = target.classList && target.classList.contains('bg-primary') ? 'heavy' : 'light';
-          if (window.__stitchPost) window.__stitchPost({ type: 'haptic', style: style });
-          break;
-        }
-        target = target.parentNode;
-      }
-    }, { passive: true });
+    (function() {
+      var lastHapticTs = 0;
+      document.addEventListener('click', function(e) {
+        try {
+          if (document.documentElement.getAttribute('data-reduced-motion') === 'true') return;
+          var now = Date.now();
+          if (now - lastHapticTs < 95) return;
+          var target = e.target;
+          if (!target || !target.closest) return;
+          // Bottom nav manages its own single selection tick
+          if (target.closest('#xpense-bottom-nav-wrap')) return;
+          // Trigger subtle haptics ONLY on confirmed taps of switches or primary commit buttons — never on touchstart or scroll
+          var checkbox = target.closest('input[type="checkbox"], .xp-switch');
+          if (checkbox) {
+            lastHapticTs = now;
+            if (window.__stitchPost) window.__stitchPost({ type: 'haptic', style: 'selection' });
+            return;
+          }
+          var primaryBtn = target.closest('button[type="submit"], [data-xp-haptic], button.bg-primary');
+          if (primaryBtn && !primaryBtn.disabled) {
+            lastHapticTs = now;
+            if (window.__stitchPost) window.__stitchPost({ type: 'haptic', style: 'light' });
+          }
+        } catch (_) {}
+      }, { passive: true });
+    })();
   `
 
   // Transform top app bars (preserving custom collapsing #top-navbar on home dashboard)

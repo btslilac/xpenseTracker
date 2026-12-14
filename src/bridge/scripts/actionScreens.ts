@@ -14,8 +14,29 @@ let selectedIcon = isEdit
   ? resolveIconId(data.category.icon)
   : (currentType === 'income' ? 'income.employment.salary' : 'expense.food.restaurants');
 let selectedColor = isEdit ? data.category.color : (currentType === 'income' ? '#2E7D32' : '#E65100');
-let activeIconGroup = 'all';
+let activeIconGroup = currentType === 'income' ? 'income' : 'all';
 let iconSearchQuery = '';
+let userLockedIcon = isEdit;
+let userLockedColor = isEdit;
+
+const POPULAR_EXPENSE_IDS = [
+  'expense.food.groceries',
+  'expense.transport.fuel',
+  'expense.housing.rent',
+  'expense.bills.internet',
+  'expense.bills.mobile',
+  'expense.health.pharmacy',
+  'expense.transport.public',
+  'expense.food.restaurants',
+];
+const POPULAR_INCOME_IDS = [
+  'income.employment.salary',
+  'income.business.revenue',
+  'income.business.freelance',
+  'income.business.sidehustle',
+  'income.investments.dividends',
+  'income.investments.rental',
+];
 
 const showError = (message) => {
   const nameInput = document.getElementById('name-input');
@@ -44,39 +65,132 @@ const iconSearchClear = document.getElementById('icon-search-clear');
 const iconGroupChips = document.getElementById('icon-group-chips');
 const iconPickerGrid = document.getElementById('icon-picker-grid');
 const iconPickerEmpty = document.getElementById('icon-picker-empty');
+const nameLeadingIcon = document.getElementById('name-leading-icon');
+const suggestionsHeading = document.getElementById('name-suggestions-heading');
+const suggestionsChips = document.getElementById('name-suggestions-chips');
 const catalog = window.__xpIconCatalog || { groups: [], items: [] };
-const escapeHtml = window.__stitchEscape || ((v) => String(v == null ? '' : v));
+const escCat = window.__stitchEscape || ((v) => String(v == null ? '' : v));
 
 const syncTypeButtons = () => {
   typeButtons.forEach(btn => {
     const text = window.__stitchText(btn).toLowerCase();
     const isActive = text === currentType;
-    btn.className = 'flex-1 py-2 px-4 rounded-md font-label-sm text-label-sm transition-all duration-200 flex items-center justify-center';
-    
+    btn.className = 'no-min-touch flex-1 py-2.5 px-4 rounded-lg font-label-sm text-xs font-bold transition-all duration-150 flex items-center justify-center';
+    btn.style.backgroundColor = '';
+    btn.style.color = '';
     if (isActive) {
-      btn.classList.add('shadow-sm', 'font-bold');
-      if (currentType === 'expense') {
-        btn.classList.add('bg-error', 'text-white', 'ring-1', 'ring-error');
+      if (currentType === 'income') {
+        btn.style.backgroundColor = 'var(--fin-income, #16a34a)';
+        btn.style.color = '#ffffff';
       } else {
-        btn.classList.add('bg-secondary', 'text-white');
+        btn.style.backgroundColor = 'var(--action-primary, #4f46e5)';
+        btn.style.color = 'var(--action-primary-text, #ffffff)';
       }
     } else {
-      btn.classList.add('text-on-surface-variant', 'bg-surface-container', 'hover:bg-surface-container-high');
+      btn.style.color = 'var(--text-secondary)';
     }
   });
 };
 
 const syncIconPreview = () => {
   const entry = (catalog.items || []).find((it) => it.id === selectedIcon);
+  const rendered = window.__xpRenderIcon ? window.__xpRenderIcon(selectedIcon, 22) : '';
   if (iconPreviewBox) {
-    iconPreviewBox.innerHTML = window.__xpRenderIcon ? window.__xpRenderIcon(selectedIcon, 22) : '';
+    iconPreviewBox.innerHTML = rendered;
     iconPreviewBox.style.backgroundColor = selectedColor + '22';
     iconPreviewBox.style.color = selectedColor;
     iconPreviewBox.style.borderColor = selectedColor + '55';
   }
-  if (iconPreviewLabel) {
-    iconPreviewLabel.textContent = entry ? entry.label : 'Custom Icon';
+  if (nameLeadingIcon && rendered) {
+    nameLeadingIcon.innerHTML = window.__xpRenderIcon ? window.__xpRenderIcon(selectedIcon, 19) : '';
+    nameLeadingIcon.style.color = selectedColor;
   }
+  if (iconPreviewLabel) {
+    iconPreviewLabel.textContent = entry ? entry.label : 'Selected Icon';
+  }
+};
+
+const computeNameSuggestions = (rawName) => {
+  const items = catalog.items || [];
+  const q = String(rawName || '').trim().toLowerCase().replace(/[^a-z0-9\\s]+/g, ' ').trim();
+  if (!q) {
+    const ids = currentType === 'income' ? POPULAR_INCOME_IDS : POPULAR_EXPENSE_IDS;
+    return ids.map((id) => items.find((it) => it.id === id)).filter(Boolean);
+  }
+  const tokens = q.split(/\\s+/).filter(Boolean);
+  const scored = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const lbl = String(it.label || '').toLowerCase();
+    const kw = String(it.keywords || '').toLowerCase();
+    let score = 0;
+    if (lbl === q) score += 120;
+    else if (lbl.startsWith(q)) score += 85;
+    else if (lbl.includes(q)) score += 60;
+    if (kw.includes(q)) score += 50;
+    for (let t = 0; t < tokens.length; t++) {
+      const tok = tokens[t];
+      if (tok.length < 2) continue;
+      if (lbl.split(/\\s+/).some((w) => w.startsWith(tok))) score += 32;
+      else if (kw.split(/\\s+/).some((w) => w.startsWith(tok))) score += 24;
+      else if (lbl.includes(tok) || kw.includes(tok)) score += 12;
+    }
+    if (score > 0) {
+      if (it.kind === currentType) score += 28;
+      else if (it.kind === 'operation') score += 8;
+      scored.push({ item: it, score });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+  if (scored.length > 0) {
+    return scored.slice(0, 6).map((s) => s.item);
+  }
+  // Fallback when custom name doesn't match a keyword yet: show top options for current type
+  const fallbackIds = currentType === 'income' ? POPULAR_INCOME_IDS : POPULAR_EXPENSE_IDS;
+  return fallbackIds.slice(0, 5).map((id) => items.find((it) => it.id === id)).filter(Boolean);
+};
+
+const renderNameSuggestions = () => {
+  if (!suggestionsChips) return;
+  const typed = nameInput ? nameInput.value.trim() : '';
+  if (suggestionsHeading) {
+    suggestionsHeading.textContent = typed
+      ? ('Suggested Options for "' + (typed.length > 22 ? typed.slice(0, 22) + '…' : typed) + '"')
+      : (currentType === 'income' ? 'Popular Income Options' : 'Popular Expense Options');
+  }
+  const suggestions = computeNameSuggestions(typed);
+  suggestionsChips.innerHTML = suggestions.map((it) => {
+    const active = it.id === selectedIcon;
+    const chipStyle = active
+      ? ('background-color: ' + selectedColor + '22; color: ' + selectedColor + '; border: 1.5px solid ' + selectedColor + ';')
+      : 'background-color: var(--surface-container-low); color: var(--text-primary); border: 1px solid var(--border-subtle);';
+    return '<button type="button" data-suggest-id="' + escCat(it.id) + '" class="no-min-touch inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all active:scale-95" style="' + chipStyle + '">' +
+      (window.__xpRenderIcon ? window.__xpRenderIcon(it.id, 16) : '') +
+      '<span>' + escCat(it.label) + '</span>' +
+    '</button>';
+  }).join('');
+
+  suggestionsChips.querySelectorAll('[data-suggest-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-suggest-id');
+      const entry = (catalog.items || []).find((it) => it.id === id);
+      if (!entry) return;
+      selectedIcon = entry.id;
+      userLockedIcon = true;
+      if (!userLockedColor && entry.color) {
+        selectedColor = entry.color;
+        syncColorSelection();
+      }
+      if (nameInput) {
+        const cur = nameInput.value.trim();
+        if (!cur || entry.label.toLowerCase().startsWith(cur.toLowerCase())) {
+          nameInput.value = entry.label;
+        }
+      }
+      syncIconSelection();
+      renderNameSuggestions();
+    });
+  });
 };
 
 const renderIconGroupChips = () => {
@@ -84,11 +198,11 @@ const renderIconGroupChips = () => {
   const groups = [{ id: 'all', label: 'All' }].concat(catalog.groups || []);
   iconGroupChips.innerHTML = groups.map((g) => {
     const active = g.id === activeIconGroup;
-    return '<button type="button" data-icon-group="' + escapeHtml(g.id) + '" class="no-min-touch shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95" style="' +
+    return '<button type="button" data-icon-group="' + escCat(g.id) + '" class="no-min-touch shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95" style="' +
       (active
         ? 'background: var(--action-primary); color: var(--action-primary-text);'
         : 'background: var(--surface-container); color: var(--text-secondary);') +
-      '">' + escapeHtml(g.label) + '</button>';
+      '">' + escCat(g.label) + '</button>';
   }).join('');
   iconGroupChips.querySelectorAll('[data-icon-group]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -123,16 +237,18 @@ const syncIconSelection = () => {
     const style = isActive
       ? 'background-color: ' + selectedColor + '26; color: ' + selectedColor + '; border: 1.5px solid ' + selectedColor + ';'
       : 'background-color: var(--surface-container-low); color: var(--text-primary); border: 1px solid var(--border-subtle);';
-    return '<button type="button" data-icon="' + escapeHtml(item.id) + '" title="' + escapeHtml(item.label) + '" aria-label="' + escapeHtml(item.label) + '" aria-pressed="' + String(isActive) + '" class="no-min-touch flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl transition-all active:scale-95" style="' + style + '">' +
+    return '<button type="button" data-icon="' + escCat(item.id) + '" title="' + escCat(item.label) + '" aria-label="' + escCat(item.label) + '" aria-pressed="' + String(isActive) + '" class="no-min-touch flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl transition-all active:scale-95" style="' + style + '">' +
       (window.__xpRenderIcon ? window.__xpRenderIcon(item.id, 20) : '') +
-      '<span class="text-[9px] font-semibold truncate max-w-full leading-tight" style="color: var(--text-secondary);">' + escapeHtml(item.label.split(' ')[0]) + '</span>' +
+      '<span class="text-[9px] font-semibold truncate max-w-full leading-tight" style="color: var(--text-secondary);">' + escCat(item.label.split(' ')[0]) + '</span>' +
     '</button>';
   }).join('');
 
   iconPickerGrid.querySelectorAll('button[data-icon]').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedIcon = btn.getAttribute('data-icon') || selectedIcon;
+      userLockedIcon = true;
       syncIconSelection();
+      renderNameSuggestions();
     });
   });
 };
@@ -159,17 +275,42 @@ typeButtons.forEach(btn => {
   btn.addEventListener('click', () => {
     currentType = window.__stitchText(btn).toLowerCase();
     syncTypeButtons();
+    if (!userLockedIcon) {
+      selectedIcon = currentType === 'income' ? 'income.employment.salary' : 'expense.food.restaurants';
+    }
+    if (!userLockedColor) {
+      selectedColor = currentType === 'income' ? '#2E7D32' : '#E65100';
+      syncColorSelection();
+    }
     if (currentType === 'income' && activeIconGroup === 'all') {
       activeIconGroup = 'income';
       renderIconGroupChips();
-      syncIconSelection();
     } else if (currentType === 'expense' && activeIconGroup === 'income') {
       activeIconGroup = 'all';
       renderIconGroupChips();
-      syncIconSelection();
     }
+    syncIconSelection();
+    renderNameSuggestions();
   });
 });
+
+if (nameInput) {
+  nameInput.addEventListener('input', () => {
+    const typed = nameInput.value.trim();
+    if (typed && !userLockedIcon) {
+      const matches = computeNameSuggestions(typed);
+      if (matches.length > 0) {
+        selectedIcon = matches[0].id;
+        if (!userLockedColor && matches[0].color) {
+          selectedColor = matches[0].color;
+          syncColorSelection();
+        }
+        syncIconSelection();
+      }
+    }
+    renderNameSuggestions();
+  });
+}
 
 if (iconSearchInput) {
   iconSearchInput.addEventListener('input', (e) => {
@@ -194,8 +335,10 @@ renderIconGroupChips();
 colorButtons.forEach(btn => {
   btn.addEventListener('click', () => {
     selectedColor = btn.getAttribute('data-color') || selectedColor;
+    userLockedColor = true;
     syncColorSelection();
-    syncIconSelection(); // Refresh icons if border color depends on it
+    syncIconSelection();
+    renderNameSuggestions();
   });
 });
 
@@ -233,6 +376,7 @@ if(isEdit) {
 syncTypeButtons();
 syncIconSelection();
 syncColorSelection();
+renderNameSuggestions();
 `
 }
 

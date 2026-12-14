@@ -1074,15 +1074,22 @@ function animateDrumToAmount(amount) {
   draw3DCylinder();
 }
 
+let lastDialHapticTs = 0;
 function playMechanicalTick(isMajor) {
-  try {
-    if (window.__stitchPost) {
-      window.__stitchPost({ type: 'haptic', style: isMajor ? 'light' : 'selection' });
-    } else if (navigator.vibrate) {
-      navigator.vibrate(isMajor ? 10 : 4);
-    }
-  } catch (_) {}
   if (!soundEnabled) return;
+  if (isMajor) {
+    const nowMs = Date.now();
+    if (nowMs - lastDialHapticTs >= 90) {
+      lastDialHapticTs = nowMs;
+      try {
+        if (window.__stitchPost) {
+          window.__stitchPost({ type: 'haptic', style: 'selection' });
+        } else if (navigator.vibrate) {
+          navigator.vibrate(5);
+        }
+      } catch (_) {}
+    }
+  }
   try {
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return;

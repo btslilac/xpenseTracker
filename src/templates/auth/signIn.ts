@@ -6,18 +6,21 @@ export const signIn = `<!DOCTYPE html>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <title>Sign In — XpenseTracker</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
   <style>
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; min-height: 100dvh; }
-    .xp-auth-shell { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding: max(24px, var(--safe-area-top, 24px)) 20px max(24px, var(--safe-area-bottom, 24px)); }
+    .xp-auth-shell { min-height: 100dvh; max-width: 448px !important; display: flex; flex-direction: column; justify-content: center; padding: max(28px, calc(var(--safe-area-top, 24px) + 12px)) 22px max(28px, calc(var(--safe-area-bottom, 24px) + 12px)) !important; }
     .xp-field-input {
-      width: 100%; height: 50px; border-radius: 14px; padding: 0 14px;
+      width: 100%; height: 52px; border-radius: 14px; padding: 0 16px;
       border: 1.5px solid var(--border-subtle, rgba(148,163,184,0.32));
       background: var(--surface-card, rgba(255,255,255,0.9));
       color: var(--text-primary, #0f172a); font-size: 15px; outline: none;
       transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    }
+    .xp-field-input.xp-has-eye {
+      padding-right: 52px !important;
     }
     .xp-field-input:focus {
       border-color: var(--action-primary, #4f46e5);
@@ -63,7 +66,7 @@ export const signIn = `<!DOCTYPE html>
             <button id="btn-forgot-password" type="button" class="no-min-touch text-xs font-semibold text-primary hover:underline px-1.5 py-1 rounded-lg">Forgot password?</button>
           </div>
           <div id="signin-password-wrap" class="relative rounded-[14px]">
-            <input id="signin-password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" aria-describedby="signin-password-error" class="xp-field-input pr-12"/>
+            <input id="signin-password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" aria-describedby="signin-password-error" class="xp-field-input xp-has-eye pr-12"/>
             <button id="toggle-signin-password" type="button" class="xp-eye-btn no-press-scale" aria-label="Show password" aria-pressed="false">
               <span class="material-symbols-outlined text-[20px]">visibility</span>
             </button>

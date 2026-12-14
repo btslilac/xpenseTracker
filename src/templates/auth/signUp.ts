@@ -6,18 +6,21 @@ export const signUp = `<!DOCTYPE html>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <title>Create Account — XpenseTracker</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
   <style>
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; min-height: 100dvh; }
-    .xp-auth-shell { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding: max(20px, var(--safe-area-top, 20px)) 20px max(28px, var(--safe-area-bottom, 28px)); }
+    .xp-auth-shell { min-height: 100dvh; max-width: 460px !important; display: flex; flex-direction: column; justify-content: center; padding: max(24px, calc(var(--safe-area-top, 20px) + 12px)) 22px max(30px, calc(var(--safe-area-bottom, 28px) + 12px)) !important; }
     .xp-field-input {
-      width: 100%; height: 48px; border-radius: 14px; padding: 0 14px;
+      width: 100%; height: 50px; border-radius: 14px; padding: 0 16px;
       border: 1.5px solid var(--border-subtle, rgba(148,163,184,0.32));
       background: var(--surface-card, rgba(255,255,255,0.9));
       color: var(--text-primary, #0f172a); font-size: 14.5px; outline: none;
       transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    input[type="password"].xp-field-input, .xp-field-input.pr-12 {
+      padding-right: 52px !important;
     }
     .xp-field-input:focus {
       border-color: var(--action-primary, #4f46e5);
