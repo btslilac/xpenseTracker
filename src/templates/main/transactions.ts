@@ -158,15 +158,15 @@ export const transactions = `<!DOCTYPE html>
 <main class="w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-4 sm:px-5 pt-4 pb-6 flex flex-col gap-4">
 <!-- Compact Filtered Summary Strip -->
 <section id="tx-summary-strip" class="theme-card bg-surface-container-lowest rounded-[22px] p-3.5 border border-outline-variant shadow-sm grid grid-cols-3 gap-2 text-center">
-<div class="rounded-xl bg-surface-container-low border border-outline-variant/40 px-2 py-2">
+<div class="rounded-xl bg-surface-container-low px-2 py-2">
 <p class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">Inflow</p>
 <p id="tx-sum-income" class="mt-0.5 text-xs sm:text-sm font-extrabold tabular-nums truncate" style="color:var(--fin-income)">KSh 0</p>
 </div>
-<div class="rounded-xl bg-surface-container-low border border-outline-variant/40 px-2 py-2">
+<div class="rounded-xl bg-surface-container-low px-2 py-2">
 <p class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">Outflow</p>
 <p id="tx-sum-expense" class="mt-0.5 text-xs sm:text-sm font-extrabold text-on-surface tabular-nums truncate">KSh 0</p>
 </div>
-<div class="rounded-xl bg-surface-container-low border border-outline-variant/40 px-2 py-2">
+<div class="rounded-xl bg-surface-container-low px-2 py-2">
 <p class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">Net</p>
 <p id="tx-sum-net" class="mt-0.5 text-xs sm:text-sm font-extrabold text-on-surface tabular-nums truncate">KSh 0</p>
 </div>
@@ -193,7 +193,7 @@ export const transactions = `<!DOCTYPE html>
 </div>
 
 <!-- Type Segmented Control -->
-<div class="grid grid-cols-3 p-1 bg-surface-container rounded-full border border-outline-variant/50" role="tablist" aria-label="Filter by transaction type">
+<div class="grid grid-cols-3 p-1 bg-surface-container rounded-full" role="tablist" aria-label="Filter by transaction type">
 <button type="button" role="tab" aria-selected="true" data-type-filter="All" class="tx-type-tab no-min-touch py-2 rounded-full text-xs font-bold transition-all bg-primary text-on-primary shadow-sm">All</button>
 <button type="button" role="tab" aria-selected="false" data-type-filter="Expenses" class="tx-type-tab no-min-touch py-2 rounded-full text-xs font-bold transition-all text-on-surface-variant">Expenses</button>
 <button type="button" role="tab" aria-selected="false" data-type-filter="Income" class="tx-type-tab no-min-touch py-2 rounded-full text-xs font-bold transition-all text-on-surface-variant">Income</button>
@@ -204,7 +204,13 @@ export const transactions = `<!DOCTYPE html>
 </section>
 
 <!-- Transactions List -->
-<div class="space-y-5" id="transactions-list-container"></div>
+<div class="space-y-5" id="transactions-list-container">
+  <div class="space-y-2.5">
+    <div class="xp-skel xp-skel-row" style="height: 64px;"></div>
+    <div class="xp-skel xp-skel-row" style="height: 64px;"></div>
+    <div class="xp-skel xp-skel-row" style="height: 64px;"></div>
+  </div>
+</div>
 </main>
 <!-- BottomNavBar from JSON -->
 <nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 pb-5 pt-3 bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg rounded-t-2xl shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">

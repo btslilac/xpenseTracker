@@ -39,10 +39,23 @@ export const signIn = `<!DOCTYPE html>
 </head>
 <body class="bg-background text-on-surface antialiased">
   <main class="xp-auth-shell max-w-md w-full mx-auto">
-    <div class="text-center mb-6 xp-surface-enter">
-      <div class="inline-flex items-center justify-center p-1.5 rounded-3xl bg-surface-container-lowest/90 shadow-lg border border-outline-variant/30 mb-4">
-        <img src="${BRAND_LOGO_DATA_URI}" alt="XpenseTracker" class="w-16 h-16 rounded-2xl object-contain block"/>
+    <div class="text-left mb-5 xp-surface-enter">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="inline-flex items-center justify-center p-1.5 rounded-2xl bg-surface-container-lowest/90 shadow-md border border-outline-variant/30 shrink-0">
+          <img src="${BRAND_LOGO_DATA_URI}" alt="XpenseTracker" class="w-10 h-10 rounded-xl object-contain block"/>
+        </div>
+        <div class="min-w-0">
+          <div class="text-lg font-extrabold tracking-tight text-on-surface leading-tight">XpenseTracker</div>
+          <div class="text-[11px] font-medium text-on-surface-variant">Personal Finance Command Center</div>
+        </div>
       </div>
+
+      <!-- Left-aligned Sign in / Create account switcher directly beneath logo -->
+      <div role="tablist" aria-label="Authentication mode" class="inline-grid grid-cols-2 p-1 rounded-2xl bg-surface-container border border-outline-variant/50 mb-5 w-[264px]">
+        <button type="button" role="tab" aria-selected="true" class="no-min-touch py-2 px-3 rounded-xl text-xs font-bold bg-primary text-on-primary shadow-sm transition-all">Sign in</button>
+        <button id="btn-switch-signup" type="button" role="tab" aria-selected="false" class="no-min-touch py-2 px-3 rounded-xl text-xs font-bold text-on-surface-variant transition-all">Create account</button>
+      </div>
+
       <h1 class="text-2xl font-extrabold tracking-tight text-on-surface">Welcome back</h1>
       <p class="text-sm text-on-surface-variant mt-1">Sign in cleanly to manage your expenses, M-PESA tracking, and budgets.</p>
     </div>
@@ -97,15 +110,11 @@ export const signIn = `<!DOCTYPE html>
       </button>
     </div>
 
-    <div class="text-center mt-5 space-y-3">
-      <p class="text-sm text-on-surface-variant">
-        New to XpenseTracker?
-        <button id="btn-switch-signup" type="button" class="no-min-touch font-bold text-primary hover:underline px-1.5 py-1">Create an account</button>
-      </p>
-      <div class="flex items-center justify-center gap-4 text-xs text-on-surface-variant">
-        <button type="button" data-stitch-route="privacyPolicy" class="no-min-touch hover:underline px-2 py-1">Privacy Policy</button>
+    <div class="text-left mt-5 pl-1">
+      <div class="flex items-center gap-4 text-xs text-on-surface-variant">
+        <button type="button" data-stitch-route="privacyPolicy" class="no-min-touch hover:underline py-1">Privacy Policy</button>
         <span aria-hidden="true">·</span>
-        <button type="button" data-stitch-route="termsOfService" class="no-min-touch hover:underline px-2 py-1">Terms of Service</button>
+        <button type="button" data-stitch-route="termsOfService" class="no-min-touch hover:underline py-1">Terms of Service</button>
       </div>
     </div>
   </main>

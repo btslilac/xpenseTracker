@@ -1,8 +1,12 @@
 import { StatusBar } from 'expo-status-bar'
+import * as SplashScreen from 'expo-splash-screen'
 import * as SystemUI from 'expo-system-ui'
 import * as WebBrowser from 'expo-web-browser'
 import * as ImagePicker from 'expo-image-picker'
 import * as Notifications from 'expo-notifications'
+
+// Hold native splash until session + theme + first-launch state are resolved (zero blank frame)
+void SplashScreen.preventAutoHideAsync().catch(() => {})
 import {
   acknowledgeLoanNotificationsOnAppOpen,
   checkAndPushLoanNotifications,
@@ -18,7 +22,36 @@ import {
   AnimatedModal,
   AnimatedOverlay,
   AnimatedScreen,
+  AnimatedSkeleton,
+  FirstLaunchIntroOverlay,
 } from './src/motion'
+import {
+  NativeAuthScreen,
+  type AuthFormDraft,
+  type NativeAuthMode,
+} from './src/components/NativeAuthScreen'
+import {
+  BiometricUnlockOverlay,
+  type BiometricUnlockStatus,
+} from './src/components/BiometricUnlockOverlay'
+import { loadEnrolledFaceTemplate, saveEnrolledFaceTemplate } from './src/lib/faceBiometricStorage'
+import type { EnrolledFaceTemplate } from './src/lib/faceRecognitionEngine'
+import {
+  BIOMETRIC_AUTH_TYPE,
+  BIOMETRIC_LOCK_STORAGE_KEY,
+  BIOMETRIC_METHOD_STORAGE_KEY,
+  getBiometricCopy,
+  normalizeBiometricMethod,
+  resolveEffectiveBiometricMode,
+  summarizeBiometricCapabilities,
+} from './src/lib/biometrics'
+import type { BiometricMethod } from './src/types'
+import {
+  FIRST_LAUNCH_STORAGE_KEY,
+  parseFirstLaunchCompleted,
+  serializeFirstLaunchCompleted,
+  shouldPlayFirstLaunchIntro,
+} from './src/lib/firstLaunchState'
 import { BRAND_LOGO_DATA_URI } from './src/lib/brandLogo'
 import * as LocalAuthentication from 'expo-local-authentication'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -287,11 +320,46 @@ function RootApp() {
 
   const [authStack, setAuthStack] = useState<StitchRoute[]>(['signin'])
   const [authParams, setAuthParams] = useState<Record<string, string>>({})
+  const [authDraft, setAuthDraft] = useState<AuthFormDraft>({
+    fullName: '',
+    email: '',
+    ageBracket: 'adult_18_plus',
+    guardianName: '',
+    guardianEmail: '',
+    acceptedLegal: false,
+    signupStep: 1,
+  })
+  const [firstLaunchChecked, setFirstLaunchChecked] = useState(false)
+  const [hasCompletedFirstLaunch, setHasCompletedFirstLaunch] = useState(true)
+  const splashHiddenRef = useRef(false)
   const [authTransition, setAuthTransition] = useState<{ title: string; subtitle: string } | null>(null)
   const authRoute = authStack[authStack.length - 1] || 'signin'
   const setAuthRoute = useCallback((route: StitchRoute, params: Record<string, string> = {}) => {
     setAuthParams(params)
     setAuthStack([route])
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+    void AsyncStorage.getItem(FIRST_LAUNCH_STORAGE_KEY)
+      .then((raw) => {
+        if (!mounted) return
+        setHasCompletedFirstLaunch(parseFirstLaunchCompleted(raw))
+        setFirstLaunchChecked(true)
+      })
+      .catch(() => {
+        if (!mounted) return
+        setHasCompletedFirstLaunch(true)
+        setFirstLaunchChecked(true)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const handleFirstLaunchIntroComplete = useCallback(() => {
+    setHasCompletedFirstLaunch(true)
+    void AsyncStorage.setItem(FIRST_LAUNCH_STORAGE_KEY, serializeFirstLaunchCompleted()).catch(() => {})
   }, [])
   const isMinorRestricted = Boolean(
     currentAccount?.settings.compliance?.isMinor &&
@@ -348,7 +416,26 @@ function RootApp() {
 
   // Biometric App Lock & Native Fallback Feedback State (used only when WebView is unavailable)
   const [isAppLocked, setIsAppLocked] = useState(false)
+  const [biometricUnlockStatus, setBiometricUnlockStatus] = useState<BiometricUnlockStatus>('idle')
+  const [localBiometricMethod, setLocalBiometricMethod] = useState<BiometricMethod>('auto')
+  const [supportedBiometricTypes, setSupportedBiometricTypes] = useState<number[]>([])
   const isAuthenticatingRef = useRef(false)
+  const unlockDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const biometricMethodRef = useRef<BiometricMethod>('auto')
+  const supportedBiometricTypesRef = useRef<number[]>([])
+  const reducedMotionRef = useRef(false)
+  const [enrolledFaceTemplate, setEnrolledFaceTemplate] = useState<EnrolledFaceTemplate | null>(null)
+  const [isFaceEnrollModalOpen, setIsFaceEnrollModalOpen] = useState(false)
+  const enrolledFaceTemplateRef = useRef<EnrolledFaceTemplate | null>(null)
+  enrolledFaceTemplateRef.current = enrolledFaceTemplate
+  const faceAccountId = currentAccount?.id || 'default'
+  useEffect(() => {
+    let active = true
+    void loadEnrolledFaceTemplate(faceAccountId)
+      .then((tpl) => { if (active) setEnrolledFaceTemplate(tpl) })
+      .catch(() => { if (active) setEnrolledFaceTemplate(null) })
+    return () => { active = false }
+  }, [faceAccountId])
   const [nativeFallbackModal, setNativeFallbackModal] = useState<{
     variant: 'success' | 'error' | 'warning' | 'info' | 'offline'
     title: string
@@ -433,47 +520,110 @@ function RootApp() {
     }
   }, [])
 
-  const authenticateWithBiometrics = useCallback(async () => {
+  const preferredBiometricMethod: BiometricMethod = Platform.OS === 'android'
+    ? 'fingerprint'
+    : normalizeBiometricMethod(currentAccount?.settings?.biometricMethod ?? localBiometricMethod)
+  biometricMethodRef.current = preferredBiometricMethod
+  supportedBiometricTypesRef.current = supportedBiometricTypes
+
+  const biometricCapabilities = useMemo(
+    () => summarizeBiometricCapabilities(supportedBiometricTypes),
+    [supportedBiometricTypes]
+  )
+  // Always use the phone's own OS biometrics (BiometricPrompt / Face ID) — no in-app face matching.
+  const useCameraFaceUnlock = false
+  const activeBiometricMode = useMemo(
+    () => resolveEffectiveBiometricMode(preferredBiometricMethod, supportedBiometricTypes),
+    [preferredBiometricMethod, supportedBiometricTypes]
+  )
+
+  const handleSelectBiometricMethod = useCallback(async (method: BiometricMethod) => {
+    const normalized = normalizeBiometricMethod(method)
+    setLocalBiometricMethod(normalized)
+    biometricMethodRef.current = normalized
+    void AsyncStorage.setItem(BIOMETRIC_METHOD_STORAGE_KEY, normalized).catch(() => {})
+    if (currentAccount) {
+      await updateSettings({ biometricMethod: normalized }).catch(() => {})
+    }
+  }, [currentAccount, updateSettings])
+
+  const authenticateWithBiometrics = useCallback(async (overrideMethod?: BiometricMethod) => {
     if (isAuthenticatingRef.current) return
+    if (unlockDismissTimerRef.current) {
+      clearTimeout(unlockDismissTimerRef.current)
+      unlockDismissTimerRef.current = null
+    }
     isAuthenticatingRef.current = true
     try {
       const hasHardware = await LocalAuthentication.hasHardwareAsync()
       const isEnrolled = await LocalAuthentication.isEnrolledAsync()
       if (!hasHardware || !isEnrolled) {
+        setBiometricUnlockStatus('idle')
         setIsAppLocked(false)
         return
       }
+      const mode = Platform.OS === 'android' ? 'fingerprint' : resolveEffectiveBiometricMode(
+        overrideMethod ?? biometricMethodRef.current,
+        supportedBiometricTypesRef.current
+      )
+      const copy = getBiometricCopy(mode, Platform.OS === 'ios')
+      setBiometricUnlockStatus('scanning')
+
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Unlock XpenseTracker',
+        promptMessage: copy.promptMessage,
+        promptSubtitle: mode === 'face' ? 'Use your phone\'s Face Unlock' : 'Touch the fingerprint sensor',
+        requireConfirmation: false,
         fallbackLabel: 'Use Device Passcode',
         disableDeviceFallback: false,
         cancelLabel: 'Cancel',
+        biometricsSecurityLevel: mode === 'fingerprint' ? 'strong' : 'weak',
       })
       if (result.success) {
         void hapticSuccess()
-        setIsAppLocked(false)
+        setBiometricUnlockStatus('success')
+        const holdMs = reducedMotionRef.current ? 240 : 760
+        unlockDismissTimerRef.current = setTimeout(() => {
+          setIsAppLocked(false)
+          setBiometricUnlockStatus('idle')
+          unlockDismissTimerRef.current = null
+        }, holdMs)
       } else {
-        void hapticError()
+        setBiometricUnlockStatus(result.error === 'user_cancel' || result.error === 'app_cancel' ? 'idle' : 'failed')
+        if (result.error !== 'user_cancel' && result.error !== 'app_cancel') {
+          void hapticError()
+        }
       }
     } catch (err) {
       console.warn('Biometric authentication error:', err)
+      setBiometricUnlockStatus('failed')
       void hapticError()
     } finally {
       isAuthenticatingRef.current = false
     }
   }, [])
 
-  // Check initial app lock state from AsyncStorage / user settings
+  // Check initial app lock state & supported biometric hardware from AsyncStorage / OS
   useEffect(() => {
     let mounted = true
     const checkInitialLock = async () => {
       try {
-        const stored = await AsyncStorage.getItem('@xpensetracker_biometric_lock')
-        const hasHardware = await LocalAuthentication.hasHardwareAsync()
-        const isEnrolled = await LocalAuthentication.isEnrolledAsync()
-        if (mounted && stored === 'true' && hasHardware && isEnrolled) {
+        const [storedLock, storedMethod, hasHardware, isEnrolled, authTypes] = await Promise.all([
+          AsyncStorage.getItem(BIOMETRIC_LOCK_STORAGE_KEY),
+          AsyncStorage.getItem(BIOMETRIC_METHOD_STORAGE_KEY),
+          LocalAuthentication.hasHardwareAsync(),
+          LocalAuthentication.isEnrolledAsync(),
+          LocalAuthentication.supportedAuthenticationTypesAsync().catch(() => [] as number[]),
+        ])
+        if (!mounted) return
+        const normMethod = normalizeBiometricMethod(storedMethod)
+        setLocalBiometricMethod(normMethod)
+        biometricMethodRef.current = normMethod
+        setSupportedBiometricTypes(authTypes as number[])
+        supportedBiometricTypesRef.current = authTypes as number[]
+
+        if (storedLock === 'true' && hasHardware && isEnrolled) {
           setIsAppLocked(true)
-          void authenticateWithBiometrics()
+          void authenticateWithBiometrics(normMethod)
         }
       } catch (e) {
         console.warn('Initial lock check failed:', e)
@@ -482,18 +632,27 @@ function RootApp() {
     void checkInitialLock()
     return () => {
       mounted = false
+      if (unlockDismissTimerRef.current) {
+        clearTimeout(unlockDismissTimerRef.current)
+      }
     }
   }, [authenticateWithBiometrics])
 
-  // Sync biometric lock setting to AsyncStorage
+  // Sync biometric lock & method settings to AsyncStorage
   useEffect(() => {
     if (currentAccount?.settings?.biometricLock !== undefined) {
       void AsyncStorage.setItem(
-        '@xpensetracker_biometric_lock',
+        BIOMETRIC_LOCK_STORAGE_KEY,
         currentAccount.settings.biometricLock ? 'true' : 'false'
       )
     }
-  }, [currentAccount?.settings?.biometricLock])
+    if (currentAccount?.settings?.biometricMethod !== undefined) {
+      const norm = normalizeBiometricMethod(currentAccount.settings.biometricMethod)
+      setLocalBiometricMethod(norm)
+      biometricMethodRef.current = norm
+      void AsyncStorage.setItem(BIOMETRIC_METHOD_STORAGE_KEY, norm)
+    }
+  }, [currentAccount?.settings?.biometricLock, currentAccount?.settings?.biometricMethod])
 
   // AppState listener for background / foreground resume + dynamic Monet refresh
   const [dynamicPayload, setDynamicPayload] = useState<DynamicColorPayload | null>(null)
@@ -1013,6 +1172,7 @@ function RootApp() {
     () => resolveAppearance(userAppearance, systemColorScheme, dynamicPayload, osReduceMotion),
     [userAppearance, systemColorScheme, dynamicPayload, osReduceMotion],
   )
+  reducedMotionRef.current = resolvedAppearance.reducedMotion
   const themeVars = useMemo(() => getThemeBridgeVariables(resolvedAppearance), [resolvedAppearance])
   const themeCss = useMemo(() => generateThemeCss(resolvedAppearance), [resolvedAppearance])
 
@@ -1112,6 +1272,7 @@ function RootApp() {
           _latestReleaseJson: latestReleaseRef.current ? JSON.stringify(latestReleaseRef.current) : '',
           _authProvidersJson: JSON.stringify(authProviders),
           _lastSignInAt: lastSignInAt || '',
+          _supportedBiometricsJson: JSON.stringify(supportedBiometricTypes),
         },
         {
           agreements: loanAgreements,
@@ -1768,8 +1929,6 @@ function RootApp() {
               title: 'Guardian Consent Required',
               message: result.message,
             })
-          } else if (result.ok && !result.requiresEmailVerification) {
-            setAuthTransition({ title: 'Welcome to XpenseTracker', subtitle: 'Setting up your financial workspace…' })
           }
           return
         }
@@ -1778,9 +1937,7 @@ function RootApp() {
         webViewRef.current?.injectJavaScript(
           `if (window.__stitchAuthResult) { window.__stitchAuthResult(${JSON.stringify(result)}); } true;`
         )
-        if (result.ok) {
-          setAuthTransition({ title: 'Welcome back', subtitle: 'Preparing your dashboard…' })
-        } else if (result.errorType === 'invalid_credentials') {
+        if (!result.ok && result.errorType === 'invalid_credentials') {
           // Strict haptic scoping: trigger single haptic feedback ONLY on confirmed wrong password response
           void hapticError()
         }
@@ -2292,6 +2449,25 @@ function RootApp() {
           title: res.ok ? 'Guardian Verification Updated' : 'Verification Failed',
           message: res.message,
         })
+        return
+      }
+
+      if (type === 'settings.biometric.method') {
+        const nextMethod = normalizeBiometricMethod(String(message.method || 'auto'))
+        void hapticSelection()
+        await handleSelectBiometricMethod(nextMethod)
+        if (nextMethod === 'face' && useCameraFaceUnlock && !enrolledFaceTemplateRef.current && currentAccount?.settings?.biometricLock) {
+          setIsFaceEnrollModalOpen(true)
+        }
+        return
+      }
+
+      if (type === 'settings.biometric.enroll_face') {
+        if (!useCameraFaceUnlock) {
+          showAppToast('This device uses native Face ID — no setup needed in XpenseTracker.', 'info')
+          return
+        }
+        setIsFaceEnrollModalOpen(true)
         return
       }
 
@@ -2917,33 +3093,91 @@ function RootApp() {
     return () => clearTimeout(guard)
   }, [authTransition, isAuthenticated, currentAccount, webLoadTick])
 
-  // Branded, theme-aware session restoration view — never flashes login screen for signed-in users
-  if (!isReady) {
+  // Hide native splash screen on the exact frame theme + session + first-launch state are ready
+  useEffect(() => {
+    if (!isReady || !firstLaunchChecked || splashHiddenRef.current) return
+    splashHiddenRef.current = true
+    void SplashScreen.hideAsync().catch(() => {})
+  }, [firstLaunchChecked, isReady])
+
+  // Content-shaped, theme-aware dashboard skeleton shell during initial boot or post-login bootstrap
+  // (replaces isolated welcome/loading spinner card; respects Liquid Glass & Material themes)
+  if (!isReady || !firstLaunchChecked || (isAuthenticated && !currentAccount)) {
     const isDarkBoot = effectiveColorScheme === 'dark'
-    const textMain = isDarkBoot ? '#f8fafc' : '#0f172a'
-    const textSub = isDarkBoot ? '#94a3b8' : '#475569'
-    const accentColor = isDarkBoot ? '#818cf8' : '#4f46e5'
+    const skelColor = themeVars.tokens.surfaceContainer
+    const cardBg = themeVars.tokens.surfaceCard
+    const cardBorder = themeVars.tokens.outlineVariant
+    const rm = resolvedAppearance.reducedMotion
     return (
-      <View style={[styles.authSplashRoot, { backgroundColor: appBg }]}>
+      <View style={[styles.root, { backgroundColor: appBg }]}>
         <StatusBar style={isDarkBoot ? 'light' : 'dark'} animated={true} />
-        <AnimatedCard
-          reducedMotion={resolvedAppearance.reducedMotion}
-          style={[styles.authSplashCard, isDarkBoot ? styles.authSplashCardDark : null]}
-        >
-          <Image source={{ uri: BRAND_LOGO_DATA_URI }} style={styles.authSplashLogo} resizeMode="contain" />
-          <Text style={[styles.authSplashTitle, { color: textMain }]}>XpenseTracker</Text>
-          <View style={styles.authSplashStatusRow}>
-            <ActivityIndicator size="small" color={accentColor} />
-            <Text style={[styles.authSplashSub, { color: textSub }]}>Restoring your session…</Text>
+        <View style={{ paddingTop: Math.max(24, insets.top + 12), paddingHorizontal: 20, gap: 16 }}>
+          {/* Hero skeleton */}
+          <AnimatedSkeleton
+            backgroundColor={skelColor}
+            reducedMotion={rm}
+            style={{ width: '100%', height: 196, borderRadius: 28, borderWidth: 1, borderColor: cardBorder }}
+          />
+          {/* Budget overview card skeleton */}
+          <View style={{ backgroundColor: cardBg, borderRadius: 24, borderWidth: 1, borderColor: cardBorder, padding: 18, gap: 12 }}>
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ width: '38%', height: 12, borderRadius: 6 }} />
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ width: '62%', height: 32, borderRadius: 10 }} />
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ width: '100%', height: 10, borderRadius: 999 }} />
           </View>
-        </AnimatedCard>
+          {/* Cash-flow 3-column summary skeleton */}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ flex: 1, height: 82, borderRadius: 18 }} />
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ flex: 1, height: 82, borderRadius: 18 }} />
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ flex: 1, height: 82, borderRadius: 18 }} />
+          </View>
+          {/* Recent activity rows skeleton */}
+          <View style={{ gap: 10 }}>
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ width: '100%', height: 64, borderRadius: 18 }} />
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ width: '100%', height: 64, borderRadius: 18 }} />
+            <AnimatedSkeleton backgroundColor={skelColor} reducedMotion={rm} style={{ width: '100%', height: 64, borderRadius: 18 }} />
+          </View>
+        </View>
       </View>
     )
   }
 
+  const showNativeAuth =
+    !isAuthenticated &&
+    (authRoute === 'signin' || authRoute === 'signup' || authRoute === 'forgotPassword')
+
+  const showFirstLaunchIntro = shouldPlayFirstLaunchIntro({
+    hasCompletedStored: hasCompletedFirstLaunch,
+    isAuthenticated,
+  })
+
   return (
     <View style={{ flex: 1, backgroundColor: appBg }}>
-      <StatusBar style={activeStatusBarStyle} animated={true} />
+      <StatusBar style={showNativeAuth ? (effectiveColorScheme === 'dark' ? 'light' : 'dark') : activeStatusBarStyle} animated={true} />
+      {showNativeAuth ? (
+        <NativeAuthScreen
+          mode={authRoute as NativeAuthMode}
+          onModeChange={(nextMode) => {
+            navDirectionRef.current = nextMode === 'signin' ? 'back' : 'forward'
+            setAuthRoute(nextMode)
+          }}
+          draft={authDraft}
+          onDraftChange={(patch) => setAuthDraft((prev) => ({ ...prev, ...patch }))}
+          tokens={themeVars.tokens}
+          isGlass={resolvedAppearance.style === 'liquid-glass'}
+          isDark={effectiveColorScheme === 'dark'}
+          reducedMotion={resolvedAppearance.reducedMotion}
+          safeAreaTop={insets.top}
+          safeAreaBottom={insets.bottom}
+          onSignIn={signInWithEmail}
+          onSignUp={signUpWithEmail}
+          onPasswordReset={requestPasswordReset}
+          onGoogleSignIn={handleNativeGoogleSignIn}
+          onOpenLegalRoute={(legalRoute) => {
+            navDirectionRef.current = 'forward'
+            setAuthStack((prev) => [...prev, legalRoute])
+          }}
+        />
+      ) : (
       <SafeAreaView style={[styles.root, { backgroundColor: appBg }]} edges={['left', 'right', 'bottom']}>
         <AnimatedScreen style={[styles.webviewWrap, { backgroundColor: appBg }]}>
           <WebView
@@ -3001,29 +3235,28 @@ function RootApp() {
             overScrollMode="content"
           />
         </AnimatedScreen>
-
-        <AnimatedOverlay
-          visible={Boolean(authTransition)}
-          reducedMotion={resolvedAppearance.reducedMotion}
-          backgroundColor={appBg}
-          style={styles.authTransitionOverlay}
-        >
-          {authTransition && (
-            <View style={[styles.authSplashCard, effectiveColorScheme === 'dark' ? styles.authSplashCardDark : null]}>
-              <Image source={{ uri: BRAND_LOGO_DATA_URI }} style={styles.authSplashLogo} resizeMode="contain" />
-              <Text style={[styles.authSplashTitle, { color: effectiveColorScheme === 'dark' ? '#f8fafc' : '#0f172a' }]}>
-                {authTransition.title}
-              </Text>
-              <View style={styles.authSplashStatusRow}>
-                <ActivityIndicator size="small" color={effectiveColorScheme === 'dark' ? '#818cf8' : '#4f46e5'} />
-                <Text style={[styles.authSplashSub, { color: effectiveColorScheme === 'dark' ? '#94a3b8' : '#475569' }]}>
-                  {authTransition.subtitle}
-                </Text>
-              </View>
-            </View>
-          )}
-        </AnimatedOverlay>
       </SafeAreaView>
+      )}
+
+      {/* First-Launch Branded Logo Expansion Intro (plays strictly once on fresh install) */}
+      <FirstLaunchIntroOverlay
+        visible={showFirstLaunchIntro}
+        safeAreaTop={insets.top}
+        reducedMotion={resolvedAppearance.reducedMotion}
+        theme={{
+          bgCanvas: themeVars.tokens.bgCanvas,
+          surfaceElevated: themeVars.tokens.surfaceElevated,
+          primary: themeVars.tokens.primary,
+          primaryContainer: themeVars.tokens.primaryContainer,
+          onPrimaryContainer: themeVars.tokens.onPrimaryContainer,
+          textPrimary: themeVars.tokens.textPrimary,
+          textSecondary: themeVars.tokens.textSecondary,
+          outlineVariant: themeVars.tokens.outlineVariant,
+          isGlass: resolvedAppearance.style === 'liquid-glass',
+          isDark: effectiveColorScheme === 'dark',
+        }}
+        onComplete={handleFirstLaunchIntroComplete}
+      />
 
       {/* Budget Overrun Borrowing Flow Modal (Reanimated) */}
       {budgetOverrunPrompt && (
@@ -3031,7 +3264,7 @@ function RootApp() {
           visible={true}
           reducedMotion={resolvedAppearance.reducedMotion}
           onRequestClose={() => setBudgetOverrunPrompt(null)}
-          cardStyle={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.outlineVariant, borderWidth: effectiveColorScheme === 'dark' ? 1 : 0 }]}
+          cardStyle={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.borderSubtle, borderWidth: resolvedAppearance.style === 'liquid-glass' || themeVars.tokens.pureBlack ? 1 : 0 }]}
         >
           <Text style={[styles.modalTitle, { color: themeVars.tokens.textPrimary }]}>
             Budget Limit Exceeded
@@ -3081,7 +3314,7 @@ function RootApp() {
             </AnimatedButton>
             <AnimatedButton
               reducedMotion={resolvedAppearance.reducedMotion}
-              style={[styles.modalBtn, styles.modalBtnCancel, { backgroundColor: themeVars.tokens.surfaceContainerHigh }]}
+              style={[styles.modalBtn, styles.modalBtnCancel, { backgroundColor: themeVars.tokens.btnInCardBg, elevation: 2 }]}
               onPress={() => {
                 setBudgetOverrunPrompt(null)
                 setRouteStack(['transactions'])
@@ -3100,7 +3333,7 @@ function RootApp() {
           visible={true}
           reducedMotion={resolvedAppearance.reducedMotion}
           onRequestClose={() => setNativeFallbackModal(null)}
-          cardStyle={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.outlineVariant, borderWidth: 1, borderRadius: resolvedAppearance.style === 'material-expressive' ? 28 : 24 }]}
+          cardStyle={[styles.modalCard, { backgroundColor: themeVars.tokens.surfaceElevated, borderColor: themeVars.tokens.borderSubtle, borderWidth: resolvedAppearance.style === 'liquid-glass' || themeVars.tokens.pureBlack ? 1 : 0, borderRadius: resolvedAppearance.style === 'material-expressive' ? 28 : 24 }]}
         >
           <Text style={[styles.modalTitle, { color: themeVars.tokens.textPrimary }]}>
             {nativeFallbackModal.title}
@@ -3116,8 +3349,12 @@ function RootApp() {
                   paddingVertical: 11,
                   paddingHorizontal: 18,
                   borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: themeVars.tokens.outlineVariant,
+                  backgroundColor: themeVars.tokens.btnInCardBg,
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.12,
+                  shadowRadius: 5,
+                  elevation: 2,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -3135,6 +3372,11 @@ function RootApp() {
                 paddingHorizontal: 18,
                 borderRadius: 14,
                 backgroundColor: themeVars.tokens.primary,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.22,
+                shadowRadius: 8,
+                elevation: 4,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -3152,57 +3394,65 @@ function RootApp() {
         </AnimatedModal>
       )}
 
-      {/* Biometric Privacy Shield App Lock Overlay (Reanimated) */}
-      <AnimatedOverlay
-        visible={Boolean(isAppLocked && isAuthenticated)}
+      {/* Biometric Privacy Shield App Lock Overlay with Apple-style Face ID / Fingerprint Success Animation */}
+      <BiometricUnlockOverlay
+        visible={Boolean((isAppLocked || isFaceEnrollModalOpen) && isAuthenticated)}
+        enrollmentOnly={isFaceEnrollModalOpen && !isAppLocked}
+        accountId={faceAccountId}
+        enrolledFaceTemplate={enrolledFaceTemplate}
+        useCameraFaceUnlock={useCameraFaceUnlock}
+        onAuthorizeFaceEnrollment={async () => {
+          try {
+            const [hw, enrolled] = await Promise.all([
+              LocalAuthentication.hasHardwareAsync(),
+              LocalAuthentication.isEnrolledAsync(),
+            ])
+            const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => 0)
+            if (!hw && !enrolled && !level) return true
+            const res = await LocalAuthentication.authenticateAsync({
+              promptMessage: 'Confirm identity to enroll Face Recognition',
+              disableDeviceFallback: false,
+              cancelLabel: 'Cancel',
+            })
+            return Boolean(res.success)
+          } catch {
+            return false
+          }
+        }}
+        onFaceEnrollmentSaved={async (tpl) => {
+          await saveEnrolledFaceTemplate(tpl)
+          setEnrolledFaceTemplate(tpl)
+        }}
+        onFaceVerifiedSuccess={() => {
+          void hapticSuccess()
+          setBiometricUnlockStatus('success')
+          if (unlockDismissTimerRef.current) clearTimeout(unlockDismissTimerRef.current)
+          unlockDismissTimerRef.current = setTimeout(() => {
+            setIsAppLocked(false)
+            setIsFaceEnrollModalOpen(false)
+            setBiometricUnlockStatus('idle')
+            unlockDismissTimerRef.current = null
+          }, resolvedAppearance.reducedMotion ? 240 : 760)
+        }}
+        onCancelEnrollmentOnly={() => setIsFaceEnrollModalOpen(false)}
+        status={biometricUnlockStatus}
+        activeMode={activeBiometricMode}
+        preferredMethod={preferredBiometricMethod}
+        onSelectMethod={(method) => {
+          void LocalAuthentication.cancelAuthenticate().catch(() => {})
+          isAuthenticatingRef.current = false
+          setBiometricUnlockStatus('idle')
+          void handleSelectBiometricMethod(method).then(() => {
+            if (method === 'fingerprint' || method === 'face') void authenticateWithBiometrics(method)
+          })
+        }}
+        onPressUnlock={() => void authenticateWithBiometrics(preferredBiometricMethod)}
+        tokens={themeVars.tokens}
+        isDark={effectiveColorScheme === 'dark'}
+        isGlass={resolvedAppearance.style === 'liquid-glass'}
         reducedMotion={resolvedAppearance.reducedMotion}
         backgroundColor={appBg}
-        style={styles.lockContainer}
-      >
-        <StatusBar style={activeStatusBarStyle} animated={true} />
-        <View
-          style={[
-            styles.lockContent,
-            {
-              backgroundColor: themeVars.tokens.surfaceElevated,
-              borderColor: themeVars.tokens.outlineVariant,
-            },
-          ]}
-        >
-          <View style={[styles.lockBadgePill, { backgroundColor: themeVars.tokens.primaryContainer }]}>
-            <Text style={[styles.lockBadgeText, { color: themeVars.tokens.onPrimaryContainer }]}>
-              PRIVACY SHIELD
-            </Text>
-          </View>
-
-          <View style={[styles.lockIconCircle, { backgroundColor: themeVars.tokens.primaryContainer }]}>
-            <Text style={styles.lockEmoji}>🛡️</Text>
-          </View>
-
-          <Text style={[styles.lockTitle, { color: themeVars.tokens.textPrimary }]}>
-            XpenseTracker Protected
-          </Text>
-          <Text style={[styles.lockSubtitle, { color: themeVars.tokens.textSecondary }]}>
-            Authenticate with biometrics or your device PIN / password to view your balances, transactions, and lending records.
-          </Text>
-
-          <AnimatedButton
-            reducedMotion={resolvedAppearance.reducedMotion}
-            style={[styles.lockPrimaryBtn, { backgroundColor: themeVars.tokens.primary, shadowColor: themeVars.tokens.primary }]}
-            onPress={() => void authenticateWithBiometrics()}
-          >
-            <Text style={[styles.lockPrimaryBtnText, { color: themeVars.tokens.onPrimary }]}>
-              Unlock XpenseTracker
-            </Text>
-          </AnimatedButton>
-
-          <View style={[styles.lockHintBox, { backgroundColor: themeVars.tokens.surfaceContainer, borderColor: themeVars.tokens.outlineVariant }]}>
-            <Text style={[styles.lockHint, { color: themeVars.tokens.textSecondary }]}>
-              Fingerprint, Face Unlock, or Device PIN / Password supported
-            </Text>
-          </View>
-        </View>
-      </AnimatedOverlay>
+      />
     </View>
   )
 }

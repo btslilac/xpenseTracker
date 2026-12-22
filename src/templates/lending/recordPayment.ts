@@ -58,7 +58,7 @@ tailwind.config = {
         <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">Strict Waterfall Flow</span>
       </div>
 
-      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+      <div class="p-2.5 rounded-xl bg-[var(--surface-container-low)] text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
         <span class="material-symbols-outlined text-indigo-600 text-[16px]">waterfall_chart</span>
         <span>Allocates to <b>1st Late Penalties</b> &rarr; <b>2nd Interest</b> &rarr; <b>3rd Principal</b></span>
       </div>
@@ -77,7 +77,7 @@ tailwind.config = {
       <!-- Waterfall Split Tiers -->
       <div class="flex flex-col gap-2.5 pt-1">
         <!-- Tier 1: Penalties -->
-        <div class="p-3 rounded-xl border border-amber-200/60 dark:border-amber-900/40 bg-amber-50/40 dark:bg-amber-950/20">
+        <div class="p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20">
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5">
               <span class="w-4 h-4 rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center">1</span>
@@ -89,7 +89,7 @@ tailwind.config = {
         </div>
 
         <!-- Tier 2: Interest -->
-        <div class="p-3 rounded-xl border border-indigo-200/60 dark:border-indigo-900/40 bg-indigo-50/40 dark:bg-indigo-950/20">
+        <div class="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20">
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5">
               <span class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">2</span>
@@ -101,7 +101,7 @@ tailwind.config = {
         </div>
 
         <!-- Tier 3: Principal -->
-        <div class="p-3 rounded-xl border border-emerald-200/60 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20">
+        <div class="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20">
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5">
               <span class="w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center">3</span>

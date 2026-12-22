@@ -51,6 +51,12 @@ const signalLargestNameNode = document.getElementById('signal-largest-name');
 const signalLargestAmountNode = document.getElementById('signal-largest-amount');
 const signalLargestCaptionNode = document.getElementById('signal-largest-caption');
 const insightList = document.getElementById('insight-list');
+const analyticsEmptyCard = document.getElementById('analytics-empty-period-card');
+const analyticsEmptyTitle = document.getElementById('analytics-empty-title');
+const analyticsEmptyCurrentBtn = document.getElementById('analytics-empty-current-btn');
+const analyticsTrendSection = document.getElementById('analytics-trend-section');
+const analyticsDetailsGrid = document.getElementById('analytics-details-grid');
+const analyticsLeadersSection = document.getElementById('analytics-leaders-section');
 const toggleButtons = [...document.querySelectorAll('.analytics-toggle')];
 
 let savedAnalyticsView = null;
@@ -198,7 +204,7 @@ const renderTrendChart = (view, viewName) => {
     const hasExpense = Number(item.rawAmount || 0) > 0;
     const hasIncome = Number(item.rawIncome || 0) > 0;
     const selectedStyle = isSelected
-      ? 'background-color: var(--surface-card); box-shadow: inset 0 0 0 1px var(--action-primary);'
+      ? 'background-color: var(--surface-card); box-shadow: inset 0 0 0 1.5px var(--selected-border, var(--action-primary));'
       : 'background-color: transparent;';
     return \`
       <button type="button" data-trend-idx="\${idx}" class="no-min-touch \${colWidthClass} h-full flex flex-col items-center justify-end gap-1.5 py-2 px-1.5 rounded-xl transition-colors" style="\${selectedStyle}">
@@ -251,10 +257,10 @@ const renderAnalyticsCategories = (view, viewName) => {
       ? \`\${item.txCount} \${item.txCount === 1 ? 'txn' : 'txns'} · avg \${escape(item.avgAmount || '')}\`
       : \`\${item.percent}% of period spend\`;
     return \`
-      <div class="rounded-2xl bg-surface-container-low border border-outline-variant p-3.5">
+      <div class="rounded-2xl bg-surface-container-low p-3.5">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border" style="background-color:\${palette.bg}; color:\${palette.fg}; border-color:\${palette.fg}26;">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background-color:\${palette.bg}; color:\${palette.fg};">
               \${window.__xpRenderIcon ? window.__xpRenderIcon(item.icon, 18) : ('<span class="material-symbols-outlined text-[18px]">' + escape(item.icon) + '</span>')}
             </div>
             <div class="min-w-0">
@@ -297,7 +303,7 @@ const renderCategoryBudgetStatuses = (view, viewName) => {
     const palette = getAdaptiveColors(item.color || item.foreground, item.background, item.foreground);
     const barBg = item.statusKey === 'over' ? 'var(--fin-expense)' : palette.bar;
     return \`
-      <div class="rounded-2xl bg-surface-container-low border border-outline-variant p-3.5">
+      <div class="rounded-2xl bg-surface-container-low p-3.5">
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background-color:\${palette.bg};color:\${palette.fg};">
@@ -364,7 +370,7 @@ const renderInsights = (view, viewName) => {
   ];
 
   insightList.innerHTML = insightCards.map((item) => \`
-    <div class="flex items-center justify-between gap-3 rounded-2xl bg-surface-container-low border border-outline-variant px-4 py-3">
+    <div class="flex items-center justify-between gap-3 rounded-2xl bg-surface-container-low px-4 py-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center shrink-0">
           <span class="material-symbols-outlined text-[18px]">\${escape(item.icon)}</span>
@@ -416,10 +422,24 @@ const renderView = (viewName) => {
   if (signalLargestAmountNode) signalLargestAmountNode.textContent = view.signals?.largestExpenseAmount || 'KSh 0';
   if (signalLargestCaptionNode) signalLargestCaptionNode.textContent = view.signals?.largestExpenseCaption || '';
 
-  renderTrendChart(view, currentViewName);
-  renderAnalyticsCategories(view, currentViewName);
-  renderCategoryBudgetStatuses(view, currentViewName);
-  renderInsights(view, currentViewName);
+  const isPeriodEmpty = Boolean(view.isEmpty);
+  if (analyticsEmptyCard) analyticsEmptyCard.classList.toggle('hidden', !isPeriodEmpty);
+  if (analyticsTrendSection) analyticsTrendSection.classList.toggle('hidden', isPeriodEmpty);
+  if (analyticsDetailsGrid) analyticsDetailsGrid.classList.toggle('hidden', isPeriodEmpty);
+  if (analyticsLeadersSection) analyticsLeadersSection.classList.toggle('hidden', isPeriodEmpty);
+  if (isPeriodEmpty) {
+    if (analyticsEmptyTitle) {
+      analyticsEmptyTitle.textContent = 'No activity recorded for ' + (view.dateRangeLabel || view.periodTitle || 'this period');
+    }
+    if (analyticsEmptyCurrentBtn) {
+      analyticsEmptyCurrentBtn.classList.toggle('hidden', Boolean(view.isCurrent));
+    }
+  } else {
+    renderTrendChart(view, currentViewName);
+    renderAnalyticsCategories(view, currentViewName);
+    renderCategoryBudgetStatuses(view, currentViewName);
+    renderInsights(view, currentViewName);
+  }
   renderPeriodNav(view);
 };
 
@@ -606,6 +626,9 @@ if (navNext) navNext.addEventListener('click', function() {
   if (v && v.anchor && v.nav && v.nav.canGoNext) goToPeriod(currentViewName, shiftAnchor(currentViewName, v.anchor, 1));
 });
 if (navToday) navToday.addEventListener('click', function() {
+  if (liveViews[currentViewName]) applyPeriod(currentViewName, liveViews[currentViewName]);
+});
+if (analyticsEmptyCurrentBtn) analyticsEmptyCurrentBtn.addEventListener('click', function() {
   if (liveViews[currentViewName]) applyPeriod(currentViewName, liveViews[currentViewName]);
 });
 if (navPickerBtn) navPickerBtn.addEventListener('click', function() {

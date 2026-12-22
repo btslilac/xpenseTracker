@@ -229,9 +229,9 @@ export const dashboard = `<!DOCTYPE html>
         padding: 0.5rem 0.75rem !important;
         border-radius: 1.35rem !important;
         border-width: 1px !important;
-        border-color: color-mix(in srgb, var(--action-primary) 24%, var(--border-subtle));
-        box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.24), var(--elevated-shadow);
-        background: color-mix(in srgb, var(--surface-elevated) 88%, var(--action-primary) 12%);
+        border-color: var(--border-subtle);
+        box-shadow: var(--elevated-shadow);
+        background: color-mix(in srgb, var(--surface-elevated) 92%, var(--action-primary) 8%);
         backdrop-filter: var(--glass-blur-heavy, blur(22px));
         -webkit-backdrop-filter: var(--glass-blur-heavy, blur(22px));
       }
@@ -303,7 +303,7 @@ export const dashboard = `<!DOCTYPE html>
         <span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
       </div>
       <h1 class="text-lg font-extrabold text-[var(--text-primary)] font-['Inter'] tracking-tight">XpenseTracker</h1>
-      <button type="button" onclick="openWorkspaceDropdown()" class="no-min-touch flex items-center gap-1 text-[10px] font-bold text-[var(--on-primary-container)] uppercase tracking-wider bg-[var(--primary-container)] px-2.5 py-1 rounded-full border border-[var(--border-subtle)] active:scale-95 transition-transform">
+      <button type="button" onclick="openWorkspaceDropdown()" class="no-min-touch flex items-center gap-1 text-[10px] font-bold text-[var(--on-primary-container)] uppercase tracking-wider bg-[var(--primary-container)] px-2.5 py-1 rounded-full active:scale-95 transition-transform">
         <span id="sticky-workspace-label">Expenses</span>
         <span class="material-symbols-outlined text-[14px]">expand_more</span>
       </button>
@@ -315,7 +315,7 @@ export const dashboard = `<!DOCTYPE html>
         <span id="sticky-quick-add-label">Add Transaction</span>
       </button>
 
-      <button type="button" onclick="toggleNotifications()" class="relative w-9 h-9 rounded-full bg-[var(--surface-container)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition-transform" aria-label="Notifications">
+      <button type="button" onclick="toggleNotifications()" class="relative w-9 h-9 rounded-full bg-[var(--surface-container)] flex items-center justify-center text-[var(--text-primary)] active:scale-90 transition-transform" aria-label="Notifications">
         <span class="material-symbols-outlined text-[19px]">notifications</span>
         <span id="notification-badge-sticky" class="hidden absolute -top-1 -right-1 min-w-[18px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-[var(--surface-elevated)] shadow-md">0</span>
       </button>
@@ -348,7 +348,7 @@ export const dashboard = `<!DOCTYPE html>
         <span id="phone-quick-add-label">Add</span>
       </button>
 
-      <button id="phone-menu-toggle-btn" type="button" onclick="togglePhoneMenu()" class="no-min-touch relative w-8 h-8 rounded-full bg-[var(--surface-container)] border border-[var(--border-subtle)] text-[var(--text-primary)] flex items-center justify-center active:scale-90 transition-transform" aria-label="Open Menu">
+      <button id="phone-menu-toggle-btn" type="button" onclick="togglePhoneMenu()" class="no-min-touch relative w-8 h-8 rounded-full bg-[var(--surface-container)] text-[var(--text-primary)] flex items-center justify-center active:scale-90 transition-transform" aria-label="Open Menu">
         <span id="phone-menu-icon" class="material-symbols-outlined text-[19px]">menu</span>
         <span id="phone-menu-badge" class="hidden absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface-elevated)] animate-pulse"></span>
       </button>
@@ -432,7 +432,7 @@ export const dashboard = `<!DOCTYPE html>
 </div>
 
 <!-- HERO SECTION WITH RESILIENT BACKDROP & WORKSPACE DROPDOWN -->
-<section id="hero-section" class="relative w-full xp-hero-surface rounded-b-[32px] md:rounded-b-[40px] shadow-2xl overflow-hidden text-white flex flex-col justify-between" style="min-height: calc(300px + var(--safe-area-top, 24px));">
+<section id="hero-section" class="relative w-full xp-hero-surface rounded-b-[30px] md:rounded-b-[38px] shadow-2xl overflow-hidden text-white flex flex-col justify-between" style="min-height: calc(244px + var(--safe-area-top, 20px));">
     <!-- Ambient Fallback Gradient Mesh (Visible immediately & if photo unavailable offline) -->
     <div class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 85% 20%, rgba(16,185,129,0.28), transparent 52%), radial-gradient(circle at 12% 85%, rgba(99,102,241,0.38), transparent 58%);"></div>
 
@@ -445,7 +445,7 @@ export const dashboard = `<!DOCTYPE html>
     <!-- Status Bar Top Shade -->
     <div class="absolute inset-x-0 top-0 h-[calc(var(--safe-area-top,24px)+32px)] bg-gradient-to-b from-black/70 via-black/30 to-transparent pointer-events-none z-10"></div>
 
-    <div id="hero-content-container" class="relative z-10 w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-container-margin pb-7 flex flex-col justify-between h-full" style="padding-top: calc(var(--safe-area-top, 24px) + 0.85rem); min-height: calc(300px + var(--safe-area-top, 24px));">
+    <div id="hero-content-container" class="relative z-10 w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-container-margin pb-5 flex flex-col justify-between h-full" style="padding-top: calc(var(--safe-area-top, 20px) + 0.65rem); min-height: calc(244px + var(--safe-area-top, 20px));">
         <!-- Top Bar Inside Hero -->
         <div class="flex items-center justify-between pt-2">
             <div>
@@ -456,12 +456,12 @@ export const dashboard = `<!DOCTYPE html>
             </div>
 
             <div class="flex items-center gap-3">
-                <button id="notification-bell-btn" onclick="toggleNotifications()" class="relative w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white active:scale-90 transition-transform duration-200" aria-label="Notifications">
+                <button id="notification-bell-btn" onclick="toggleNotifications()" class="relative w-11 h-11 rounded-2xl bg-white/14 backdrop-blur-md border border-white/10 flex items-center justify-center text-white active:scale-90 transition-transform duration-200" aria-label="Notifications">
                     <span class="material-symbols-outlined text-[22px]">notifications</span>
                     <span id="notification-badge-hero" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-slate-900 shadow-md">0</span>
                 </button>
 
-                <div onclick="window.__stitchPost({type:'navigate',route:'profile'})" class="relative w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 p-0.5 cursor-pointer active:scale-90 transition-transform duration-200 flex items-center justify-center overflow-hidden" title="Profile">
+                <div onclick="window.__stitchPost({type:'navigate',route:'profile'})" class="relative w-11 h-11 rounded-2xl bg-white/14 backdrop-blur-md border border-white/10 p-0.5 cursor-pointer active:scale-90 transition-transform duration-200 flex items-center justify-center overflow-hidden" title="Profile">
                     <span id="hero-user-initials" class="text-sm font-extrabold text-white select-none">U</span>
                     <img id="hero-user-avatar" alt="User profile" class="absolute inset-0 w-full h-full rounded-[14px] object-cover hidden" onload="this.classList.remove('hidden')" onerror="this.classList.add('hidden')"/>
                 </div>
@@ -483,7 +483,7 @@ export const dashboard = `<!DOCTYPE html>
 
         <!-- THEME-AWARE CUSTOM WORKSPACE DROPDOWN -->
         <div class="mt-3 flex flex-wrap items-center gap-2.5">
-            <div id="workspace-dropdown-btn" role="tablist" aria-label="Workspace" class="inline-flex p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/25 shadow-sm">
+            <div id="workspace-dropdown-btn" role="tablist" aria-label="Workspace" class="inline-flex p-1 rounded-full bg-black/30 backdrop-blur-md border border-white/12 shadow-sm">
                 <button id="ws-seg-expenses" type="button" role="tab" aria-selected="true" onclick="selectWorkspace('expenses')" class="no-min-touch inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors active:scale-95" style="background-color: var(--action-primary); color: var(--action-primary-text);">
                     <span class="material-symbols-outlined text-[16px]">payments</span><span>Expenses</span>
                 </button>
@@ -491,7 +491,7 @@ export const dashboard = `<!DOCTYPE html>
                     <span class="material-symbols-outlined text-[16px]">real_estate_agent</span><span>Lending</span>
                 </button>
             </div>
-            <button id="hero-lending-hub-link" type="button" onclick="window.__stitchPost({type:'navigate',route:'lendingDashboard'})" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white/95 text-xs font-semibold transition-all active:scale-95">
+            <button id="hero-lending-hub-link" type="button" onclick="window.__stitchPost({type:'navigate',route:'lendingDashboard'})" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/14 hover:bg-white/22 backdrop-blur-md border border-white/12 text-white/95 text-xs font-semibold transition-all active:scale-95">
                 <span>Full Lending Hub</span>
                 <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
             </button>
@@ -520,94 +520,156 @@ export const dashboard = `<!DOCTYPE html>
     </div>
 
     <!-- EXPENSES WORKSPACE VIEW -->
-    <div id="expenses-workspace-content" class="flex flex-col gap-6">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-            <section class="md:col-span-2 xp-hero-surface text-white rounded-[28px] md:rounded-[32px] p-6 md:p-7 lg:p-8 shadow-xl relative overflow-hidden transition-all duration-300 flex flex-col justify-between border border-white/15 min-h-[260px] md:min-h-[290px]">
-                <div class="relative z-10 h-full flex flex-col justify-between">
-                    <div class="flex justify-between items-center mb-2">
-                        <p id="main-balance-title" class="font-label-sm text-xs md:text-sm font-semibold text-white/75 uppercase tracking-widest">Current Expenses</p>
-                        <span id="workspace-badge-pill" class="text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-white/15 backdrop-blur-md text-emerald-300 uppercase tracking-wider border border-white/10">Expenses Active</span>
+    <div id="expenses-workspace-content" class="flex flex-col gap-5">
+        <!-- 1. MAIN BUDGET OVERVIEW + COHESIVE CASH-FLOW SUMMARY -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- Budget Overview Card (Remaining Budget Prominent) -->
+            <section class="lg:col-span-7 xp-hero-surface text-white rounded-[26px] md:rounded-[30px] p-5 md:p-6 shadow-xl relative overflow-hidden transition-all duration-300 flex flex-col justify-between">
+                <div class="relative z-10 h-full flex flex-col justify-between gap-4">
+                    <div class="flex justify-between items-center gap-2">
+                        <p id="main-balance-title" class="font-label-sm text-xs font-semibold text-white/80 uppercase tracking-widest">Remaining Budget</p>
+                        <button type="button" id="workspace-badge-pill" onclick="window.__stitchPost({type:'navigate',route:'budget'})" class="no-min-touch text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-white/14 backdrop-blur-md text-emerald-300 uppercase tracking-wider border border-white/10 active:scale-95 transition-transform">On Track</button>
                     </div>
 
-                    <div class="flex items-baseline gap-2.5 my-auto py-3 md:py-4">
-                        <span id="currency-prefix-label" class="text-2xl md:text-3xl lg:text-4xl font-bold opacity-90 text-white">KSh</span>
-                        <h1 id="total-expense-main" class="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-white drop-shadow-sm">0</h1>
+                    <div class="flex items-baseline gap-2 py-1">
+                        <span id="currency-prefix-label" class="text-xl md:text-2xl font-bold opacity-85 text-white">KSh</span>
+                        <h1 id="total-expense-main" class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white drop-shadow-sm tabular-nums">0</h1>
                     </div>
 
-                    <div class="mt-auto pt-4 md:pt-5 border-t border-white/15">
-                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-3">
-                            <div>
-                                <p class="font-label-sm text-[11px] md:text-xs text-white/75 mb-0.5">Monthly Limit</p>
-                                <p id="monthly-budget" class="font-title-lg text-lg md:text-xl lg:text-2xl font-extrabold tracking-tight text-white">KSh 0</p>
+                    <div class="pt-3.5 border-t border-white/10 space-y-3">
+                        <div class="flex items-center justify-center gap-5">
+                            <div class="flex items-center gap-5">
+                                <div>
+                                    <p class="text-[10px] font-semibold uppercase tracking-wider text-white/70">Spent</p>
+                                    <p id="budget-spent-val" class="text-sm sm:text-base font-extrabold text-white tabular-nums mt-0.5">KSh 0</p>
+                                </div>
+                                <div class="h-7 w-px bg-white/12"></div>
+                                <div>
+                                    <p class="text-[10px] font-semibold uppercase tracking-wider text-white/70">Monthly Limit</p>
+                                    <p id="monthly-budget" class="text-sm sm:text-base font-extrabold text-white tabular-nums mt-0.5">Not configured</p>
+                                </div>
                             </div>
-                            <div id="budget-comparison-badge" class="self-start sm:self-auto flex items-center gap-1.5 py-1 px-2.5 md:py-1.5 md:px-3 rounded-full bg-white/20 backdrop-blur-md text-emerald-300 border border-white/10 shadow-sm">
-                                <span class="material-symbols-outlined text-[16px]">trending_flat</span>
-                                <span class="font-label-sm text-[11px] md:text-xs font-bold">vs last month</span>
-                            </div>
+                           
                         </div>
 
                         <div class="space-y-1.5">
                             <div class="flex justify-between items-center text-xs">
                                 <span class="text-white/80 font-medium">Budget Utilization</span>
-                                <span id="budget-percentage-label" class="font-bold text-white">0% Used</span>
+                                <span id="budget-percentage-label" class="font-bold text-white tabular-nums">0% Used</span>
                             </div>
-                            <div class="w-full h-2.5 md:h-3 bg-black/30 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-inner">
-                                <div id="budget-progress-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-700" style="width: 0%;"></div>
+                            <div id="budget-progress-track" role="progressbar" aria-label="Monthly budget utilization" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="w-full h-2.5 bg-black/25 rounded-full overflow-hidden p-0.5">
+                                <div id="budget-progress-bar" data-prev-pct="0" class="h-full bg-emerald-400 rounded-full" style="width: 0%; transition: width var(--xp-motion-progress, 420ms) var(--xp-motion-spring, cubic-bezier(0.22, 1, 0.36, 1));"></div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="absolute -right-16 -top-16 w-56 h-56 md:w-80 md:h-80 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none"></div>
-                <div class="absolute -left-16 -bottom-16 w-56 h-56 md:w-80 md:h-80 bg-indigo-400/25 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute -right-14 -top-14 w-48 h-48 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute -left-14 -bottom-14 w-48 h-48 bg-indigo-400/25 rounded-full blur-3xl pointer-events-none"></div>
             </section>
 
-            <div class="grid grid-cols-2 md:grid-cols-1 gap-4">
-                <div class="bg-surface-container-lowest rounded-2xl p-4 border border-outline-variant/30 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow group">
+            <!-- Coherent Cash-Flow Summary (Income, Expenses, Net Cash Flow — same monthly period) -->
+            <section id="cash-flow-summary-card" class="lg:col-span-5 theme-card bg-surface-container-lowest rounded-[24px] p-4 sm:p-5 border border-outline-variant/50 shadow-sm flex flex-col justify-between gap-4">
+                <div class="flex items-center justify-between gap-2">
                     <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <div class="w-9 h-9 rounded-xl bg-secondary-container flex items-center justify-center text-on-secondary-container shadow-sm group-hover:scale-110 transition-transform">
-                                <span class="material-symbols-outlined text-[20px]">south_west</span>
-                            </div>
-                            <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300 px-2 py-0.5 rounded-md">Total In</span>
-                        </div>
-                        <span class="font-label-sm text-xs font-semibold text-outline">Total Income</span>
-                        <p id="total-income" class="font-title-lg text-xl font-black text-on-surface mt-1">KSh 0</p>
+                        <h2 class="text-sm font-extrabold text-on-surface tracking-tight">Cash-Flow Summary</h2>
+                        <p class="text-[11px] text-on-surface-variant">This month · transfers excluded</p>
                     </div>
-                    <button onclick="openAddTransactionModal('Income')" class="mt-3 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:opacity-80 flex items-center gap-1 active:scale-95 transition-transform">
-                        <span class="material-symbols-outlined text-[14px]">add_circle</span>
-                        <span>Log Income</span>
-                    </button>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">Monthly</span>
                 </div>
 
-                <div class="bg-surface-container-lowest rounded-2xl p-4 border border-outline-variant/30 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow group">
-                    <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <div class="w-9 h-9 rounded-xl bg-error-container flex items-center justify-center text-on-error-container shadow-sm group-hover:scale-110 transition-transform">
-                                <span class="material-symbols-outlined text-[20px]">north_east</span>
-                            </div>
-                            <span class="text-[10px] font-semibold text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-300 px-2 py-0.5 rounded-md">Total Out</span>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="rounded-2xl bg-surface-container-low p-3 flex flex-col justify-between">
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0" style="background-color: var(--fin-income-bg); color: var(--fin-income);">
+                                <span class="material-symbols-outlined text-[15px]">south_west</span>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">Income</span>
                         </div>
-                        <span class="font-label-sm text-xs font-semibold text-outline">Expense Total</span>
-                        <p id="total-expense-small" class="font-title-lg text-xl font-black text-on-surface mt-1">KSh 0</p>
+                        <p id="total-income" class="text-sm sm:text-base font-extrabold tabular-nums truncate" style="color: var(--fin-income);">KSh 0</p>
                     </div>
-                    <button onclick="openAddTransactionModal('Expense')" class="mt-3 text-[11px] font-bold text-rose-700 dark:text-rose-400 hover:opacity-80 flex items-center gap-1 active:scale-95 transition-transform">
-                        <span class="material-symbols-outlined text-[14px]">remove_circle</span>
+
+                    <div class="rounded-2xl bg-surface-container-low p-3 flex flex-col justify-between">
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 bg-surface-container-high text-on-surface-variant">
+                                <span class="material-symbols-outlined text-[15px]">north_east</span>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">Expenses</span>
+                        </div>
+                        <p id="total-expense-small" class="text-sm sm:text-base font-extrabold text-on-surface tabular-nums truncate">KSh 0</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-surface-container-low p-3 flex flex-col justify-between">
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 bg-[var(--primary-container)] text-[var(--on-primary-container)]">
+                                <span class="material-symbols-outlined text-[15px]">account_balance</span>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">Net Flow</span>
+                        </div>
+                        <p id="cashflow-net-val" class="text-sm sm:text-base font-extrabold text-on-surface tabular-nums truncate">KSh 0</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="openAddTransactionModal('Income')" class="xp-pop-btn no-min-touch h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold active:scale-[0.97] transition-all" style="background-color: var(--fin-income-bg); color: var(--fin-income);">
+                        <span class="material-symbols-outlined text-[16px]">add_circle</span>
+                        <span>Log Income</span>
+                    </button>
+                    <button type="button" onclick="openAddTransactionModal('Expense')" class="no-min-touch h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center gap-1.5 text-xs font-bold shadow-sm active:scale-[0.97] transition-all">
+                        <span class="material-symbols-outlined text-[16px]">add</span>
                         <span>Log Expense</span>
                     </button>
                 </div>
-            </div>
+            </section>
         </div>
 
-        <!-- YOUR FINANCIAL OVERVIEW (Real-data-only factual summary; auto-hidden when empty) -->
-        <section id="ethical-overview-section" class="hidden theme-card bg-surface-container-lowest rounded-[24px] p-4 sm:p-5 border border-outline-variant/60 shadow-sm flex flex-col gap-3">
+        <!-- 2. RECENT ACTIVITY & COMPACT SPENDING BREAKDOWN (Top 3 Categories) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+            <section id="recent-activity-section" class="theme-card bg-surface-container-lowest rounded-[24px] p-card-padding border border-outline-variant/40 shadow-sm">
+                <div class="flex justify-between items-center mb-3.5">
+                    <div>
+                        <h2 class="font-title-lg text-base sm:text-lg font-bold text-on-surface">Recent Activity</h2>
+                        <p class="text-[11px] text-on-surface-variant">Tap any transaction for details</p>
+                    </div>
+                    <button id="show-all-history" type="button" onclick="switchRoute('transactions')" class="no-min-touch font-label-sm text-xs font-bold flex items-center gap-1 bg-[var(--primary-container)] text-[var(--on-primary-container)] px-3 py-1.5 rounded-full active:scale-95 transition-transform">
+                        <span>View All</span>
+                        <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+                    </button>
+                </div>
+                <div id="recent-transactions-list" class="space-y-2.5" style="min-height: 210px;">
+                    <div class="xp-skel xp-skel-row" style="height: 62px;"></div>
+                    <div class="xp-skel xp-skel-row" style="height: 62px;"></div>
+                    <div class="xp-skel xp-skel-row" style="height: 62px;"></div>
+                </div>
+            </section>
+
+            <section id="category-breakdown-section" class="theme-card bg-surface-container-lowest rounded-[24px] p-card-padding border border-outline-variant/40 shadow-sm">
+                <div class="flex justify-between items-center gap-3 mb-3.5">
+                    <div>
+                        <h2 id="category-section-title" class="font-title-lg text-base sm:text-lg font-bold text-on-surface">Spending Breakdown</h2>
+                        <p class="text-[11px] text-on-surface-variant">Top 3 expense categories this month</p>
+                    </div>
+                    <button type="button" onclick="switchRoute('analytics')" class="no-min-touch text-[11px] font-bold bg-[var(--primary-container)] text-[var(--on-primary-container)] px-3 py-1.5 rounded-full flex items-center gap-1 active:scale-95 transition-transform">
+                        <span>Analytics</span>
+                        <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+                    </button>
+                </div>
+                <div id="category-breakdown-list" class="flex flex-col gap-2.5" style="min-height: 124px;">
+                    <div class="xp-skel xp-skel-row" style="height: 64px;"></div>
+                    <div class="xp-skel xp-skel-row" style="height: 64px;"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 3. CONTEXTUAL FINANCIAL INSIGHTS (Real-data-only; auto-hidden when insufficient data) -->
+        <section id="ethical-overview-section" class="hidden theme-card bg-surface-container-lowest rounded-[24px] p-4 sm:p-5 border border-outline-variant/60 shadow-sm flex flex-col gap-3 mb-4">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <div class="w-8 h-8 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center shrink-0">
                         <span class="material-symbols-outlined text-[18px]">insights</span>
                     </div>
-                    <h3 class="text-sm font-bold text-on-surface truncate">Your Financial Overview</h3>
+                    <h3 class="text-sm font-bold text-on-surface truncate">Contextual Insights</h3>
                 </div>
-                <button type="button" onclick="window.__stitchPost({type:'navigate',route:'analytics'})" class="no-min-touch text-[11px] font-bold text-primary shrink-0 active:scale-95 transition-transform">Analytics &rarr;</button>
+                <button type="button" onclick="window.__stitchPost({type:'navigate',route:'analytics'})" class="no-min-touch text-[11px] font-bold text-primary shrink-0 active:scale-95 transition-transform">Full Report &rarr;</button>
             </div>
             <div id="since-last-visit-chip" class="hidden px-3 py-2 rounded-xl bg-surface-container-low border border-outline-variant/50 text-[11px] font-semibold text-on-surface-variant flex items-center gap-2">
                 <span class="material-symbols-outlined text-[16px] text-primary shrink-0">history</span>
@@ -624,56 +686,22 @@ export const dashboard = `<!DOCTYPE html>
                 </div>
             </div>
         </section>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-            <section id="category-breakdown-section" class="theme-card bg-surface-container-lowest rounded-[24px] p-card-padding border border-outline-variant/40 shadow-sm">
-                <div class="flex justify-between items-center gap-3 mb-4">
-                    <div>
-                        <h2 id="category-section-title" class="font-title-lg text-lg font-bold text-on-surface">Category Breakdown</h2>
-                        <p class="text-[11px] text-on-surface-variant">Distribution of this month's spending</p>
-                    </div>
-                    <button type="button" onclick="switchRoute('analytics')" class="text-[11px] font-bold uppercase tracking-[0.12em] bg-[var(--primary-container)] text-[var(--on-primary-container)] px-3 py-1 rounded-full active:scale-95 transition-transform">This month</button>
-                </div>
-                <div id="category-breakdown-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3" style="min-height: 124px;">
-                    <div class="xp-skel xp-skel-card" style="height: 124px;"></div>
-                    <div class="xp-skel xp-skel-card" style="height: 124px;"></div>
-                </div>
-            </section>
-
-            <section id="recent-activity-section" class="mb-6">
-                <div class="flex justify-between items-center mb-4">
-                    <div>
-                        <h2 class="font-title-lg text-lg font-bold text-on-surface">Recent Activity</h2>
-                        <p class="text-[11px] text-on-surface-variant">Latest transactions</p>
-                    </div>
-                    <button id="show-all-history" onclick="switchRoute('transactions')" class="font-label-sm text-xs font-bold flex items-center gap-1 bg-[var(--primary-container)] text-[var(--on-primary-container)] px-3 py-1.5 rounded-full active:scale-95 transition-transform">
-                        <span>Show history</span>
-                        <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
-                    </button>
-                </div>
-                <div id="recent-transactions-list" class="space-y-3" style="min-height: 222px;">
-                    <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
-                    <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
-                    <div class="xp-skel xp-skel-row" style="height: 66px;"></div>
-                </div>
-            </section>
-        </div>
     </div>
 
     <!-- LENDING & BORROWING WORKSPACE VIEW (Isolated from Expenses cards) -->
     <div id="lending-workspace-content" class="hidden flex-col gap-6">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-            <section class="md:col-span-2 xp-hero-surface text-white rounded-[28px] md:rounded-[32px] p-6 md:p-7 lg:p-8 shadow-xl relative overflow-hidden transition-all duration-300 flex flex-col justify-between border border-white/15 min-h-[250px]">
+            <section class="md:col-span-2 xp-hero-surface text-white rounded-[28px] md:rounded-[32px] p-6 md:p-7 lg:p-8 shadow-xl relative overflow-hidden transition-all duration-300 flex flex-col justify-between min-h-[250px]">
                 <div class="relative z-10 h-full flex flex-col justify-between gap-4">
                     <div class="flex justify-between items-center gap-2">
                         <p class="font-label-sm text-xs md:text-sm font-semibold text-white/75 uppercase tracking-widest">Net Lending Position</p>
-                        <span id="lending-hero-counts-pill" class="text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-white/15 backdrop-blur-md text-indigo-200 uppercase tracking-wider border border-white/10">0 Active</span>
+                        <span id="lending-hero-counts-pill" class="text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-white/14 backdrop-blur-md text-indigo-200 uppercase tracking-wider border border-white/10">0 Active</span>
                     </div>
                     <div class="my-auto py-2">
                         <h1 id="lending-net-balance" class="text-4xl md:text-5xl font-extrabold tracking-tight text-white drop-shadow-sm">KSh 0</h1>
                         <p class="text-xs text-white/75 mt-1">Receivables minus what you currently owe</p>
                     </div>
-                    <div class="pt-4 border-t border-white/15 grid grid-cols-2 gap-3 text-xs">
+                    <div class="pt-4 border-t border-white/10 grid grid-cols-2 gap-3 text-xs">
                         <div>
                             <p class="text-white/70 mb-0.5">Owed to You (Lent)</p>
                             <p id="lending-receivables-val" class="text-base md:text-lg font-extrabold text-emerald-300">KSh 0</p>
@@ -1034,6 +1062,14 @@ export const dashboard = `<!DOCTYPE html>
         };
 
         const cards = [];
+        if (ov.budgetPaceText) {
+            cards.push({
+                icon: 'speed',
+                title: 'Budget Pace',
+                body: ov.budgetPaceText,
+                route: 'budget'
+            });
+        }
         if (ov.weeklyComparisonText) {
             cards.push({
                 icon: 'calendar_view_week',
@@ -1101,7 +1137,7 @@ export const dashboard = `<!DOCTYPE html>
         }
 
         listEl.innerHTML = cards.map(c =>
-            '<button type="button" onclick="window.__stitchPost({type:\\'navigate\\',route:\\'' + c.route + '\\'})" class="no-min-touch text-left p-3 rounded-2xl bg-surface-container-low border border-outline-variant/50 flex items-start gap-2.5 active:scale-[0.98] transition-transform">' +
+            '<button type="button" onclick="window.__stitchPost({type:\\'navigate\\',route:\\'' + c.route + '\\'})" class="xp-pop-btn xp-pop-btn-neutral no-min-touch text-left p-3 rounded-2xl bg-surface-container-low flex items-start gap-2.5 active:scale-[0.98] transition-all">' +
                 '<span class="material-symbols-outlined text-[18px] text-primary mt-0.5 shrink-0">' + c.icon + '</span>' +
                 '<div class="min-w-0">' +
                     '<p class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">' + esc(c.title) + '</p>' +
@@ -1125,50 +1161,97 @@ export const dashboard = `<!DOCTYPE html>
     }
 
     function renderExpensesView(data) {
+        const bo = data.budgetOverview || null;
+        const cf = data.cashFlow || null;
+        const rawExp = data.rawSummary?.expenses || 0;
+        const rawBud = data.rawSummary?.budget || 0;
+        const budgetConfigured = Boolean(bo ? bo.configured : (data.rawSummary?.budgetConfigured && rawBud > 0));
+        const isOver = Boolean(bo ? bo.isOverBudget : (budgetConfigured && rawExp > rawBud));
+        const rawRemaining = bo ? bo.rawRemaining : (budgetConfigured ? rawBud - rawExp : 0);
+        const overAmt = bo ? bo.overBudgetAmount : (isOver ? rawExp - rawBud : 0);
+        const rawPct = bo ? bo.percentUsed : (budgetConfigured && rawBud > 0 ? Math.round((rawExp / rawBud) * 100) : 0);
+        const clampedPct = Math.min(100, Math.max(0, rawPct));
+
+        const mainTitle = document.getElementById('main-balance-title');
+        const badgePill = document.getElementById('workspace-badge-pill');
         const totalExpenseMain = document.getElementById('total-expense-main');
-        if (totalExpenseMain) {
-            if (data.rawSummary && typeof data.rawSummary.expenses === 'number') {
-                totalExpenseMain.textContent = formatCurrency(data.rawSummary.expenses);
+        const budgetSpentEl = document.getElementById('budget-spent-val');
+        const monthlyBudgetElem = document.getElementById('monthly-budget');
+        const progressTrack = document.getElementById('budget-progress-track');
+        const progressBar = document.getElementById('budget-progress-bar');
+        const percentLabel = document.getElementById('budget-percentage-label');
+
+        if (mainTitle) {
+            mainTitle.textContent = !budgetConfigured
+                ? 'Current Month Spending'
+                : isOver
+                    ? 'Over Monthly Budget By'
+                    : 'Remaining Budget';
+        }
+        if (badgePill) {
+            if (!budgetConfigured) {
+                badgePill.textContent = 'Set Budget';
+                badgePill.className = 'no-min-touch text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-white/15 backdrop-blur-md text-white uppercase tracking-wider border border-white/20 active:scale-95 transition-transform';
+            } else if (isOver) {
+                badgePill.textContent = 'Over Budget';
+                badgePill.className = 'no-min-touch text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-rose-500/30 backdrop-blur-md text-rose-100 uppercase tracking-wider border border-rose-300/35 active:scale-95 transition-transform';
+            } else if (rawPct >= 75) {
+                badgePill.textContent = 'Approaching Limit';
+                badgePill.className = 'no-min-touch text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-amber-400/25 backdrop-blur-md text-amber-100 uppercase tracking-wider border border-amber-300/35 active:scale-95 transition-transform';
             } else {
-                const expStr = data.summary?.expenses || '0';
-                totalExpenseMain.textContent = expStr.replace(/^[A-Za-z$€£¥₹\\s]+/, '').trim() || expStr;
+                badgePill.textContent = 'On Track';
+                badgePill.className = 'no-min-touch text-[10px] md:text-xs font-bold py-1 px-3 rounded-full bg-emerald-400/20 backdrop-blur-md text-emerald-200 uppercase tracking-wider border border-emerald-300/30 active:scale-95 transition-transform';
             }
         }
 
-        const monthlyBudgetElem = document.getElementById('monthly-budget');
-        const progressBar = document.getElementById('budget-progress-bar');
-        const percentLabel = document.getElementById('budget-percentage-label');
-        const rawExp = data.rawSummary?.expenses || 0;
-        const rawBud = data.rawSummary?.budget || 0;
-        const budgetConfigured = Boolean(data.rawSummary?.budgetConfigured);
-
+        if (totalExpenseMain) {
+            const displayVal = !budgetConfigured
+                ? rawExp
+                : isOver
+                    ? overAmt
+                    : Math.max(0, rawRemaining);
+            totalExpenseMain.textContent = formatCurrency(displayVal);
+        }
+        if (budgetSpentEl) {
+            budgetSpentEl.textContent = bo?.spentFormatted || data.summary?.expenses || 'KSh 0';
+        }
         if (monthlyBudgetElem) {
             monthlyBudgetElem.textContent = budgetConfigured && rawBud > 0
-                ? (data.summary?.budget || \`KSh \${formatCurrency(rawBud)}\`)
-                : 'Not configured';
+                ? (bo?.budgetFormatted || data.summary?.budget || \`KSh \${formatCurrency(rawBud)}\`)
+                : 'Not set';
         }
 
         if (progressBar && percentLabel) {
+            const prevPct = Number(progressBar.getAttribute('data-prev-pct') || '-1');
+            const targetPct = budgetConfigured && rawBud > 0 ? clampedPct : 0;
+            if (prevPct !== targetPct) {
+                progressBar.setAttribute('data-prev-pct', String(targetPct));
+                progressBar.style.width = \`\${targetPct}%\`;
+            }
+            if (progressTrack) {
+                progressTrack.setAttribute('aria-valuenow', String(targetPct));
+                progressTrack.setAttribute('aria-valuetext', budgetConfigured ? \`\${rawPct}% of monthly budget used\` : 'No budget limit set');
+            }
             if (budgetConfigured && rawBud > 0) {
-                const percentUsed = Math.min(Math.round((rawExp / rawBud) * 100), 100);
-                progressBar.style.width = \`\${percentUsed}%\`;
-                percentLabel.textContent = \`\${percentUsed}% Used\`;
-                progressBar.className = percentUsed >= 90
-                    ? 'h-full bg-rose-400 rounded-full transition-all duration-700'
-                    : percentUsed >= 75
-                    ? 'h-full bg-amber-400 rounded-full transition-all duration-700'
-                    : 'h-full bg-emerald-400 rounded-full transition-all duration-700';
+                percentLabel.textContent = isOver
+                    ? \`\${rawPct}% Used · Exceeded\`
+                    : \`\${rawPct}% Used\`;
+                progressBar.className = isOver || rawPct >= 90
+                    ? 'h-full bg-rose-400 rounded-full'
+                    : rawPct >= 75
+                        ? 'h-full bg-amber-400 rounded-full'
+                        : 'h-full bg-emerald-400 rounded-full';
             } else {
-                progressBar.style.width = '0%';
-                percentLabel.textContent = 'No budget limit set';
-                progressBar.className = 'h-full bg-slate-400/50 rounded-full transition-all duration-700';
+                percentLabel.textContent = 'Tap Set Budget to configure';
+                progressBar.className = 'h-full bg-white/40 rounded-full';
             }
         }
 
         const compBadge = document.getElementById('budget-comparison-badge');
         if (compBadge) {
             if (data.expenseChange) {
-                compBadge.style.display = 'flex';
+                compBadge.classList.remove('hidden');
+                compBadge.classList.add('flex');
                 const compIcon = compBadge.querySelector('.material-symbols-outlined');
                 const compText = compBadge.querySelector('span:last-child');
                 if (compText) compText.textContent = data.expenseChange.label;
@@ -1176,15 +1259,27 @@ export const dashboard = `<!DOCTYPE html>
                     compIcon.textContent = data.expenseChange.direction === 'up' ? 'trending_up' : data.expenseChange.direction === 'down' ? 'trending_down' : 'trending_flat';
                 }
             } else {
-                compBadge.style.display = 'none';
+                compBadge.classList.add('hidden');
+                compBadge.classList.remove('flex');
             }
         }
 
         const totalIncomeElem = document.getElementById('total-income');
-        if (totalIncomeElem) totalIncomeElem.textContent = data.summary?.income || 'KSh 0';
+        if (totalIncomeElem) totalIncomeElem.textContent = cf?.incomeFormatted || data.summary?.income || 'KSh 0';
 
         const totalExpenseSmallElem = document.getElementById('total-expense-small');
-        if (totalExpenseSmallElem) totalExpenseSmallElem.textContent = data.summary?.expenses || 'KSh 0';
+        if (totalExpenseSmallElem) totalExpenseSmallElem.textContent = cf?.expensesFormatted || data.summary?.expenses || 'KSh 0';
+
+        const cashFlowNetEl = document.getElementById('cashflow-net-val');
+        if (cashFlowNetEl) {
+            const rawNet = cf ? cf.rawNet : (data.rawSummary?.balance || 0);
+            cashFlowNetEl.textContent = cf?.netFormatted || data.summary?.balance || 'KSh 0';
+            cashFlowNetEl.style.color = rawNet > 0
+                ? 'var(--fin-income)'
+                : rawNet < 0
+                    ? 'var(--fin-expense)'
+                    : 'var(--text-primary)';
+        }
 
         renderEthicalOverview(data.ethicalOverview);
         renderCategoryBreakdown(data.categories || []);
@@ -1379,35 +1474,62 @@ export const dashboard = `<!DOCTYPE html>
             return;
         }
 
-        breakdownContainer.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+        breakdownContainer.className = 'flex flex-col gap-2.5';
+        const topThree = categories.slice(0, 3);
         let html = '';
-        categories.forEach(cat => {
+        topThree.forEach(cat => {
             const palette = getAdaptiveCategoryColors(cat.color || cat.foreground, cat.background, cat.foreground);
-            const bgStyle = \`background-color: \${palette.bg}; color: \${palette.fg}; border-color: \${palette.fg}26;\`;
+            const bgStyle = \`background-color: \${palette.bg}; color: \${palette.fg};\`;
             const txLabel = typeof cat.txCount === 'number' && cat.txCount > 0
                 ? \` · \${cat.txCount} \${cat.txCount === 1 ? 'txn' : 'txns'}\`
                 : '';
+            const safePct = Number(cat.percent) || 0;
             html += \`
-                <div class="bg-surface-container-low rounded-2xl p-3.5 border border-outline-variant flex flex-col justify-between hover:shadow-sm transition-all">
-                    <div class="flex items-center justify-between mb-2">
-                        <div class="w-8 h-8 rounded-xl flex items-center justify-center border shadow-2xs" style="\${bgStyle}">
-                            \${window.__xpRenderIcon ? window.__xpRenderIcon(cat.icon, 18) : '<span class="material-symbols-outlined text-[18px]">' + (cat.icon || 'category') + '</span>'}
+                <button type="button" onclick="switchRoute('analytics')" class="xp-pop-btn xp-pop-btn-neutral no-min-touch w-full text-left bg-surface-container-low rounded-2xl p-3 active:scale-[0.99] transition-all">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="\${bgStyle}">
+                                \${window.__xpRenderIcon ? window.__xpRenderIcon(cat.icon, 18) : '<span class="material-symbols-outlined text-[18px]">' + (cat.icon || 'category') + '</span>'}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-on-surface truncate">\${cat.name}</p>
+                                <p class="text-[10px] text-on-surface-variant mt-0.5">\${safePct}% of spend\${txLabel}</p>
+                            </div>
                         </div>
-                        <span class="text-xs font-bold text-on-surface-variant">\${cat.percent}%</span>
-                    </div>
-                    <div>
-                        <p class="text-xs font-bold text-on-surface truncate">\${cat.name}</p>
-                        <p class="text-sm font-extrabold text-on-surface mt-0.5">\${cat.amount}</p>
-                        <p class="text-[10px] text-on-surface-variant mt-0.5">\${cat.percent}% of spend\${txLabel}</p>
+                        <p class="text-xs sm:text-sm font-extrabold text-on-surface tabular-nums shrink-0">\${cat.amount}</p>
                     </div>
                     <div class="w-full h-1.5 rounded-full overflow-hidden mt-2.5" style="background-color: var(--surface-container-high, #e2e8e2);">
-                        <div class="h-full rounded-full transition-all duration-500" style="width: \${Math.max(cat.percent, 3)}%; background-color: \${palette.bar}"></div>
+                        <div class="h-full rounded-full transition-all duration-500" style="width: \${safePct > 0 ? Math.max(safePct, 4) : 0}%; background-color: \${palette.bar}"></div>
                     </div>
-                </div>
+                </button>
             \`;
         });
         breakdownContainer.innerHTML = html;
     }
+
+    function openRecentTxDetail(idx) {
+        const list = (state.serverData && state.serverData.recentTransactions) || [];
+        const tx = list[idx];
+        if (!tx) return;
+        const msg =
+            (tx.kind === 'income' ? 'Income' : 'Expense') + ' · ' + tx.amount + '\\n' +
+            'Category: ' + (tx.categoryName || 'Uncategorized') + '\\n' +
+            'Date: ' + (tx.fullDate || tx.dateLabel || '') + '\\n' +
+            'Method: ' + (tx.paymentMethod || 'MPESA');
+        if (typeof window.__stitchConfirm === 'function') {
+            window.__stitchConfirm({
+                variant: 'info',
+                title: tx.title || 'Transaction Details',
+                message: msg,
+                confirmLabel: 'View in History',
+                cancelLabel: 'Close',
+                onConfirm: function() { switchRoute('transactions'); }
+            });
+        } else {
+            switchRoute('transactions');
+        }
+    }
+    window.openRecentTxDetail = openRecentTxDetail;
 
     function renderRecentTransactions(transactions) {
         const listContainer = document.getElementById('recent-transactions-list');
@@ -1415,7 +1537,7 @@ export const dashboard = `<!DOCTYPE html>
 
         if (!transactions || transactions.length === 0) {
             listContainer.innerHTML = \`
-                <div class="py-8 px-4 text-center border border-dashed border-outline-variant rounded-2xl bg-surface-container-lowest shadow-2xs">
+                <div class="py-8 px-4 text-center border border-dashed border-outline-variant rounded-2xl bg-surface-container-low">
                     <span class="material-symbols-outlined text-3xl text-outline mb-1 opacity-70">receipt_long</span>
                     <p class="text-xs font-bold text-on-surface">No recent activity</p>
                     <p class="text-[11px] text-outline mt-0.5">Your recorded transactions will show up here.</p>
@@ -1429,28 +1551,29 @@ export const dashboard = `<!DOCTYPE html>
         }
 
         let html = '';
-        transactions.forEach(tx => {
+        transactions.slice(0, 5).forEach((tx, idx) => {
             const isExpense = tx.kind === 'expense';
-            const amountClass = isExpense ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400';
+            const amountStyle = isExpense ? '' : 'color: var(--fin-income);';
+            const amountClass = isExpense ? 'text-on-surface' : '';
             const palette = getAdaptiveCategoryColors(tx.foreground, tx.background, tx.foreground);
             const bgStyle = \`background-color: \${palette.bg}; color: \${palette.fg};\`;
 
             html += \`
-                <div class="flex items-center justify-between p-3.5 bg-surface-container-lowest rounded-2xl border border-outline-variant shadow-2xs hover:shadow-sm transition-all">
+                <button type="button" onclick="openRecentTxDetail(\${idx})" class="xp-pop-btn xp-pop-btn-neutral no-min-touch w-full text-left flex items-center justify-between p-3 bg-surface-container-low rounded-2xl active:scale-[0.99] transition-all">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-2xs" style="\${bgStyle}">
-                            \${window.__xpRenderIcon ? window.__xpRenderIcon(tx.icon, 20) : '<span class="material-symbols-outlined text-[20px]">' + (tx.icon || 'receipt') + '</span>'}
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="\${bgStyle}">
+                            \${window.__xpRenderIcon ? window.__xpRenderIcon(tx.icon, 19) : '<span class="material-symbols-outlined text-[19px]">' + (tx.icon || 'receipt') + '</span>'}
                         </div>
                         <div class="min-w-0">
-                            <p class="text-xs font-bold text-on-surface truncate">\${tx.title}</p>
-                            <p class="text-[10px] text-outline font-medium truncate mt-0.5">\${tx.subtitle}</p>
+                            <p class="text-xs sm:text-sm font-bold text-on-surface truncate">\${tx.title}</p>
+                            <p class="text-[10.5px] text-on-surface-variant font-medium truncate mt-0.5">\${tx.subtitle}</p>
                         </div>
                     </div>
                     <div class="text-right flex-shrink-0 pl-3">
-                        <p class="text-xs font-extrabold \${amountClass}">\${tx.amount}</p>
-                        <span class="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">\${tx.kind}</span>
+                        <p class="text-xs sm:text-sm font-extrabold tabular-nums \${amountClass}" style="\${amountStyle}">\${tx.amount}</p>
+                        <span class="text-[9px] font-semibold text-on-surface-variant uppercase tracking-wider">\${tx.kind}</span>
                     </div>
-                </div>
+                </button>
             \`;
         });
         listContainer.innerHTML = html;

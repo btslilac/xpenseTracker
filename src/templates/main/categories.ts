@@ -110,7 +110,7 @@ export const categories = `<!DOCTYPE html>
   </div>
 
   <!-- Segmented Filter Tabs -->
-  <div class="grid grid-cols-3 p-1 rounded-2xl bg-surface-container border border-outline-variant/40">
+  <div class="grid grid-cols-3 p-1 rounded-2xl bg-surface-container">
     <button id="cat-tab-all" type="button" class="py-2 px-3 rounded-xl text-xs font-bold transition-all bg-primary text-on-primary shadow-sm">All</button>
     <button id="cat-tab-expense" type="button" class="py-2 px-3 rounded-xl text-xs font-bold transition-all text-on-surface-variant">Expenses</button>
     <button id="cat-tab-income" type="button" class="py-2 px-3 rounded-xl text-xs font-bold transition-all text-on-surface-variant">Income</button>

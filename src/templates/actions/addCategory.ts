@@ -107,7 +107,7 @@ export const addCategory = `<!DOCTYPE html>
 
     <main class="w-full max-w-xl md:max-w-2xl mx-auto flex-1 px-container-margin py-gutter pb-[40px] flex flex-col gap-gutter">
         <section class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm p-card-padding border border-outline-variant/40 flex flex-col gap-4">
-            <div class="flex p-1 rounded-xl border" style="background: var(--surface-container); border-color: var(--border-subtle);">
+            <div class="flex p-1 rounded-xl" style="background: var(--surface-container);">
                 <button type="button" class="flex-1 py-2.5 px-4 rounded-lg font-label-sm text-xs font-bold transition-all">Expense</button>
                 <button type="button" class="flex-1 py-2.5 px-4 rounded-lg font-label-sm text-xs font-bold transition-all">Income</button>
             </div>

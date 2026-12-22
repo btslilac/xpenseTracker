@@ -49,7 +49,7 @@ tailwind.config = {
 
 <main class="w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-4 py-4 flex flex-col gap-4">
   <!-- Category Selector: All vs Casual vs Loan Agreements -->
-  <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 max-w-md mx-auto w-full md:max-w-lg">
+  <div class="grid grid-cols-3 p-1 rounded-2xl bg-[var(--surface-container)] max-w-md mx-auto w-full md:max-w-lg">
     <button id="cat-all" class="cat-pill active py-2 px-2 rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1 shadow-sm">
       All Modes
     </button>
@@ -64,7 +64,7 @@ tailwind.config = {
   </div>
 
   <!-- Direction Segment Switcher -->
-  <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 max-w-md mx-auto w-full md:max-w-lg">
+  <div class="grid grid-cols-2 p-1 rounded-2xl bg-[var(--surface-container)] max-w-md mx-auto w-full md:max-w-lg">
     <button id="tab-lent" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">
       <span class="material-symbols-outlined text-[16px]">arrow_outward</span>
       Money I Lent

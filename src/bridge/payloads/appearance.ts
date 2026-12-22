@@ -55,6 +55,7 @@ export function buildAppearancePayload(account?: Account, params?: Record<string
     hideSettledLoans: Boolean(account?.settings.lending?.hideSettledLoans),
     smsTransactionDetection: Boolean(account?.settings.smsTransactionDetection),
     biometricLock: Boolean(account?.settings.biometricLock),
+    biometricMethod: account?.settings.biometricMethod || 'auto',
     fullName: account?.settings.fullName || '',
     email: account?.settings.email || '',
     syncStatus: syncMeta,

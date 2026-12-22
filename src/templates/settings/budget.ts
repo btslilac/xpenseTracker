@@ -63,7 +63,7 @@ export const budget = `<!DOCTYPE html>
     padding: 0 14px;
     border-radius: 14px;
     background-color: var(--input-bg, var(--surface-container-low)) !important;
-    border: 1.5px solid var(--input-border, var(--border-subtle)) !important;
+    border: 1px solid var(--input-border, var(--border-interactive)) !important;
     outline: none !important;
     transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
   }
@@ -136,15 +136,16 @@ export const budget = `<!DOCTYPE html>
     width: 42px;
     height: 42px;
     border-radius: 14px;
-    background: var(--surface-container-low, rgba(148, 163, 184, 0.12));
-    border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.22));
+    background: var(--btn-in-card-bg, var(--surface-container, rgba(148, 163, 184, 0.16)));
+    border: 1px solid transparent;
+    box-shadow: var(--btn-pop-shadow);
     color: var(--text-primary);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color 150ms ease, color 150ms ease, transform 120ms ease, border-color 150ms ease;
+    transition: background-color 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
   }
   .step-btn:active,
   .sound-btn:active {
@@ -261,8 +262,9 @@ export const budget = `<!DOCTYPE html>
 
   .preset-chip,
   .pill-toggle {
-    border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.26));
-    background: var(--surface-container-low, rgba(148, 163, 184, 0.1));
+    border: 1px solid transparent;
+    background: var(--btn-in-card-bg, var(--surface-container, rgba(148, 163, 184, 0.15)));
+    box-shadow: var(--btn-pop-shadow);
     color: var(--text-secondary, #475569);
     transition: all 150ms ease;
     cursor: pointer;
@@ -270,18 +272,20 @@ export const budget = `<!DOCTYPE html>
   .preset-chip.is-active,
   .preset-chip.is-selected,
   .pill-toggle.is-active {
-    background: var(--action-primary, #4f46e5);
+    background: var(--action-primary, #4f46e5) !important;
     border-color: var(--action-primary, #4f46e5);
     color: var(--action-primary-text, #ffffff);
+    box-shadow: var(--btn-primary-shadow) !important;
   }
   .autofill-btn {
-    background: var(--surface-container-low);
-    border: 1.5px solid var(--border-subtle);
+    background: var(--btn-in-card-bg, var(--surface-container));
+    border: 1px solid transparent;
+    box-shadow: var(--btn-pop-shadow);
     transition: all 150ms ease;
   }
   .autofill-btn.is-applied {
-    border-color: var(--action-primary);
-    background: var(--primary-container);
+    border-color: var(--selected-border, var(--action-primary));
+    background: var(--selected-bg, var(--primary-container)) !important;
   }
 
   /* Theme-native switch */
@@ -359,7 +363,7 @@ export const budget = `<!DOCTYPE html>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="manual-budget-trigger" type="button" class="h-[42px] px-3 rounded-[14px] flex items-center gap-1 text-xs font-bold transition-transform active:scale-95" style="background: var(--surface-container-low); color: var(--text-primary); border: 1px solid var(--border-subtle);" aria-label="Enter exact budget amount">
+        <button id="manual-budget-trigger" type="button" class="xp-pop-btn h-[42px] px-3 rounded-[14px] flex items-center gap-1 text-xs font-bold transition-transform active:scale-95" style="background: var(--btn-in-card-bg, var(--surface-container)); color: var(--text-primary);" aria-label="Enter exact budget amount">
           <span class="material-symbols-outlined text-[16px]">edit</span>
           <span id="manual-trigger-label">Type</span>
         </button>
@@ -432,7 +436,7 @@ export const budget = `<!DOCTYPE html>
         </div>
 
         <!-- Live Overall Spending Progress + Safe to Spend Today -->
-        <div id="overall-spend-box" class="rounded-2xl p-3.5 space-y-3" style="background: var(--surface-container-low); border: 1px solid var(--border-subtle);">
+        <div id="overall-spend-box" class="rounded-2xl p-3.5 space-y-3" style="background: var(--surface-container-low);">
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2 text-xs">
               <span class="font-semibold" style="color: var(--text-secondary);">Spent this cycle</span>
@@ -477,7 +481,7 @@ export const budget = `<!DOCTYPE html>
           <p id="autofill-status-text" class="text-[11px] truncate" style="color: var(--text-secondary);">Tap a strategy to auto-populate cap &amp; category limits</p>
         </div>
       </div>
-      <button id="btn-undo-autofill" type="button" class="hidden text-[11px] font-bold px-3 py-1.5 rounded-full shrink-0 active:scale-95" style="background: var(--surface-container-low); color: var(--action-primary); border: 1px solid var(--action-primary);">Undo</button>
+      <button id="btn-undo-autofill" type="button" class="xp-pop-btn hidden text-[11px] font-bold px-3 py-1.5 rounded-full shrink-0 active:scale-95" style="background: var(--btn-in-card-bg, var(--surface-container)); color: var(--action-primary);">Undo</button>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -644,7 +648,7 @@ export const budget = `<!DOCTYPE html>
         <h3 id="category-modal-title" class="text-lg font-bold" style="color: var(--text-primary);">Set Category Limit</h3>
         <p class="text-xs mt-0.5" style="color: var(--text-secondary);">Choose an expense category, cap, and spending type.</p>
       </div>
-      <button id="modal-close-x" type="button" aria-label="Close modal" class="w-9 h-9 rounded-full flex items-center justify-center transition-transform active:scale-90" style="background: var(--surface-container-low); color: var(--text-secondary);">
+      <button id="modal-close-x" type="button" aria-label="Close modal" class="xp-pop-btn w-9 h-9 rounded-full flex items-center justify-center transition-transform active:scale-90" style="background: var(--btn-in-card-bg, var(--surface-container)); color: var(--text-secondary);">
         <span class="material-symbols-outlined text-[20px]">close</span>
       </button>
     </div>
@@ -686,7 +690,7 @@ export const budget = `<!DOCTYPE html>
       </div>
 
       <!-- Per-Category Rollover Toggle -->
-      <div id="modal-rollover-row" class="flex items-center justify-between gap-3 rounded-2xl p-3 cursor-pointer select-none" style="background: var(--surface-container-low); border: 1px solid var(--border-subtle);">
+      <div id="modal-rollover-row" class="flex items-center justify-between gap-3 rounded-2xl p-3 cursor-pointer select-none" style="background: var(--surface-container-low);">
         <div class="min-w-0">
           <span class="block text-xs font-bold" style="color: var(--text-primary);">Roll over unused balance</span>
           <span class="block text-[11px]" style="color: var(--text-muted);">Carry unspent limit into the next cycle</span>
@@ -698,7 +702,7 @@ export const budget = `<!DOCTYPE html>
     </div>
 
     <div class="flex gap-3 pt-5 mt-2 border-t" style="border-color: var(--border-subtle);">
-      <button id="modal-cancel-btn" type="button" class="flex-1 h-12 rounded-xl text-sm font-bold transition-transform active:scale-98" style="background: var(--surface-container-low); color: var(--text-primary); border: 1px solid var(--border-subtle);">Cancel</button>
+      <button id="modal-cancel-btn" type="button" class="xp-pop-btn flex-1 h-12 rounded-xl text-sm font-bold transition-transform active:scale-98" style="background: var(--btn-in-card-bg, var(--surface-container)); color: var(--text-primary);">Cancel</button>
       <button id="modal-save-btn" type="button" class="flex-1 h-12 rounded-xl text-sm font-bold shadow-sm transition-transform active:scale-98" style="background: var(--action-primary); color: var(--action-primary-text);">Set Limit</button>
     </div>
   </div>

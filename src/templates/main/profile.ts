@@ -51,17 +51,15 @@ export const profile = `<!DOCTYPE html>
     background: var(--primary-container);
     color: var(--on-primary-container);
     font-size: 21px;
-    border: 1px solid color-mix(in srgb, var(--action-primary) 18%, transparent);
+    border: none;
   }
   .xp-icon-tile.tile-green {
     background: var(--fin-income-bg);
     color: var(--fin-income);
-    border-color: color-mix(in srgb, var(--fin-income) 24%, transparent);
   }
   .xp-icon-tile.tile-purple {
     background: color-mix(in srgb, #a855f7 16%, transparent);
     color: #9333ea;
-    border-color: color-mix(in srgb, #a855f7 24%, transparent);
   }
   html.dark .xp-icon-tile.tile-purple {
     background: rgba(168, 85, 247, 0.20);
@@ -70,27 +68,22 @@ export const profile = `<!DOCTYPE html>
   .xp-icon-tile.tile-amber {
     background: var(--fin-warning-bg);
     color: var(--fin-warning);
-    border-color: color-mix(in srgb, var(--fin-warning) 24%, transparent);
   }
   .xp-icon-tile.tile-blue {
     background: var(--fin-info-bg);
     color: var(--fin-info);
-    border-color: color-mix(in srgb, var(--fin-info) 24%, transparent);
   }
   .xp-icon-tile.tile-red {
     background: var(--fin-expense-bg);
     color: var(--fin-expense);
-    border-color: color-mix(in srgb, var(--fin-expense) 24%, transparent);
   }
   .xp-icon-tile.tile-neutral {
     background: var(--surface-container-high);
     color: var(--text-secondary);
-    border-color: var(--outline-variant);
   }
   .xp-icon-tile.tile-teal {
     background: rgba(20, 184, 166, 0.14);
     color: #0d9488;
-    border-color: rgba(20, 184, 166, 0.24);
   }
   html.dark .xp-icon-tile.tile-teal {
     background: rgba(20, 184, 166, 0.20);
@@ -103,7 +96,7 @@ export const profile = `<!DOCTYPE html>
   .xp-toggle-track {
     width: 52px; height: 30px;
     background: var(--switch-track-off, #cbd5e1);
-    border: 1.5px solid var(--outline-variant, transparent);
+    border: 1px solid var(--border-interactive, transparent);
     border-radius: 999px;
     transition: background 0.2s ease, border-color 0.2s ease;
     position: relative;
@@ -160,7 +153,7 @@ export const profile = `<!DOCTYPE html>
     justify-content: center;
     gap: 8px;
     color: var(--fin-expense, #ef4444);
-    border: 1.5px solid color-mix(in srgb, var(--fin-expense, #ef4444) 32%, transparent);
+    border: 1px solid color-mix(in srgb, var(--fin-expense, #ef4444) 22%, transparent);
     background: var(--fin-expense-bg, #fef2f2);
     transition: transform 0.1s ease, opacity 0.15s ease;
   }
@@ -181,24 +174,30 @@ export const profile = `<!DOCTYPE html>
 <!-- ── Main ── -->
 <main class="max-w-xl md:max-w-3xl mx-auto px-4 pt-5 pb-10 flex flex-col gap-6">
 
-  <!-- ══ HERO: User Identity Card ══ -->
-  <section class="xp-hero-card p-5 flex flex-col items-center text-center gap-3">
-    <div class="relative w-20 h-20">
+  <!-- ══ HERO: Compact User Identity Card ══ -->
+  <section class="theme-card xp-hero-card p-4 sm:p-5 flex items-center gap-4 text-left">
+    <div class="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0">
       <img id="profile-avatar"
         alt="User Avatar"
         class="w-full h-full rounded-full object-cover ring-4 ring-[var(--primary-container)] shadow-md"
         src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
       <button aria-label="Edit Photo" id="btn-edit-photo"
-        class="no-min-touch absolute bottom-0 right-0 w-7 h-7 rounded-full flex items-center justify-center shadow-md active:scale-90 transition-transform bg-[var(--action-primary)] text-[var(--action-primary-text)]"
+        class="no-min-touch absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full flex items-center justify-center shadow-md active:scale-90 transition-transform bg-[var(--action-primary)] text-[var(--action-primary-text)]"
         style="z-index:10;">
         <span class="material-symbols-outlined text-[15px]">photo_camera</span>
       </button>
     </div>
-    <div>
-      <h2 id="user-name" class="text-lg font-extrabold text-[var(--text-primary)] leading-tight">User</h2>
-      <p id="user-email" class="text-xs text-[var(--text-secondary)] mt-0.5">user@example.com</p>
-      <span id="user-currency-badge"
-        class="inline-block mt-2 text-[11px] font-bold px-3 py-1 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">KES</span>
+    <div class="flex-1 min-w-0">
+      <h2 id="user-name" class="text-base sm:text-lg font-extrabold text-[var(--text-primary)] leading-tight truncate">User</h2>
+      <p id="user-email" class="text-xs text-[var(--text-secondary)] mt-0.5 truncate">user@example.com</p>
+      <div class="flex items-center gap-2 mt-2">
+        <span id="user-currency-badge"
+          class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">KES</span>
+        <button type="button" data-stitch-route="personalInfo" class="no-min-touch inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--surface-container)] text-[var(--text-secondary)] border border-[var(--border-subtle)] active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[13px]">edit</span>
+          <span>Edit</span>
+        </button>
+      </div>
     </div>
   </section>
 
@@ -307,6 +306,18 @@ export const profile = `<!DOCTYPE html>
           <input id="toggle-biometric-lock" type="checkbox"/>
           <div class="xp-toggle-track"></div>
         </label>
+      </div>
+
+      <div id="row-biometric-method" class="m3-group-row flex-col items-stretch gap-2.5 hidden">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[13px] font-bold text-[var(--text-primary)]">Preferred Unlock Method</p>
+          <span id="profile-biometric-method-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">Auto</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--surface-container)]" role="radiogroup" aria-label="Preferred biometric unlock method">
+          <button type="button" data-bio-method="face" class="bio-method-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Face</button>
+          <button type="button" data-bio-method="fingerprint" class="bio-method-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Fingerprint</button>
+          <button type="button" data-bio-method="auto" class="bio-method-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Auto</button>
+        </div>
       </div>
 
     </div>

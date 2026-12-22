@@ -116,7 +116,7 @@ export const analytics = `<!DOCTYPE html>
 
 <main class="w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-container-margin py-base flex flex-col gap-5">
 <!-- Period Filter Segmented Control -->
-<div class="flex bg-surface-container rounded-full p-1 mt-4 border border-outline-variant shadow-sm" role="tablist" aria-label="Report period">
+<div class="flex bg-surface-container rounded-full p-1 mt-4" role="tablist" aria-label="Report period">
 <button type="button" role="tab" class="analytics-toggle flex-1 text-center py-2 rounded-full font-label-sm text-label-sm font-bold text-on-surface-variant transition-all" data-view="weekly">Weekly</button>
 <button type="button" role="tab" class="analytics-toggle flex-1 text-center py-2 rounded-full font-label-sm text-label-sm font-bold bg-primary text-on-primary shadow-sm transition-all" data-view="monthly">Monthly</button>
 <button type="button" role="tab" class="analytics-toggle flex-1 text-center py-2 rounded-full font-label-sm text-label-sm font-bold text-on-surface-variant transition-all" data-view="yearly">Yearly</button>
@@ -124,7 +124,7 @@ export const analytics = `<!DOCTYPE html>
 
 <!-- Historical period navigator -->
 <div class="flex flex-col gap-2" id="period-nav-wrap">
-<div id="period-nav" class="flex items-center gap-1 bg-surface-container-lowest border border-outline-variant rounded-2xl px-1.5 py-1 shadow-sm" data-no-page-swipe="true">
+<div id="period-nav" class="theme-card flex items-center gap-1 bg-surface-container-lowest border border-outline-variant rounded-2xl px-1.5 py-1 shadow-sm" data-no-page-swipe="true">
 <button type="button" id="period-prev" aria-label="Previous period" class="w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant active:scale-90 transition-transform"><span class="material-symbols-outlined">chevron_left</span></button>
 <button type="button" id="period-picker-btn" aria-haspopup="true" aria-expanded="false" class="flex-1 min-w-0 h-10 rounded-xl flex items-center justify-center gap-1.5 text-on-surface font-bold text-sm active:scale-[0.98] transition-transform">
 <span class="material-symbols-outlined text-[18px] text-primary">calendar_month</span>
@@ -138,7 +138,7 @@ export const analytics = `<!DOCTYPE html>
 </div>
 
 <!-- Period Hero Summary Card -->
-<section class="xp-hero-surface text-white rounded-[24px] p-6 shadow-xl relative overflow-hidden transition-all duration-300 border border-white/15">
+<section class="xp-hero-surface text-white rounded-[24px] p-6 shadow-xl relative overflow-hidden transition-all duration-300">
 <div class="relative z-10">
 <div class="flex items-start justify-between gap-4">
 <div>
@@ -146,18 +146,18 @@ export const analytics = `<!DOCTYPE html>
 <p class="text-[11px] font-medium text-white/75 mb-2" id="period-range-label"></p>
 <h2 id="total-expense" class="text-[32px] sm:text-[36px] font-extrabold tracking-tight leading-none text-white">KSh 0</h2>
 </div>
-<div class="rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/95 shrink-0 border border-white/15">
+<div class="rounded-full bg-white/14 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/95 shrink-0 border border-white/10">
 Expense Report
 </div>
 </div>
 <p id="comparison-text" class="mt-3 text-sm leading-5 text-white/90 font-medium">vs last month</p>
 <p id="summary-caption" class="mt-1 text-xs leading-5 text-white/75"></p>
 <div class="mt-5 grid grid-cols-2 gap-3">
-<div class="rounded-2xl bg-white/15 px-4 py-3 backdrop-blur-sm border border-white/15">
+<div class="rounded-2xl bg-white/13 px-4 py-3 backdrop-blur-sm border border-white/10">
 <p class="text-[11px] uppercase tracking-[0.14em] text-white/75">Net Cash Flow</p>
 <p id="hero-net" class="mt-1 text-base sm:text-lg font-bold text-white">KSh 0</p>
 </div>
-<div class="rounded-2xl bg-white/15 px-4 py-3 backdrop-blur-sm border border-white/15">
+<div class="rounded-2xl bg-white/13 px-4 py-3 backdrop-blur-sm border border-white/10">
 <p id="hero-budget-label" class="text-[11px] uppercase tracking-[0.14em] text-white/75">Monthly Limit</p>
 <p id="hero-budget" class="mt-1 text-base sm:text-lg font-bold text-white">Not set</p>
 </div>
@@ -211,6 +211,26 @@ Expense Report
 </article>
 </section>
 
+<!-- Consolidated Empty Period State (replaces repetitive "No insights yet" / "No category data" cards) -->
+<section id="analytics-empty-period-card" class="hidden theme-card bg-surface-container-lowest rounded-[24px] p-6 sm:p-8 border border-dashed border-outline-variant text-center">
+<div class="w-14 h-14 mx-auto rounded-2xl bg-[var(--primary-container)] text-[var(--on-primary-container)] flex items-center justify-center mb-3.5">
+<span class="material-symbols-outlined text-[28px]">bar_chart</span>
+</div>
+<h2 id="analytics-empty-title" class="font-title-lg text-base sm:text-lg font-bold text-on-surface">No financial activity in this period</h2>
+<p id="analytics-empty-subtitle" class="mt-1.5 text-xs sm:text-sm text-on-surface-variant max-w-md mx-auto leading-relaxed">
+Record expenses or income in this timeframe to unlock spending trends, category shares, budget pacing, and period insights.
+</p>
+<div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+<button type="button" onclick="window.__stitchPost({type:'navigate',route:'addExpense'})" class="no-min-touch px-4 py-2.5 rounded-full bg-primary text-on-primary text-xs font-bold shadow-sm inline-flex items-center gap-1.5 active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Log Transaction</span>
+</button>
+<button type="button" id="analytics-empty-current-btn" class="hidden no-min-touch px-4 py-2.5 rounded-full bg-surface-container text-on-surface text-xs font-bold border border-outline-variant/60 active:scale-95 transition-transform">
+Jump to Current Period
+</button>
+</div>
+</section>
+
 <!-- Expounded Cash Flow & Spending Trend Section -->
 <section id="analytics-trend-section" class="theme-card bg-surface-container-lowest rounded-[24px] p-card-padding border border-outline-variant shadow-sm">
 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -219,7 +239,7 @@ Expense Report
 <p id="trend-section-subtitle" class="text-[11px] text-on-surface-variant">Period activity breakdown</p>
 </div>
 <div class="flex items-center gap-2">
-<div id="monthly-trend-mode-wrap" class="hidden bg-surface-container rounded-full p-0.5 border border-outline-variant">
+<div id="monthly-trend-mode-wrap" class="hidden bg-surface-container rounded-full p-0.5">
 <button type="button" class="trend-mode-btn no-min-touch px-2.5 py-1 rounded-full text-[10px] font-bold transition-colors" data-mode="weekly">Weeks</button>
 <button type="button" class="trend-mode-btn no-min-touch px-2.5 py-1 rounded-full text-[10px] font-bold transition-colors" data-mode="daily">Daily</button>
 </div>
@@ -231,7 +251,7 @@ Expense Report
 </div>
 
 <!-- Selected Period Inspection Pill -->
-<div id="trend-selected-banner" class="mb-4 px-3.5 py-2.5 rounded-2xl bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2 text-xs">
+<div id="trend-selected-banner" class="mb-4 px-3.5 py-2.5 rounded-2xl bg-surface-container-low flex items-center justify-between gap-2 text-xs">
 <span id="trend-selected-label" class="font-bold text-on-surface truncate">Tap any bar to inspect</span>
 <div class="flex items-center gap-3 shrink-0">
 <span id="trend-selected-expense" class="font-bold text-[var(--fin-expense)]"></span>
@@ -240,11 +260,11 @@ Expense Report
 </div>
 
 <!-- Interactive Bar Chart -->
-<div id="trend-bars-container" class="flex items-end gap-2 sm:gap-2.5 h-48 px-3 pt-4 pb-3 rounded-2xl border overflow-x-auto no-scrollbar" style="background-color: var(--surface-container-low); border-color: var(--border-subtle);"></div>
+<div id="trend-bars-container" class="flex items-end gap-2 sm:gap-2.5 h-48 px-3 pt-4 pb-3 rounded-2xl overflow-x-auto no-scrollbar" style="background-color: var(--surface-container-low);"></div>
 </section>
 
 <!-- Expounded Category Breakdown & Category Budget Status -->
-<div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+<div id="analytics-details-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
 <section id="analytics-category-section" class="theme-card bg-surface-container-lowest rounded-[24px] p-card-padding border border-outline-variant shadow-sm">
 <div class="flex items-center justify-between gap-3">
 <div>
@@ -282,7 +302,7 @@ Expense Report
 </div>
 
 <!-- Leader Highlights -->
-<section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<section id="analytics-leaders-section" class="grid grid-cols-1 md:grid-cols-2 gap-4">
 <article class="theme-card bg-surface-container-lowest rounded-2xl p-4 border border-outline-variant shadow-sm">
 <div class="flex items-center justify-between">
 <div>

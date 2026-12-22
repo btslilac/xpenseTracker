@@ -48,7 +48,7 @@ export const personalInfo = `<!DOCTYPE html>
     padding: 0 14px;
     border-radius: 14px;
     background-color: var(--input-bg, var(--surface-container-low)) !important;
-    border: 1.5px solid var(--input-border, var(--border-subtle)) !important;
+    border: 1px solid var(--input-border, var(--border-interactive)) !important;
     outline: none !important;
     transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
   }
@@ -238,7 +238,7 @@ export const personalInfo = `<!DOCTYPE html>
 
       <div class="flex flex-col gap-1.5">
         <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--input-label)] ml-0.5">Analytics Week Starts On</span>
-        <div class="grid grid-cols-2 p-1 rounded-[14px] bg-[var(--surface-container)] border border-[var(--border-subtle)]" role="group" aria-label="Week start day">
+        <div class="grid grid-cols-2 p-1 rounded-[14px] bg-[var(--surface-container)]" role="group" aria-label="Week start day">
           <button type="button" id="btn-week-monday" data-week-start="monday" class="pi-seg-btn no-min-touch active">Monday</button>
           <button type="button" id="btn-week-sunday" data-week-start="sunday" class="pi-seg-btn no-min-touch">Sunday</button>
         </div>
@@ -255,7 +255,7 @@ export const personalInfo = `<!DOCTYPE html>
 
     <div class="flex flex-col gap-1.5">
       <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--input-label)] ml-0.5">Default Payment Method</span>
-      <div class="grid grid-cols-4 gap-1 p-1 rounded-[14px] bg-[var(--surface-container)] border border-[var(--border-subtle)]" role="group" aria-label="Default payment method">
+      <div class="grid grid-cols-4 gap-1 p-1 rounded-[14px] bg-[var(--surface-container)]" role="group" aria-label="Default payment method">
         <button type="button" data-pay-method="MPESA" class="pi-seg-btn no-min-touch active">M-PESA</button>
         <button type="button" data-pay-method="Cash" class="pi-seg-btn no-min-touch">Cash</button>
         <button type="button" data-pay-method="Bank" class="pi-seg-btn no-min-touch">Bank</button>

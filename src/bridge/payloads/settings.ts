@@ -28,6 +28,14 @@ export function buildProfilePayload(account?: Account, params?: Record<string, s
     hideSettledLoans: Boolean(account.settings.lending?.hideSettledLoans),
     smsTransactionDetection: Boolean(account.settings.smsTransactionDetection),
     biometricLock: Boolean(account.settings.biometricLock),
+    biometricMethod: account.settings.biometricMethod || 'auto',
+    supportedBiometrics: (() => {
+      try {
+        return params?._supportedBiometricsJson ? JSON.parse(params._supportedBiometricsJson) : []
+      } catch {
+        return []
+      }
+    })(),
     currency: account.settings.currency || 'KES',
     weekStartDay: account.settings.weekStartDay || 'monday',
     defaultPaymentMethod: account.settings.defaultPaymentMethod || 'MPESA',

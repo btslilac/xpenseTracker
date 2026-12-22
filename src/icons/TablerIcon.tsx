@@ -1,236 +1,26 @@
 import React from 'react'
-import {
-  IconAdjustments,
-  IconAlertTriangle,
-  IconArmchair,
-  IconArrowDownLeft,
-  IconArrowUpRight,
-  IconArrowsExchange,
-  IconAward,
-  IconBabyCarriage,
-  IconBallFootball,
-  IconBarbell,
-  IconBath,
-  IconBed,
-  IconBike,
-  IconBolt,
-  IconBook,
-  IconBottle,
-  IconBriefcase,
-  IconBriefcase2,
-  IconBuilding,
-  IconBuildingBank,
-  IconBuildingChurch,
-  IconBuildingCommunity,
-  IconBuildingEstate,
-  IconBuildingHospital,
-  IconBuildingStore,
-  IconBurger,
-  IconBus,
-  IconCar,
-  IconCash,
-  IconCashBanknote,
-  IconCategory,
-  IconCertificate,
-  IconChartBar,
-  IconChartLine,
-  IconChartPie,
-  IconCheckupList,
-  IconClock,
-  IconCoffee,
-  IconCoin,
-  IconCoins,
-  IconConfetti,
-  IconCookie,
-  IconCreditCard,
-  IconDental,
-  IconDeviceGamepad2,
-  IconDeviceLaptop,
-  IconDeviceMobile,
-  IconDeviceTv,
-  IconDroplet,
-  IconEngine,
-  IconFileText,
-  IconFlame,
-  IconGasStation,
-  IconGavel,
-  IconGift,
-  IconHammer,
-  IconHeart,
-  IconHeartHandshake,
-  IconHeartbeat,
-  IconHome,
-  IconHomeDollar,
-  IconId,
-  IconKey,
-  IconLuggage,
-  IconMoneybag,
-  IconMoped,
-  IconMotorbike,
-  IconMovie,
-  IconMusic,
-  IconPalette,
-  IconParkingCircle,
-  IconPaw,
-  IconPencil,
-  IconPercentage,
-  IconPigMoney,
-  IconPill,
-  IconPlane,
-  IconReceipt2,
-  IconReceiptRefund,
-  IconReceiptTax,
-  IconRefresh,
-  IconRoad,
-  IconRocket,
-  IconRun,
-  IconScale,
-  IconScaleOutline,
-  IconSchool,
-  IconSchoolBell,
-  IconScissors,
-  IconShieldCheck,
-  IconShieldLock,
-  IconShirt,
-  IconShoe,
-  IconShoppingBag,
-  IconShoppingCart,
-  IconSparkles,
-  IconSpray,
-  IconStethoscope,
-  IconTag,
-  IconTicket,
-  IconTools,
-  IconToolsKitchen2,
-  IconTransferIn,
-  IconTransferOut,
-  IconTrash,
-  IconTrendingUp,
-  IconUmbrella,
-  IconUsers,
-  IconUsersGroup,
-  IconWallet,
-  IconWashMachine,
-  IconWifi,
-} from '@tabler/icons-react-native'
+import Svg, { Path } from 'react-native-svg'
 import type { TransactionType } from '../types'
 import { resolveCategoryIconEntry } from './categoryIcons'
-import type { TablerIconName } from './tablerSvgData'
+import { TABLER_SVG_PATHS, type TablerIconName } from './tablerSvgData'
 import { ICON_SIZE_MAP, type IconSizeToken } from './iconTypes'
 
-const TABLER_COMPONENT_MAP: Record<TablerIconName, React.ComponentType<any>> = {
-  IconHome,
-  IconBuildingBank,
-  IconTools,
-  IconHammer,
-  IconArmchair,
-  IconWashMachine,
-  IconSpray,
-  IconShieldLock,
-  IconKey,
-  IconShoppingCart,
-  IconToolsKitchen2,
-  IconBurger,
-  IconCoffee,
-  IconCookie,
-  IconMoped,
-  IconBottle,
-  IconBus,
-  IconGasStation,
-  IconCar,
-  IconParkingCircle,
-  IconEngine,
-  IconShieldCheck,
-  IconId,
-  IconRoad,
-  IconMotorbike,
-  IconBike,
-  IconBolt,
-  IconDroplet,
-  IconFlame,
-  IconWifi,
-  IconDeviceMobile,
-  IconDeviceTv,
-  IconTrash,
-  IconReceipt2,
-  IconBuildingHospital,
-  IconStethoscope,
-  IconPill,
-  IconDental,
-  IconHeartbeat,
-  IconBarbell,
-  IconRun,
-  IconScissors,
-  IconSparkles,
-  IconBath,
-  IconSchool,
-  IconBuildingCommunity,
-  IconBook,
-  IconPencil,
-  IconCertificate,
-  IconDeviceLaptop,
-  IconBriefcase,
-  IconShoppingBag,
-  IconShirt,
-  IconShoe,
-  IconDeviceGamepad2,
-  IconMovie,
-  IconMusic,
-  IconTicket,
-  IconBallFootball,
-  IconPalette,
-  IconPlane,
-  IconLuggage,
-  IconBed,
-  IconBabyCarriage,
-  IconPaw,
-  IconUsersGroup,
-  IconGift,
-  IconHeartHandshake,
-  IconHeart,
-  IconBuildingChurch,
-  IconConfetti,
-  IconCash,
-  IconCreditCard,
-  IconBuilding,
-  IconReceiptTax,
-  IconPigMoney,
-  IconTrendingUp,
-  IconAlertTriangle,
-  IconPercentage,
-  IconBuildingStore,
-  IconScale,
-  IconGavel,
-  IconCashBanknote,
-  IconCategory,
-  IconWallet,
-  IconCoins,
-  IconClock,
-  IconAward,
-  IconChartBar,
-  IconCoin,
-  IconBriefcase2,
-  IconUsers,
-  IconFileText,
-  IconTag,
-  IconRocket,
-  IconChartLine,
-  IconHomeDollar,
-  IconChartPie,
-  IconBuildingEstate,
-  IconRefresh,
-  IconReceiptRefund,
-  IconSchoolBell,
-  IconUmbrella,
-  IconMoneybag,
-  IconArrowsExchange,
-  IconArrowDownLeft,
-  IconArrowUpRight,
-  IconAdjustments,
-  IconScaleOutline,
-  IconCheckupList,
-  IconTransferIn,
-  IconTransferOut,
+const PARSED_PATH_CACHE = new Map<TablerIconName, string[]>()
+
+function getTablerPaths(name: TablerIconName): string[] {
+  const cached = PARSED_PATH_CACHE.get(name)
+  if (cached) return cached
+
+  const raw = TABLER_SVG_PATHS[name] ?? TABLER_SVG_PATHS.IconCategory
+  const paths: string[] = []
+  const regex = /<path\s+d="([^"]+)"\s*\/>/g
+  let match: RegExpExecArray | null = regex.exec(raw)
+  while (match) {
+    paths.push(match[1])
+    match = regex.exec(raw)
+  }
+  PARSED_PATH_CACHE.set(name, paths)
+  return paths
 }
 
 export type TablerIconProps = {
@@ -244,6 +34,11 @@ export type TablerIconProps = {
   accessibilityLabel?: string
 }
 
+/**
+ * Renders official Tabler v3.57.0 outline icons via `react-native-svg` directly
+ * from our curated `TABLER_SVG_PATHS` registry without importing the 6,900-module
+ * `@tabler/icons-react-native` root barrel (preventing Windows Metro EMFILE crashes).
+ */
 export function TablerIcon({
   icon,
   categoryName,
@@ -254,14 +49,24 @@ export function TablerIcon({
   accessibilityLabel,
 }: TablerIconProps) {
   const entry = resolveCategoryIconEntry(icon, categoryName, type)
-  const Component = TABLER_COMPONENT_MAP[entry.tablerName] ?? IconCategory
   const numericSize = typeof size === 'number' ? size : ICON_SIZE_MAP[size]
+  const pathList = getTablerPaths(entry.tablerName)
+
   return (
-    <Component
-      size={numericSize}
-      color={color}
-      stroke={strokeWidth}
+    <Svg
+      width={numericSize}
+      height={numericSize}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       accessibilityLabel={accessibilityLabel ?? entry.label}
-    />
+    >
+      {pathList.map((d, idx) => (
+        <Path key={idx} d={d} />
+      ))}
+    </Svg>
   )
 }

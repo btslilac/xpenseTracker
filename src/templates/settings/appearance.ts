@@ -51,13 +51,14 @@ export const appearance = `<!DOCTYPE html>
     position: relative;
     border-radius: 18px;
     padding: 12px;
-    border: 2px solid var(--outline-variant);
+    border: 1px solid var(--border-subtle);
     background: var(--surface-container);
     text-align: left;
-    transition: border-color var(--motion-duration) ease, background-color var(--motion-duration) ease, transform var(--motion-duration) var(--motion-curve);
+    transition: border-color var(--motion-duration) ease, background-color var(--motion-duration) ease, transform var(--motion-duration) var(--motion-curve), box-shadow var(--motion-duration) ease;
   }
   .style-preview-option.is-selected {
-    border-color: var(--action-primary);
+    border-color: var(--selected-border, var(--action-primary));
+    box-shadow: inset 0 0 0 0.75px var(--selected-border, var(--action-primary));
     background: color-mix(in srgb, var(--primary-container) 55%, var(--surface-container-low));
   }
   .style-preview-option:active {
@@ -94,13 +95,13 @@ export const appearance = `<!DOCTYPE html>
     gap: 7px;
     padding: 10px 8px;
     border-radius: 18px;
-    border: 2px solid transparent;
+    border: 1.5px solid transparent;
     background: var(--surface-container);
     cursor: pointer;
     transition: border-color var(--motion-duration) ease, background-color var(--motion-duration) ease, transform var(--motion-duration) var(--motion-curve);
   }
   .swatch-card.is-selected {
-    border-color: var(--action-primary);
+    border-color: var(--selected-border, var(--action-primary));
     background: color-mix(in srgb, var(--primary-container) 50%, var(--surface-container-low));
   }
   .swatch-card:active {
@@ -458,6 +459,18 @@ export const appearance = `<!DOCTYPE html>
             <button id="switch-biometric-lock" type="button" role="switch" aria-checked="false" aria-label="Biometric App Lock" class="xp-switch">
               <span class="xp-switch-thumb"></span>
             </button>
+          </div>
+
+          <div id="row-biometric-method-appearance" class="m3-group-row flex-col items-stretch gap-2.5" style="display:none;">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[13px] font-bold leading-tight">Unlock Method</p>
+              <span id="appearance-bio-method-pill" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">Auto</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--surface-container)]" role="radiogroup" aria-label="Preferred biometric unlock method">
+              <button type="button" data-appearance-bio="face" class="appearance-bio-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Face</button>
+              <button type="button" data-appearance-bio="fingerprint" class="appearance-bio-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Fingerprint</button>
+              <button type="button" data-appearance-bio="auto" class="appearance-bio-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Auto</button>
+            </div>
           </div>
 
           <button type="button" data-stitch-route="personalInfo" class="m3-group-row">

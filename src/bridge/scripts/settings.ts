@@ -971,10 +971,10 @@ const renderCategoryBudgets = () => {
             '</div>' +
           '</div>' +
           '<div class="flex items-center gap-1 shrink-0">' +
-            '<button type="button" class="edit-cb-trigger w-9 h-9 rounded-xl flex items-center justify-center transition-transform active:scale-90" style="background: var(--surface-container-low); color: var(--text-secondary);" aria-label="Edit ' + escHtml(category.name) + ' limit" data-id="' + escHtml(cb.categoryId) + '">' +
+            '<button type="button" class="xp-pop-btn edit-cb-trigger w-9 h-9 rounded-xl flex items-center justify-center transition-transform active:scale-90" style="background: var(--btn-in-card-bg, var(--surface-container)); color: var(--text-secondary);" aria-label="Edit ' + escHtml(category.name) + ' limit" data-id="' + escHtml(cb.categoryId) + '">' +
               '<span class="material-symbols-outlined text-[18px]">edit</span>' +
             '</button>' +
-            '<button type="button" class="delete-trigger w-9 h-9 rounded-xl flex items-center justify-center transition-transform active:scale-90" style="background: rgba(220, 38, 38, 0.1); color: var(--fin-expense, #dc2626);" aria-label="Remove ' + escHtml(category.name) + ' limit" data-id="' + escHtml(cb.categoryId) + '">' +
+            '<button type="button" class="xp-pop-btn delete-trigger w-9 h-9 rounded-xl flex items-center justify-center transition-transform active:scale-90" style="background: var(--fin-expense-bg, rgba(220, 38, 38, 0.12)); color: var(--fin-expense, #dc2626);" aria-label="Remove ' + escHtml(category.name) + ' limit" data-id="' + escHtml(cb.categoryId) + '">' +
               '<span class="material-symbols-outlined text-[18px]">delete</span>' +
             '</button>' +
           '</div>' +
@@ -1683,9 +1683,9 @@ const renderCategoryPicker = () => {
     const isSelected = selectedCategoryId === c.id;
     const hasBudget = budgetedIds.has(c.id);
     const borderStyle = isSelected
-      ? 'border: 2px solid var(--action-primary); background: var(--primary-container);'
-      : 'border: 1.5px solid var(--border-subtle); background: var(--surface-container-low);';
-    return '<button type="button" class="category-item relative flex flex-col items-center gap-1.5 p-2.5 rounded-2xl transition-all active:scale-95" style="' + borderStyle + '" data-id="' + escHtml(c.id) + '">' +
+      ? 'border: 1.5px solid var(--selected-border, var(--action-primary)); background: var(--selected-bg, var(--primary-container)); box-shadow: var(--btn-pop-shadow);'
+      : 'border: 1px solid transparent; background: var(--btn-in-card-bg, var(--surface-container)); box-shadow: var(--btn-pop-shadow);';
+    return '<button type="button" class="xp-pop-btn category-item relative flex flex-col items-center gap-1.5 p-2.5 rounded-2xl transition-all active:scale-95" style="' + borderStyle + '" data-id="' + escHtml(c.id) + '">' +
       (hasBudget ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full" style="background: var(--action-primary);"></span>' : '') +
       '<div class="w-10 h-10 rounded-xl flex items-center justify-center pointer-events-none" style="background-color: ' + escHtml(c.color || '#6366f1') + '22; color: ' + escHtml(c.color || '#6366f1') + ';">' +
         (window.__xpRenderIcon ? window.__xpRenderIcon(c.icon, 20) : ('<span class="material-symbols-outlined text-[20px]">' + escHtml(c.icon || 'category') + '</span>')) +

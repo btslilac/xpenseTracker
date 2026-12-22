@@ -126,7 +126,7 @@ export function buildDashboardPayload(
     ? Math.round(((summary.expenses - previousMonthExpense) / previousMonthExpense) * 100)
     : null
 
-  const recentTransactions = getRecentTransactions(account, 6).map((transaction) => {
+  const recentTransactions = getRecentTransactions(account, 5).map((transaction) => {
     const category = findCategory(account, transaction.categoryId)
     const appearance = getCategoryAppearance({
       name: category?.name,
@@ -134,11 +134,21 @@ export function buildDashboardPayload(
       color: category?.color,
       type: category?.type ?? transaction.type,
     })
+    const txDate = new Date(transaction.date)
+    const diffDays = Math.floor((now.getTime() - txDate.getTime()) / (24 * 60 * 60 * 1000))
+    const dateLabel =
+      diffDays === 0 ? 'Today' : diffDays === 1 ? 'Yesterday' : formatShortMonthDay(txDate)
 
     return {
+      id: transaction.id,
       title: transaction.note || category?.name || 'Transaction',
-      subtitle: `${category?.name ?? 'Uncategorized'} • ${formatShortMonthDay(new Date(transaction.date))}`,
+      categoryName: category?.name ?? 'Uncategorized',
+      paymentMethod: transaction.paymentMethod || 'MPESA',
+      dateLabel,
+      fullDate: txDate.toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+      subtitle: `${category?.name ?? 'Uncategorized'} • ${dateLabel}`,
       amount: `${transaction.type === 'expense' ? '-' : '+'}${formatCurrency(transaction.amount, currency)}`,
+      rawAmount: transaction.amount,
       kind: transaction.type,
       icon: appearance.icon,
       background: appearance.background,
@@ -148,8 +158,34 @@ export function buildDashboardPayload(
 
   const currentMonthTransactions = getCurrentMonthTransactions(account)
   const allBreakdown = buildCategoryBreakdownForTransactions(account, currentMonthTransactions)
-  const totalBreakdown = allBreakdown.reduce((sum, item) => sum + item.value, 0) || 1
-  const breakdown = allBreakdown.slice(0, 8)
+  const totalBreakdownRaw = allBreakdown.reduce((sum, item) => sum + item.value, 0)
+  const breakdown = allBreakdown.slice(0, 3)
+
+  const budgetConfigured = Boolean(account.settings.budgetConfigured)
+  const monthlyBudget = Math.max(0, Number(account.settings.monthlyBudget) || 0)
+  const hasActiveBudget = budgetConfigured && monthlyBudget > 0
+  const rawRemaining = hasActiveBudget ? monthlyBudget - summary.expenses : 0
+  const isOverBudget = hasActiveBudget && summary.expenses > monthlyBudget
+  const overBudgetAmount = isOverBudget ? summary.expenses - monthlyBudget : 0
+  const percentUsed = hasActiveBudget ? Math.round((summary.expenses / monthlyBudget) * 100) : 0
+  const budgetStatus: 'unconfigured' | 'healthy' | 'approaching' | 'exceeded' = !hasActiveBudget
+    ? 'unconfigured'
+    : isOverBudget
+      ? 'exceeded'
+      : percentUsed >= 75
+        ? 'approaching'
+        : 'healthy'
+
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+  const monthElapsedPct = Math.round((now.getDate() / Math.max(1, daysInMonth)) * 100)
+  const budgetPaceText =
+    hasActiveBudget && summary.expenses > 0
+      ? isOverBudget
+        ? `Exceeded monthly budget by ${formatCurrency(overBudgetAmount, currency)} (${percentUsed}% used).`
+        : percentUsed > monthElapsedPct + 12
+          ? `Spending pace is ${percentUsed}% of budget (${monthElapsedPct}% through the month).`
+          : `${formatCurrency(rawRemaining, currency)} remaining (${percentUsed}% used, ${monthElapsedPct}% through month).`
+      : null
 
   const firstName = extractFirstName(account.settings.fullName)
   const greeting = firstName ? `Welcome, ${firstName}!` : 'Welcome!'
@@ -248,6 +284,7 @@ export function buildDashboardPayload(
   const ethicalOverview = {
     thisWeekSpendFormatted: formatCurrency(thisWeekSpend, currency),
     hasWeeklyActivity: thisWeekSpend > 0 || prevWeekSpend > 0,
+    budgetPaceText,
     weeklyComparisonText: thisWeekSpend > 0
       ? (weeklyDeltaPercent !== null
           ? (weeklyDeltaPercent === 0
@@ -255,11 +292,11 @@ export function buildDashboardPayload(
               : `${formatCurrency(thisWeekSpend, currency)} spent this week (${Math.abs(weeklyDeltaPercent)}% ${weeklyDeltaPercent > 0 ? 'above' : 'below'} last week)`)
           : `${formatCurrency(thisWeekSpend, currency)} spent so far this week`)
       : null,
-    topCategory: topCat
+    topCategory: topCat && totalBreakdownRaw > 0
       ? {
           name: topCat.name,
           amountFormatted: formatCurrency(topCat.value, currency),
-          percent: Math.round((topCat.value / totalBreakdown) * 100),
+          percent: Math.round((topCat.value / totalBreakdownRaw) * 100),
         }
       : null,
     upcomingRepayments,
@@ -279,16 +316,40 @@ export function buildDashboardPayload(
       balance: formatCurrency(summary.balance, currency),
       income: formatCurrency(summary.income, currency),
       expenses: formatCurrency(summary.expenses, currency),
-      budget: account.settings.budgetConfigured
-        ? formatCurrency(account.settings.monthlyBudget, currency)
+      budget: hasActiveBudget
+        ? formatCurrency(monthlyBudget, currency)
         : formatCurrency(0, currency),
     },
     rawSummary: {
       balance: summary.balance,
       income: summary.income,
       expenses: summary.expenses,
-      budget: account.settings.monthlyBudget || 0,
-      budgetConfigured: Boolean(account.settings.budgetConfigured),
+      budget: monthlyBudget,
+      budgetConfigured,
+    },
+    budgetOverview: {
+      configured: hasActiveBudget,
+      status: budgetStatus,
+      spentFormatted: formatCurrency(summary.expenses, currency),
+      budgetFormatted: hasActiveBudget ? formatCurrency(monthlyBudget, currency) : 'Not set',
+      remainingFormatted: hasActiveBudget
+        ? formatCurrency(Math.max(0, rawRemaining), currency)
+        : formatCurrency(summary.expenses, currency),
+      overBudgetFormatted: formatCurrency(overBudgetAmount, currency),
+      rawRemaining,
+      overBudgetAmount,
+      isOverBudget,
+      percentUsed,
+      barWidthPercent: Math.min(100, Math.max(0, percentUsed)),
+    },
+    cashFlow: {
+      periodLabel: 'This Month',
+      incomeFormatted: formatCurrency(summary.income, currency),
+      expensesFormatted: formatCurrency(summary.expenses, currency),
+      netFormatted: `${summary.balance > 0 ? '+' : ''}${formatCurrency(summary.balance, currency)}`,
+      rawIncome: summary.income,
+      rawExpenses: summary.expenses,
+      rawNet: summary.balance,
     },
     lendingStats: {
       totalReceivables: formatCurrency(lendingSummary.totalLentRemaining, currency),
@@ -332,7 +393,7 @@ export function buildDashboardPayload(
         color: appearance.color,
         background: appearance.background,
         foreground: appearance.foreground,
-        percent: Math.round((item.value / totalBreakdown) * 100),
+        percent: totalBreakdownRaw > 0 ? Math.round((item.value / totalBreakdownRaw) * 100) : 0,
       }
     }),
     availableCategories: (account.categories || []).map((cat) => ({

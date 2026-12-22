@@ -156,14 +156,14 @@ const renderChips = () => {
   ];
 
   const clearChip = hasActiveFilters()
-    ? '<button type="button" onclick="clearAllFilters()" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant font-bold text-xs flex items-center gap-1 active:scale-95 transition-transform shrink-0"><span class="material-symbols-outlined text-[15px]">filter_alt_off</span>Reset</button>'
+    ? '<button type="button" onclick="clearAllFilters()" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full border border-[var(--border-interactive)] bg-surface-container-low text-on-surface-variant font-bold text-xs flex items-center gap-1 active:scale-95 transition-transform shrink-0"><span class="material-symbols-outlined text-[15px]">filter_alt_off</span>Reset</button>'
     : '';
 
   container.innerHTML = clearChip + chips.map((chip) => {
     const isActive = categoryFilter === chip.id;
     const classes = isActive
       ? 'bg-primary text-on-primary border-primary font-bold shadow-sm'
-      : 'bg-surface-container text-on-surface-variant border-outline-variant/60 font-semibold';
+      : 'bg-surface-container text-on-surface-variant border-transparent font-semibold';
     return \`
       <button type="button" aria-pressed="\${isActive}"
         onclick="setCategoryFilter('\${escape(chip.id)}')"
@@ -238,7 +238,7 @@ const rowHtml = (item) => {
       </div>
       <div class="swipe-row theme-card relative bg-surface-container-lowest rounded-2xl px-3.5 py-3 shadow-sm flex items-center justify-between gap-3 z-10 border border-outline-variant/60" data-id="\${escape(item.id)}" style="transform: translateX(0px); touch-action: pan-y;">
         <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border" style="background-color:\${pal.bg};color:\${pal.fg};border-color:\${pal.fg}26;">
+          <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center" style="background-color:\${pal.bg};color:\${pal.fg};">
             \${window.__xpRenderIcon ? window.__xpRenderIcon(item.icon, 20) : ('<span class="material-symbols-outlined text-[20px]">' + escape(item.icon) + '</span>')}
           </div>
           <div class="min-w-0">
@@ -383,6 +383,29 @@ const render = () => {
     if (btn) {
       e.stopPropagation();
       confirmDeleteTransaction(btn.getAttribute('data-id'));
+      return;
+    }
+    const tappedRow = e.target.closest && e.target.closest('.swipe-row');
+    if (tappedRow && !window.__xpOpenRow) {
+      const txId = tappedRow.getAttribute('data-id');
+      let found = null;
+      for (const g of (data.groups || [])) {
+        for (const it of (g.items || [])) {
+          if (it.id === txId) { found = it; break; }
+        }
+        if (found) break;
+      }
+      if (found && window.__stitchConfirm) {
+        const dStr = found.date ? new Date(found.date).toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
+        window.__stitchConfirm({
+          variant: 'info',
+          title: found.title || 'Transaction Details',
+          message: (found.kind === 'income' ? 'Income' : 'Expense') + ' · ' + found.amount + '\\nCategory: ' + (found.categoryName || 'Uncategorized') + (dStr ? ('\\nDate: ' + dStr) : ''),
+          confirmLabel: 'Delete',
+          cancelLabel: 'Close',
+          onConfirm: function() { confirmDeleteTransaction(found.id); }
+        });
+      }
     }
   });
 })();

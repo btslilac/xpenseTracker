@@ -177,6 +177,8 @@ export type CategoryBudget = {
   rollover?: boolean
 }
 
+export type BiometricMethod = 'auto' | 'face' | 'fingerprint'
+
 export type UserSettings = {
   fullName: string
   email: string
@@ -201,6 +203,7 @@ export type UserSettings = {
   lending?: LendingSettings
   smsTransactionDetection?: boolean
   biometricLock?: boolean
+  biometricMethod?: BiometricMethod
   compliance?: UserConsentMetadata
 }
 

@@ -131,18 +131,19 @@ export function getBottomNavCss(): string {
       transition: background 0.25s ease;
     }
 
-    html[data-visual-style="glass"] .xp-nav-backdrop {
+    html.theme-liquid-glass .xp-nav-backdrop {
       backdrop-filter: var(--glass-blur, blur(22px) saturate(1.55));
       -webkit-backdrop-filter: var(--glass-blur, blur(22px) saturate(1.55));
     }
 
-    html[data-visual-style="m3"] .xp-nav-backdrop {
+    html.theme-material-expressive .xp-nav-backdrop,
+    html.theme-material .xp-nav-backdrop {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
       background: var(--surface-container-high, var(--nav-bg)) !important;
     }
 
-    html[data-pure-black="true"] .xp-nav-backdrop {
+    html.pure-black .xp-nav-backdrop {
       background: rgba(12, 12, 16, 0.94) !important;
     }
 
@@ -158,14 +159,14 @@ export function getBottomNavCss(): string {
 
     #xp-nav-border-path {
       fill: none;
-      stroke: var(--nav-border, rgba(148, 163, 184, 0.34));
-      stroke-width: 1px;
+      stroke: var(--nav-border, rgba(148, 163, 184, 0.18));
+      stroke-width: 0.85px;
     }
 
     #xp-nav-rim-highlight-path {
       fill: none;
-      stroke: var(--border-highlight, rgba(255, 255, 255, 0.45));
-      stroke-width: 1px;
+      stroke: var(--border-highlight, rgba(255, 255, 255, 0.25));
+      stroke-width: 0.75px;
     }
 
     .xp-nav-sheen {
@@ -288,10 +289,9 @@ export function getBottomNavCss(): string {
       background: var(--fab-gradient, linear-gradient(145deg, var(--action-primary, #4f46e5), var(--action-primary-hover, #3730a3)));
       color: var(--fab-text, #ffffff);
       box-shadow:
-        0 4px 8px -1px rgba(15, 23, 42, 0.34),
-        0 12px 24px -2px rgba(79, 70, 229, 0.44),
-        inset 0 1px 0 rgba(255, 255, 255, 0.46),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+        0 4px 8px -1px rgba(15, 23, 42, 0.26),
+        0 12px 24px -2px rgba(79, 70, 229, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
       cursor: pointer;
       outline: none;
       -webkit-tap-highlight-color: transparent;

@@ -125,7 +125,7 @@ export function lendingDashboardScript(): string {
       // Card Creation Helper
       function createAgreementCard(item) {
         var card = document.createElement('div');
-        card.className = 'p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container)] border border-slate-200 dark:border-[var(--outline-variant)] shadow-2xs flex flex-col gap-2.5 cursor-pointer active:scale-98 transition-all';
+        card.className = 'p-3 rounded-xl bg-[var(--surface-container-low)] flex flex-col gap-2.5 cursor-pointer active:scale-98 transition-all';
         var isCasual = item.agreementCategory === 'casual';
         var badgeLabel = isCasual ? (item.relationship || 'Casual') : 'Formal';
         var badgeClass = isCasual ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300' : 'bg-[var(--primary-container)] text-[var(--on-primary-container)]';
@@ -145,7 +145,7 @@ export function lendingDashboardScript(): string {
             '</div>' +
             '<span class="px-2 py-0.5 rounded-full text-[9px] font-semibold shrink-0 ' + item.statusBg + ' ' + item.statusText + '">' + item.statusLabel + '</span>' +
           '</div>' +
-          '<div class="flex items-center justify-between pt-1.5 border-t border-slate-200/70 dark:border-[var(--outline-variant)] text-[11px]">' +
+          '<div class="flex items-center justify-between pt-1.5 border-t border-[var(--surface-divider)] text-[11px]">' +
             '<span class="text-slate-500 dark:text-[var(--text-secondary)]">Remaining</span>' +
             '<span class="font-bold text-slate-900 dark:text-[var(--text-primary)]">' + item.remainingFormatted + '</span>' +
           '</div>';

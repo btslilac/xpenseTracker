@@ -52,9 +52,13 @@ tailwind.config = {
     padding: 18px;
     box-shadow: var(--shadow-soft, 0 6px 20px -10px rgba(15, 23, 42, 0.08));
   }
+  html.theme-material-expressive:not(.pure-black) .lr-card,
+  html.theme-material:not(.pure-black) .lr-card {
+    border-color: transparent;
+  }
   .lr-subcard {
     background: var(--surface-container-low, rgba(148, 163, 184, 0.08));
-    border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18));
+    border: 1px solid transparent;
     border-radius: 16px;
     padding: 13px;
   }
@@ -70,7 +74,7 @@ tailwind.config = {
     padding: 16px 8px 4px;
     border-radius: 16px;
     background: var(--surface-container-low, rgba(148, 163, 184, 0.08));
-    border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.16));
+    border: 1px solid transparent;
   }
   .lr-bar-col {
     height: 146px;
@@ -146,13 +150,13 @@ tailwind.config = {
     </div>
 
     <div class="grid grid-cols-2 gap-3">
-      <div class="p-3 rounded-2xl flex flex-col justify-between" style="background: var(--fin-income-bg, rgba(16,185,129,0.12)); border: 1px solid rgba(16,185,129,0.24); min-height: 86px;">
+      <div class="p-3 rounded-2xl flex flex-col justify-between" style="background: var(--fin-income-bg, rgba(16,185,129,0.12)); min-height: 86px;">
         <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--fin-income, #16a34a);">Receivables (Lent)</span>
         <h3 id="stat-report-lent-rem" class="text-base sm:text-lg font-extrabold tabular-nums mt-1" style="color: var(--text-primary);">KSh 0</h3>
         <span id="stat-report-lent-tot" class="text-[10px] font-semibold tabular-nums mt-0.5" style="color: var(--fin-income, #16a34a);">Total Lent: KSh 0</span>
       </div>
 
-      <div class="p-3 rounded-2xl flex flex-col justify-between" style="background: var(--fin-expense-bg, rgba(239,68,68,0.12)); border: 1px solid rgba(239,68,68,0.24); min-height: 86px;">
+      <div class="p-3 rounded-2xl flex flex-col justify-between" style="background: var(--fin-expense-bg, rgba(239,68,68,0.12)); min-height: 86px;">
         <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--fin-expense, #dc2626);">Payables (I Owe)</span>
         <h3 id="stat-report-borrow-rem" class="text-base sm:text-lg font-extrabold tabular-nums mt-1" style="color: var(--text-primary);">KSh 0</h3>
         <span id="stat-report-borrow-tot" class="text-[10px] font-semibold tabular-nums mt-0.5" style="color: var(--fin-expense, #dc2626);">Total Borrowed: KSh 0</span>

@@ -67,7 +67,7 @@ tailwind.config = {
         </div>
 
         <!-- Outstanding Amount Big Indicator -->
-        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center gap-1">
+        <div class="p-4 rounded-xl bg-[var(--surface-container-low)] flex flex-col items-center justify-center gap-1">
           <span class="text-xs text-slate-500 dark:text-slate-400">Remaining Obligation</span>
           <h3 id="amount-remaining" class="text-2xl font-black text-slate-900 dark:text-slate-100">KSh 0</h3>
           <!-- Repayment Progress Bar -->
@@ -87,7 +87,7 @@ tailwind.config = {
             <span class="text-slate-400 text-[10px] uppercase font-bold">Interest</span>
             <p id="amount-interest" class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">KSh 0</p>
           </div>
-          <div class="p-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30">
+          <div class="p-2.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/25">
             <span class="text-amber-700 dark:text-amber-300 text-[10px] uppercase font-bold">Late Penalties</span>
             <p id="amount-penalty" class="font-bold text-amber-600 dark:text-amber-400 mt-0.5">KSh 0</p>
           </div>
@@ -99,7 +99,7 @@ tailwind.config = {
             <span class="text-slate-400 text-[10px] uppercase font-bold">Interest Paid</span>
             <p id="amount-interest-paid" class="font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">KSh 0</p>
           </div>
-          <div class="p-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30">
+          <div class="p-2.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/25">
             <span class="text-amber-700 dark:text-amber-300 text-[10px] uppercase font-bold">Penalty Paid</span>
             <p id="amount-penalty-paid" class="font-bold text-amber-600 dark:text-amber-400 mt-0.5">KSh 0</p>
           </div>

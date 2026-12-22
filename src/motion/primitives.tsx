@@ -179,9 +179,10 @@ export function AnimatedButton({
 }) {
   const isReduced = useMotionReduced(reducedMotion)
   const scale = useSharedValue(1)
+  const translateY = useSharedValue(0)
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ translateY: translateY.value }, { scale: scale.value }],
   }))
 
   const flatStyle = StyleSheet.flatten(style)
@@ -202,12 +203,14 @@ export function AnimatedButton({
         onPressIn={(e) => {
           if (!disabled && !isReduced) {
             scale.value = withSpring(MOTION_SCALES.press, MOTION_SPRINGS.snappy)
+            translateY.value = withSpring(1.2, MOTION_SPRINGS.snappy)
           }
           onPressIn?.(e)
         }}
         onPressOut={(e) => {
           if (!isReduced) {
             scale.value = withSpring(1, MOTION_SPRINGS.snappy)
+            translateY.value = withSpring(0, MOTION_SPRINGS.snappy)
           }
           onPressOut?.(e)
         }}
@@ -285,6 +288,136 @@ export function AnimatedSkeleton({
   }))
 
   return <Animated.View style={[{ backgroundColor }, style, animatedStyle]} />
+}
+
+/**
+ * Reusable Reanimated horizontal progress bar that animates smoothly only when
+ * `progress` (0..1) changes, respecting reduced-motion preferences.
+ */
+export function AnimatedProgressBar({
+  progress,
+  trackColor,
+  fillColor,
+  height = 8,
+  reducedMotion = false,
+  accessibilityLabel,
+  style,
+}: {
+  progress: number
+  trackColor: string
+  fillColor: string
+  height?: number
+  reducedMotion?: boolean
+  accessibilityLabel?: string
+  style?: StyleProp<ViewStyle>
+}) {
+  const isReduced = useMotionReduced(reducedMotion)
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0))
+  const widthPct = useSharedValue(clamped * 100)
+
+  useEffect(() => {
+    const next = clamped * 100
+    if (isReduced) {
+      widthPct.value = next
+      return
+    }
+    widthPct.value = withSpring(next, MOTION_SPRINGS.progress)
+  }, [clamped, isReduced, widthPct])
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${Math.max(0, Math.min(100, widthPct.value))}%`,
+  }))
+
+  return (
+    <View
+      accessible={Boolean(accessibilityLabel)}
+      accessibilityRole="progressbar"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
+      style={[
+        {
+          width: '100%',
+          height,
+          borderRadius: height,
+          backgroundColor: trackColor,
+          overflow: 'hidden',
+        },
+        style,
+      ]}
+    >
+      <Animated.View
+        style={[
+          {
+            height: '100%',
+            borderRadius: height,
+            backgroundColor: fillColor,
+          },
+          fillStyle,
+        ]}
+      />
+    </View>
+  )
+}
+
+/**
+ * Reusable Reanimated sliding active-pill indicator for two-option / multi-option switchers.
+ */
+export function AnimatedSegmentedIndicator({
+  activeIndex,
+  segmentCount = 2,
+  segmentWidth,
+  indicatorColor,
+  borderRadius = 12,
+  reducedMotion = false,
+}: {
+  activeIndex: number
+  segmentCount?: number
+  segmentWidth: number
+  indicatorColor: string
+  borderRadius?: number
+  reducedMotion?: boolean
+}) {
+  const isReduced = useMotionReduced(reducedMotion)
+  const safeIndex = Math.max(0, Math.min(segmentCount - 1, activeIndex))
+  const translateX = useSharedValue(safeIndex * segmentWidth)
+
+  useEffect(() => {
+    const target = safeIndex * segmentWidth
+    if (isReduced) {
+      translateX.value = target
+      return
+    }
+    translateX.value = withSpring(target, MOTION_SPRINGS.switcher)
+  }, [isReduced, safeIndex, segmentWidth, translateX])
+
+  const indicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }))
+
+  if (segmentWidth <= 0) return null
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          top: 3,
+          bottom: 3,
+          left: 3,
+          width: segmentWidth,
+          borderRadius,
+          backgroundColor: indicatorColor,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.16,
+          shadowRadius: 5,
+          elevation: 3,
+        },
+        indicatorStyle,
+      ]}
+    />
+  )
 }
 
 const styles = StyleSheet.create({

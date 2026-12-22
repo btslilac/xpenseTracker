@@ -74,25 +74,8 @@ export function generateThemeCss(
   const motionDuration = rm ? '0.01ms' : '0.16s'
   const expressCurve = rm ? 'linear' : 'cubic-bezier(0.2, 0.9, 0.3, 1.15)'
 
-  const cardShadow = isGlass
-    ? isDark
-      ? isPureBlack
-        ? '0 10px 30px -8px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
-        : '0 10px 32px -8px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.10)'
-      : '0 10px 30px -8px rgba(15, 23, 42, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.85)'
-    : isDark
-      ? isPureBlack
-        ? '0 0 0 1px rgba(255, 255, 255, 0.08)'
-        : '0 2px 8px rgba(0, 0, 0, 0.24)'
-      : '0 1px 3px rgba(15, 23, 42, 0.04)'
-
-  const elevatedShadow = isGlass
-    ? isDark
-      ? '0 22px 48px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
-      : '0 22px 48px -12px rgba(15, 23, 42, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.90)'
-    : isDark
-      ? '0 16px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px ' + t.outlineVariant
-      : '0 14px 32px rgba(15, 23, 42, 0.14)'
+  const cardShadow = t.elevationLow
+  const elevatedShadow = t.elevationHigh
 
   const bgAmbient = isGlass
     ? isPureBlack
@@ -126,6 +109,20 @@ export function generateThemeCss(
   --outline-variant: ${t.outlineVariant};
   --border-subtle: ${t.borderSubtle};
   --border-highlight: ${t.borderHighlight};
+  --border-interactive: ${t.borderInteractive};
+  --focus-outline: ${t.focusOutline};
+  --error-outline: ${t.errorOutline};
+  --error-ring: ${t.errorRing};
+  --selected-border: ${t.selectedBorder};
+  --selected-bg: ${t.selectedBg};
+  --surface-divider: ${t.surfaceDivider};
+  --elevation-low: ${t.elevationLow};
+  --elevation-high: ${t.elevationHigh};
+  --btn-surface: ${t.btnSurface};
+  --btn-in-card-bg: ${t.btnInCardBg};
+  --btn-pop-shadow: ${t.btnPopShadow};
+  --btn-primary-shadow: ${t.btnPrimaryShadow};
+  --btn-pressed-shadow: ${t.btnPressedShadow};
   --action-primary: ${t.primary};
   --action-primary-text: ${t.onPrimary};
   --action-primary-hover: ${t.primaryHover};
@@ -177,11 +174,11 @@ export function generateThemeCss(
   --input-fg: ${t.textPrimary};
   --input-placeholder: ${t.textMuted};
   --input-label: ${t.textSecondary};
-  --input-border: ${isDark ? 'rgba(148, 163, 184, 0.28)' : (isGlass ? 'rgba(15, 23, 42, 0.14)' : t.outlineVariant)};
-  --input-focus-border: ${t.primary};
+  --input-border: ${t.borderInteractive};
+  --input-focus-border: ${t.focusOutline};
   --input-focus-ring: ${t.focusRing};
-  --input-error: ${t.finExpense};
-  --input-error-bg: ${t.finExpenseBg};
+  --input-error: ${t.errorOutline};
+  --input-error-bg: ${t.errorRing};
   --input-disabled-bg: ${t.disabledBg};
   --input-disabled-fg: ${t.disabledText};
   --input-readonly-bg: ${isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.14)'};
@@ -262,9 +259,28 @@ html.xp-theme-switching *::after {
   color: var(--text-secondary) !important;
 }
 
+/* Neutralize static light-hex Tailwind outline/slate borders across all themes & opacities */
 .border-outline-variant,
-.border-surface-container {
-  border-color: var(--outline-variant) !important;
+[class*="border-outline-variant/"],
+.border-surface-container,
+.border-slate-100,
+.border-slate-200,
+[class*="border-slate-200/"],
+.border-gray-200,
+.dark .border-slate-700,
+.dark [class*="border-slate-700/"],
+.dark .border-slate-800,
+.dark [class*="border-slate-800/"],
+.dark .border-gray-800 {
+  border-color: var(--border-subtle) !important;
+}
+
+.divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--surface-divider) !important;
+}
+
+.border-dashed {
+  border-color: var(--border-interactive) !important;
 }
 
 .bg-primary {
@@ -395,6 +411,7 @@ ${isGlass ? `
 .theme-card,
 .glass-surface,
 .glass-card,
+.bg-card,
 .bg-surface-container-lowest.rounded-2xl,
 .bg-surface-container-lowest.rounded-3xl,
 .bg-surface-container-lowest.rounded-xl {
@@ -406,13 +423,23 @@ ${isGlass ? `
 ` : `
 .theme-card,
 .glass-surface,
-.glass-card {
+.glass-card,
+.bg-card,
+.bg-surface-container-lowest.rounded-2xl:not(.border-dashed),
+.bg-surface-container-lowest.rounded-3xl:not(.border-dashed),
+.bg-surface-container-lowest.rounded-xl:not(.border-dashed) {
   background-color: var(--surface-card) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border: ${isPureBlack ? '1px solid var(--outline-variant)' : '1px solid transparent'} !important;
+  border: ${isPureBlack ? '1px solid var(--border-subtle)' : '1px solid transparent'} !important;
 }
 `}
+
+/* Prevent stacked borders on tonal inner sub-containers inside cards while preserving functional interactive/selected states */
+.theme-card :is(.bg-surface-container-low, .bg-surface-container, .bg-surface-container-high):not(input):not(select):not(textarea):not(.border-dashed):not(.is-selected):not(.selected):not(.is-active):not(.is-error):not([aria-pressed="true"]):not([aria-checked="true"]):not(.pi-field-wrap):not(.bg-field-wrap):not(:focus-within),
+.bg-card :is(.bg-surface-container-low, .bg-surface-container, .bg-surface-container-high):not(input):not(select):not(textarea):not(.border-dashed):not(.is-selected):not(.selected):not(.is-active):not(.is-error):not([aria-pressed="true"]):not([aria-checked="true"]):not(.pi-field-wrap):not(.bg-field-wrap):not(:focus-within) {
+  border-color: transparent !important;
+}
 
 /* Workspace Switcher Pill */
 .workspace-switcher {
@@ -420,8 +447,8 @@ ${isGlass ? `
   align-items: center;
   padding: 3px;
   gap: 2px;
-  background-color: ${isGlass ? (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.55)') : 'var(--surface-container-high)'};
-  border: 1px solid ${isGlass ? 'var(--border-subtle)' : 'var(--outline-variant)'};
+  background-color: ${isGlass ? (isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(15, 23, 42, 0.045)') : 'var(--surface-container-high)'};
+  border: 1px solid ${isGlass ? 'var(--border-subtle)' : 'transparent'};
   border-radius: 9999px;
   backdrop-filter: ${isGlass ? 'blur(12px)' : 'none'};
   -webkit-backdrop-filter: ${isGlass ? 'blur(12px)' : 'none'};
@@ -488,10 +515,10 @@ ${isGlass ? `
   transition: background-color var(--motion-duration) ease, transform var(--motion-duration) var(--motion-curve), border-color var(--motion-duration) ease;
   ${isGlass ? `
   background-color: transparent;
-  border-bottom: 1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.07)'};
+  border-bottom: 1px solid var(--surface-divider);
   ` : `
   background-color: var(--surface-container-low);
-  border: ${isPureBlack ? '1px solid var(--outline-variant)' : '1px solid transparent'};
+  border: ${isPureBlack ? '1px solid var(--border-subtle)' : '1px solid transparent'};
   border-radius: 8px;
   `}
 }
@@ -532,23 +559,21 @@ a.m3-group-row:active,
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 14px;
+  border: none;
   transition: transform var(--motion-duration) var(--motion-curve), background-color var(--motion-duration) ease;
   ${isGlass ? `
-  border-radius: 14px;
-  background-color: color-mix(in srgb, var(--action-primary) ${isDark ? '22%' : '13%'}, transparent);
+  background-color: color-mix(in srgb, var(--action-primary) ${isDark ? '20%' : '12%'}, transparent);
   color: var(--action-primary);
-  border: 1px solid color-mix(in srgb, var(--action-primary) 26%, transparent);
   ` : `
-  border-radius: 14px;
   background-color: var(--primary-container);
   color: var(--on-primary-container);
   `}
 }
 .m3-icon-tile.tile-secondary {
   ${isGlass ? `
-  background-color: color-mix(in srgb, var(--secondary) ${isDark ? '22%' : '13%'}, transparent);
+  background-color: color-mix(in srgb, var(--secondary) ${isDark ? '20%' : '12%'}, transparent);
   color: var(--secondary);
-  border-color: color-mix(in srgb, var(--secondary) 26%, transparent);
   ` : `
   background-color: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -556,9 +581,8 @@ a.m3-group-row:active,
 }
 .m3-icon-tile.tile-tertiary {
   ${isGlass ? `
-  background-color: color-mix(in srgb, var(--tertiary) ${isDark ? '22%' : '13%'}, transparent);
+  background-color: color-mix(in srgb, var(--tertiary) ${isDark ? '20%' : '12%'}, transparent);
   color: var(--tertiary);
-  border-color: color-mix(in srgb, var(--tertiary) 26%, transparent);
   ` : `
   background-color: var(--tertiary-container);
   color: var(--on-tertiary-container);
@@ -567,17 +591,14 @@ a.m3-group-row:active,
 .m3-icon-tile.tile-income {
   background-color: var(--fin-income-bg);
   color: var(--fin-income);
-  ${isGlass ? 'border-color: color-mix(in srgb, var(--fin-income) 28%, transparent);' : ''}
 }
 .m3-icon-tile.tile-expense {
   background-color: var(--fin-expense-bg);
   color: var(--fin-expense);
-  ${isGlass ? 'border-color: color-mix(in srgb, var(--fin-expense) 28%, transparent);' : ''}
 }
 .m3-icon-tile.tile-warning {
   background-color: var(--fin-warning-bg);
   color: var(--fin-warning);
-  ${isGlass ? 'border-color: color-mix(in srgb, var(--fin-warning) 28%, transparent);' : ''}
 }
 .m3-icon-tile.tile-neutral {
   background-color: var(--surface-container-high);
@@ -597,7 +618,11 @@ a.m3-group-row:active,
   cursor: pointer;
   transition: background-color var(--motion-duration) ease, border-color var(--motion-duration) ease, opacity var(--motion-duration) ease;
   background-color: var(--switch-track-off);
-  border: 2px solid ${isGlass ? 'transparent' : 'var(--outline)'};
+  border: 1px solid var(--border-interactive);
+}
+.xp-switch:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
 }
 .xp-switch[aria-checked="true"] {
   background-color: var(--switch-track-on);
@@ -629,6 +654,116 @@ a.m3-group-row:active,
   transform: translateX(18px);
 }
 
+/* =========================================================
+   TACTILE BUTTON POP & SURFACE CONTRAST SYSTEM
+   Guarantees buttons visibly lift off both canvas & cards
+   and never blend flat into their parent background.
+   ========================================================= */
+/* 1. Primary & Colored CTA Buttons: rich 3D elevation + subtle top specular gleam */
+button.bg-primary,
+button.bg-indigo-600,
+button.bg-indigo-700,
+button.bg-emerald-600,
+button.bg-rose-600,
+button.bg-rose-500,
+button.bg-amber-500,
+button.bg-amber-600,
+button.bg-purple-600,
+.stitch-btn-primary,
+.stitch-btn-danger,
+#save-transaction-btn,
+#btn-save-profile,
+#main-save-budget-btn,
+#add-category-budget-btn,
+#modal-save-btn,
+#sticky-quick-add-btn,
+button[style*="var(--action-primary)"]:not([role="tab"]):not(.xp-switch):not(.bg-switch) {
+  box-shadow: var(--btn-primary-shadow) !important;
+}
+
+/* 2. Secondary, Tonal & Neutral Push-Buttons (on canvas or inside cards) */
+button:is(
+  .xp-pop-btn,
+  .stitch-btn-secondary,
+  .stitch-btn-icon,
+  .step-btn,
+  .sound-btn,
+  .preset-chip,
+  .pill-toggle,
+  .autofill-btn,
+  .xp-danger-btn,
+  .xp-sheet-item,
+  .bg-surface-container-lowest,
+  .bg-surface-container-low,
+  .bg-surface-container,
+  .bg-surface-container-high,
+  .bg-surface-variant,
+  .bg-white,
+  .bg-slate-50,
+  .bg-slate-100,
+  [class*="bg-[var(--surface-container"],
+  [class*="bg-[var(--primary-container)"],
+  [class*="bg-primary/"],
+  [class*="bg-emerald-500/"],
+  [class*="bg-amber-500/"],
+  [class*="bg-indigo-500/"],
+  [class*="bg-rose-500/"],
+  [data-quick-amount],
+  [data-suggest-id],
+  [data-icon-group],
+  [data-recent]
+):not(.m3-group-row):not(.pi-field-wrap):not(.xp-select-trigger):not(.xp-switch):not(.bg-switch):not(#date-trigger):not([data-help-toggle]):not([data-trend-idx]):not(.xp-nav-tab):not([role="tab"]:not([aria-selected="true"]):not(.active)) {
+  box-shadow: var(--btn-pop-shadow) !important;
+}
+
+/* Neutral buttons directly on canvas step clearly off --bg-canvas */
+main > :not(.theme-card):not(.bg-card) button:is(.bg-surface-container-low, .bg-surface-container, .bg-\[var\(--surface-container\)\], .bg-\[var\(--surface-container-low\)\]):not(.m3-group-row):not(.pi-field-wrap):not(.xp-select-trigger):not([role="tab"]),
+main > button:is(.bg-surface-container-low, .bg-surface-container, .bg-\[var\(--surface-container\)\], .bg-\[var\(--surface-container-low\)\]) {
+  background-color: var(--btn-surface) !important;
+}
+
+/* Neutral buttons inside cards or modals ALWAYS step to --btn-in-card-bg so they never match --surface-card */
+:is(.theme-card, .bg-card, .stitch-modal-card, .modal-sheet, #modal-content, #phone-nav-menu) button:is(
+  .xp-pop-btn-neutral,
+  .bg-surface-container-low,
+  .bg-surface-container,
+  .bg-slate-50,
+  .bg-slate-100,
+  .bg-white,
+  .bg-\[var\(--surface-container-low\)\],
+  .bg-\[var\(--surface-container\)\],
+  .step-btn,
+  .sound-btn:not(.is-active),
+  .preset-chip:not(.is-active):not(.is-selected),
+  .pill-toggle:not(.is-active),
+  .autofill-btn:not(.is-applied),
+  .stitch-btn-secondary,
+  .xp-sheet-item:not(.selected)
+):not(.m3-group-row):not(.pi-field-wrap):not(.xp-select-trigger):not(.xp-switch):not(.bg-switch):not(#date-trigger):not([data-help-toggle]):not([data-trend-idx]):not([role="tab"]):not(.bg-primary):not([aria-pressed="true"]) {
+  background-color: var(--btn-in-card-bg) !important;
+}
+
+/* 3. Recessed Segmented Tracks & Pop-Up Active Segment Pills */
+[role="tablist"]:not(#workspace-dropdown-btn),
+[role="radiogroup"],
+.workspace-switcher {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, ${isDark ? '0.30' : '0.06'});
+}
+[role="tab"][aria-selected="true"],
+[role="radiogroup"] [aria-checked="true"],
+.workspace-tab.active,
+.workspace-tab-active,
+.pi-seg-btn.active,
+.scheme-pill-btn.is-selected,
+.mode-pill.active,
+.cat-pill.active,
+.type-tab.active,
+.direction-btn.active,
+.mode-btn.active-casual,
+.mode-btn.active-formal {
+  box-shadow: 0 2px 8px -1px rgba(0, 0, 0, ${isDark ? '0.44' : '0.14'}), 0 1px 2px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, ${isDark ? '0.14' : '0.28'}) !important;
+}
+
 /* Primary Action / Hero Surfaces */
 .xp-hero-surface {
   background: var(--hero-gradient) !important;
@@ -653,8 +788,18 @@ textarea {
   -webkit-text-fill-color: var(--input-fg) !important;
   caret-color: var(--action-primary) !important;
   background-color: var(--input-bg) !important;
+  border-width: 1px;
   border-color: var(--input-border) !important;
   transition: border-color var(--motion-duration) ease, box-shadow var(--motion-duration) ease, background-color var(--motion-duration) ease;
+}
+
+button:focus-visible:not(.no-focus-ring),
+a:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="radio"]:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])::placeholder,
@@ -802,7 +947,7 @@ input[type="checkbox"]:checked:not(.sr-only) {
   background-color: var(--header-bg) !important;
   backdrop-filter: ${isGlass ? 'var(--glass-blur)' : 'none'} !important;
   -webkit-backdrop-filter: ${isGlass ? 'var(--glass-blur)' : 'none'} !important;
-  border-bottom: 1px solid ${isGlass ? 'var(--border-subtle)' : 'var(--outline-variant)'};
+  border-bottom: 1px solid var(--surface-divider) !important;
   transition: background-color var(--motion-duration) ease, border-color var(--motion-duration) ease !important;
 }
 
@@ -1088,21 +1233,24 @@ ${rm ? `
   scroll-behavior: auto !important;
 }
 ` : `
-button:not(.xp-switch):not(.no-press-scale),
+button:not(.xp-switch):not(.bg-switch):not(.no-press-scale),
 a[href],
-[role="button"]:not(.xp-switch),
+[role="button"]:not(.xp-switch):not(.bg-switch),
 .active\\:scale-95,
 .active\\:scale-98,
 .active\\:scale-\\[0\\.98\\] {
-  transition: transform 140ms var(--motion-curve), opacity 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  transition: transform 140ms var(--motion-curve), opacity 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
-button:not(.xp-switch):not(.no-press-scale):active,
+button:not(.xp-switch):not(.bg-switch):not(.no-press-scale):not(:disabled):active,
 a[href]:active,
-[role="button"]:not(.xp-switch):active,
+[role="button"]:not(.xp-switch):not(.bg-switch):active,
 .active\\:scale-95:active,
 .active\\:scale-98:active,
 .active\\:scale-\\[0\\.98\\]:active {
-  transform: scale(0.97) !important;
+  transform: translateY(1px) scale(0.97) !important;
+}
+button:not(.xp-switch):not(.bg-switch):not(.no-press-scale):not(.m3-group-row):not(.pi-field-wrap):not(.xp-select-trigger):not(#date-trigger):not([data-help-toggle]):not([data-trend-idx]):not(.xp-nav-tab):not(:disabled):active {
+  box-shadow: var(--btn-pressed-shadow) !important;
 }
 `}
 @media (prefers-reduced-motion: reduce) {

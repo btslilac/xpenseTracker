@@ -59,7 +59,7 @@ tailwind.config = {
 
 <main class="w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-4 py-4 flex flex-col gap-5">
   <!-- Mode Segment Filter -->
-  <div class="flex items-center justify-between bg-[var(--surface-container)] p-1 rounded-2xl border border-[var(--outline-variant)]">
+  <div class="flex items-center justify-between bg-[var(--surface-container)] p-1 rounded-2xl">
     <button id="btn-mode-all" type="button" class="mode-pill active flex-1 py-2 px-3 rounded-xl text-xs font-bold text-center transition-all">
       All Records
     </button>
@@ -76,7 +76,7 @@ tailwind.config = {
   <!-- Settled Loans Visibility Toggle -->
   <div class="flex items-center justify-between gap-3 px-1">
     <span class="text-xs font-semibold text-[var(--text-secondary)]">Settled Loans</span>
-    <div class="inline-flex p-1 rounded-xl bg-[var(--surface-container)] border border-[var(--outline-variant)]" role="group" aria-label="Settled loans visibility">
+    <div class="inline-flex p-1 rounded-xl bg-[var(--surface-container)]" role="group" aria-label="Settled loans visibility">
       <button id="btn-settled-keep" type="button" class="no-min-touch px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all">Keep Settled</button>
       <button id="btn-settled-hide" type="button" class="no-min-touch px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all">Hide Settled</button>
     </div>
@@ -110,7 +110,7 @@ tailwind.config = {
       <!-- Casual KPIs -->
       <div class="grid grid-cols-2 gap-3">
         <!-- Casual Lent -->
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] border border-slate-100 dark:border-[var(--outline-variant)] flex flex-col justify-between">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] flex flex-col justify-between">
           <div class="flex items-center justify-between mb-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Owed to Me</span>
             <span class="material-symbols-outlined text-emerald-500 text-[16px]">arrow_outward</span>
@@ -120,7 +120,7 @@ tailwind.config = {
         </div>
 
         <!-- Casual Borrowed -->
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] border border-slate-100 dark:border-[var(--outline-variant)] flex flex-col justify-between">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] flex flex-col justify-between">
           <div class="flex items-center justify-between mb-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">What I Owe</span>
             <span class="material-symbols-outlined text-rose-500 text-[16px]">call_received</span>
@@ -176,7 +176,7 @@ tailwind.config = {
       <!-- Formal KPIs -->
       <div class="grid grid-cols-2 gap-3">
         <!-- Client Receivables -->
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] border border-slate-100 dark:border-[var(--outline-variant)] flex flex-col justify-between">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] flex flex-col justify-between">
           <div class="flex items-center justify-between mb-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Client Receivables</span>
             <span class="material-symbols-outlined text-emerald-500 text-[16px]">trending_up</span>
@@ -186,7 +186,7 @@ tailwind.config = {
         </div>
 
         <!-- Institutional Debt -->
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] border border-slate-100 dark:border-[var(--outline-variant)] flex flex-col justify-between">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-container-low)] flex flex-col justify-between">
           <div class="flex items-center justify-between mb-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Institutional Debt</span>
             <span class="material-symbols-outlined text-rose-500 text-[16px]">account_balance</span>
@@ -233,11 +233,11 @@ tailwind.config = {
       </button>
     </div>
     <div class="grid grid-cols-2 gap-3">
-      <div class="p-2.5 rounded-xl bg-[var(--fin-income-bg)] border border-emerald-500/20 flex flex-col">
+      <div class="p-2.5 rounded-xl bg-[var(--fin-income-bg)] flex flex-col">
         <span class="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">Repayments Received</span>
         <span id="stat-received-month" class="text-sm font-bold text-[var(--fin-income)]">+KSh 0</span>
       </div>
-      <div class="p-2.5 rounded-xl bg-[var(--fin-expense-bg)] border border-rose-500/20 flex flex-col">
+      <div class="p-2.5 rounded-xl bg-[var(--fin-expense-bg)] flex flex-col">
         <span class="text-[10px] text-rose-700 dark:text-rose-300 font-semibold">Repayments Made</span>
         <span id="stat-repaid-month" class="text-sm font-bold text-[var(--fin-expense)]">-KSh 0</span>
       </div>

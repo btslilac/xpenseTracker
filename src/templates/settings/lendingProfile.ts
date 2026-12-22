@@ -51,7 +51,7 @@ tailwind.config = {
   </div>
 
   <!-- Profile Type Switcher -->
-  <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+  <div class="grid grid-cols-2 p-1 rounded-2xl bg-[var(--surface-container)]">
     <button id="type-individual" class="type-tab active py-2.5 px-3 rounded-xl text-xs font-bold transition-all text-center">
       Individual Lender
     </button>

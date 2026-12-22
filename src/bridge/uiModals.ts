@@ -49,18 +49,19 @@ export function getUiModalsScript(): string {
         '  transform: translateY(24px) scale(0.98);',
         '}',
         '.stitch-modal-backdrop.stitch-visible .stitch-modal-card { transform: scale(1) translateY(0); }',
-        'html[data-visual-style="glass"] .stitch-modal-card {',
+        'html.theme-liquid-glass .stitch-modal-card {',
         '  backdrop-filter: var(--glass-blur-heavy, blur(26px) saturate(1.4));',
         '  -webkit-backdrop-filter: var(--glass-blur-heavy, blur(26px) saturate(1.4));',
         '  box-shadow: var(--elevated-shadow), inset 0 1px 0 var(--border-highlight, rgba(255,255,255,0.28));',
         '}',
-        'html[data-visual-style="m3"] .stitch-modal-card {',
+        'html.theme-material-expressive .stitch-modal-card, html.theme-material .stitch-modal-card {',
         '  background: var(--surface-container-high, var(--surface-card-strong, #ffffff));',
+        '  border-color: transparent;',
         '  backdrop-filter: none; -webkit-backdrop-filter: none;',
         '}',
-        'html[data-pure-black="true"] .stitch-modal-card {',
+        'html.pure-black .stitch-modal-card {',
         '  background: #0d0d11 !important;',
-        '  border-color: rgba(255, 255, 255, 0.14) !important;',
+        '  border-color: var(--border-subtle, rgba(255, 255, 255, 0.10)) !important;',
         '}',
         '.stitch-modal-handle {',
         '  width: 38px; height: 4px; border-radius: 999px; margin: 10px auto 2px;',
@@ -93,7 +94,7 @@ export function getUiModalsScript(): string {
         '}',
         '.stitch-modal-footer {',
         '  padding: 12px 20px 18px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;',
-        '  border-top: 1px solid var(--border-subtle, rgba(148,163,184,0.16));',
+        '  border-top: 1px solid var(--surface-divider, rgba(148,163,184,0.12));',
         '}',
         '.stitch-btn {',
         '  border: none; min-height: 44px; padding: 10px 18px; border-radius: 14px;',
@@ -105,20 +106,23 @@ export function getUiModalsScript(): string {
         '.stitch-btn:disabled { opacity: 0.55; pointer-events: none; }',
         '.stitch-btn-primary {',
         '  background: var(--action-primary, #4f46e5); color: var(--action-primary-text, #ffffff);',
-        '  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);',
+        '  box-shadow: var(--btn-primary-shadow, 0 5px 14px -3px rgba(79, 70, 229, 0.36));',
         '}',
         '.stitch-btn-secondary {',
-        '  background: var(--surface-container, rgba(148,163,184,0.14));',
+        '  background: var(--btn-in-card-bg, var(--surface-container, rgba(148,163,184,0.18)));',
         '  color: var(--text-primary, #0f172a);',
-        '  border: 1px solid var(--border-subtle, rgba(148,163,184,0.22));',
+        '  border: 1px solid transparent;',
+        '  box-shadow: var(--btn-pop-shadow, 0 2px 6px rgba(15, 23, 42, 0.08));',
         '}',
         '.stitch-btn-danger {',
         '  background: var(--fin-expense, #dc2626); color: #ffffff;',
+        '  box-shadow: 0 5px 14px -3px rgba(220, 38, 38, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);',
         '}',
         '.stitch-btn-icon {',
         '  width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 999px;',
-        '  border: none; background: var(--surface-container, rgba(148,163,184,0.14));',
+        '  border: none; background: var(--btn-in-card-bg, var(--surface-container, rgba(148,163,184,0.18)));',
         '  color: var(--text-secondary, #64748b); cursor: pointer;',
+        '  box-shadow: var(--btn-pop-shadow, 0 2px 5px rgba(15, 23, 42, 0.08));',
         '  display: inline-flex; align-items: center; justify-content: center;',
         '}',
         '.stitch-btn-icon:active { transform: scale(0.92); }',
@@ -132,15 +136,16 @@ export function getUiModalsScript(): string {
         '.xp-sheet-item {',
         '  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;',
         '  padding: 12px 14px; border-radius: 16px;',
-        '  border: 1px solid var(--border-subtle, rgba(148,163,184,0.18));',
-        '  background: var(--surface-container-low, rgba(148,163,184,0.08));',
+        '  border: 1px solid transparent;',
+        '  background: var(--btn-in-card-bg, var(--surface-container, rgba(148,163,184,0.14)));',
+        '  box-shadow: var(--btn-pop-shadow, 0 2px 6px rgba(15, 23, 42, 0.07));',
         '  color: var(--text-primary, #0f172a); cursor: pointer;',
-        '  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;',
+        '  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;',
         '}',
         '.xp-sheet-item:active { transform: scale(0.985); }',
         '.xp-sheet-item.selected {',
-        '  background: var(--primary-container, rgba(79,70,229,0.14));',
-        '  border-color: var(--action-primary, #4f46e5);',
+        '  background: var(--selected-bg, var(--primary-container, rgba(79,70,229,0.14)));',
+        '  border-color: var(--selected-border, var(--action-primary, #4f46e5));',
         '}',
         '.xp-sheet-item.tone-danger .xp-sheet-icon { background: var(--fin-expense-bg, rgba(239,68,68,0.14)); color: var(--fin-expense, #ef4444); }',
         '.xp-sheet-item.tone-danger .xp-sheet-label { color: var(--fin-expense, #ef4444); }',
@@ -148,7 +153,7 @@ export function getUiModalsScript(): string {
         '.xp-sheet-item.tone-success .xp-sheet-icon { background: var(--fin-income-bg, rgba(16,185,129,0.14)); color: var(--fin-income, #10b981); }',
         '.xp-sheet-item.tone-primary .xp-sheet-icon { background: var(--primary-container, rgba(79,70,229,0.14)); color: var(--action-primary, #4f46e5); }',
         '.xp-sheet-icon {',
-        '  width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;',
+        '  width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0; overflow: hidden;',
         '  display: flex; align-items: center; justify-content: center;',
         '  background: var(--surface-container-high, rgba(148,163,184,0.16));',
         '  color: var(--text-secondary, #64748b);',
@@ -260,6 +265,16 @@ export function getUiModalsScript(): string {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function renderSheetIcon(icon, sizePx) {
+      var raw = String(icon || '').trim();
+      var size = Number(sizePx) || 20;
+      if (!raw) return '';
+      if (raw.indexOf('.') !== -1 && typeof window.__xpRenderIcon === 'function') {
+        return window.__xpRenderIcon(raw, size);
+      }
+      return '<span class="material-symbols-outlined" style="font-size:' + size + 'px;">' + escapeHtml(raw) + '</span>';
     }
 
     function postBridge(payload) {
@@ -558,7 +573,7 @@ export function getUiModalsScript(): string {
         btn.className = 'xp-sheet-item' + toneCls;
         if (action.disabled) btn.disabled = true;
         btn.innerHTML =
-          (action.icon ? '<div class="xp-sheet-icon"><span class="material-symbols-outlined text-[20px]">' + escapeHtml(action.icon) + '</span></div>' : '') +
+          (action.icon ? '<div class="xp-sheet-icon">' + renderSheetIcon(action.icon, 20) + '</div>' : '') +
           '<div style="flex:1;min-width:0;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
               '<span class="xp-sheet-label" style="font-size:14px;font-weight:700;">' + escapeHtml(action.label || '') + '</span>' +
@@ -650,7 +665,7 @@ export function getUiModalsScript(): string {
 
           btn.innerHTML =
             (item.icon
-              ? '<div class="xp-sheet-icon"><span class="material-symbols-outlined text-[19px]">' + escapeHtml(item.icon) + '</span></div>'
+              ? '<div class="xp-sheet-icon">' + renderSheetIcon(item.icon, 19) + '</div>'
               : '') +
             '<div style="flex:1;min-width:0;">' +
               '<div style="display:flex;align-items:center;gap:6px;">' +
@@ -2084,7 +2099,7 @@ export function getUiModalsScript(): string {
         btn.type = 'button';
         btn.className = 'xp-sheet-item' + (opts.tone ? ' tone-' + opts.tone : '');
         btn.innerHTML =
-          '<div class="xp-sheet-icon"><span class="material-symbols-outlined text-[20px]">' + escapeHtml(opts.icon || 'receipt_long') + '</span></div>' +
+          '<div class="xp-sheet-icon">' + renderSheetIcon(opts.icon || 'receipt_long', 20) + '</div>' +
           '<div style="flex:1;min-width:0;">' +
             '<div class="xp-sheet-label" style="font-size:13.5px;font-weight:700;">' + escapeHtml(opts.label) + '</div>' +
             (opts.subtitle ? '<p style="margin:2px 0 0;font-size:11.5px;color:var(--text-secondary);">' + escapeHtml(opts.subtitle) + '</p>' : '') +

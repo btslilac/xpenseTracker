@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { resolveAppearance } from '../src/lib/appearance'
+import { buildThemeTokens, resolveAppearance } from '../src/lib/appearance'
 import { generateThemeCss } from '../src/bridge/themeTokens'
 import { getUiModalsScript } from '../src/bridge/uiModals'
 import {
@@ -39,7 +39,35 @@ test('Centralized input system guarantees dark-mode typed text visibility, autof
     assert.ok(css.includes('-webkit-text-fill-color: var(--input-fg) !important;'), 'Autofill/WebKit text fill must be enforced')
     assert.ok(css.includes('input:-webkit-autofill'), 'Autofill dark-mode override must be present')
     assert.ok(css.includes('input.xp-inline-input'), 'Seamless inline input styling must be present')
+    assert.ok(css.includes('--border-subtle:'), 'Missing --border-subtle token')
+    assert.ok(css.includes('--border-interactive:'), 'Missing --border-interactive token')
+    assert.ok(css.includes('--focus-outline:'), 'Missing --focus-outline token')
+    assert.ok(css.includes('--error-outline:'), 'Missing --error-outline token')
+    assert.ok(css.includes('--selected-border:'), 'Missing --selected-border token')
+    assert.ok(css.includes('--surface-divider:'), 'Missing --surface-divider token')
+    assert.ok(css.includes('--elevation-low:'), 'Missing --elevation-low token')
+    assert.ok(css.includes('--elevation-high:'), 'Missing --elevation-high token')
+    assert.ok(css.includes('--btn-surface:'), 'Missing --btn-surface token')
+    assert.ok(css.includes('--btn-in-card-bg:'), 'Missing --btn-in-card-bg token')
+    assert.ok(css.includes('--btn-pop-shadow:'), 'Missing --btn-pop-shadow token')
+    assert.ok(css.includes('--btn-primary-shadow:'), 'Missing --btn-primary-shadow token')
+
+    // Guarantee buttons never share the exact same background color as cards or canvas
+    const tokens = buildThemeTokens(resolved)
+    assert.notEqual(tokens.btnSurface, tokens.bgCanvas, `Button surface must contrast with canvas in ${cfg.style}/${cfg.colorScheme}`)
+    assert.notEqual(tokens.btnInCardBg, tokens.surfaceCard, `In-card button surface must contrast with card in ${cfg.style}/${cfg.colorScheme}`)
   }
+
+  // Verify Liquid Glass uses delicate controlled-opacity strokes rather than harsh bright white outlines
+  const glassLightTokens = buildThemeTokens(resolveAppearance({ style: 'liquid-glass', colorScheme: 'light' }, 'light'))
+  assert.equal(glassLightTokens.borderSubtle.includes('0.68'), false, 'Liquid Glass light borderSubtle must not use harsh 0.68 white')
+  assert.equal(glassLightTokens.borderHighlight.includes('0.90'), false, 'Liquid Glass light borderHighlight must not use harsh 0.90 white')
+
+  // Verify Material 3 Expressive uses tonal surface separation on filled cards (transparent border unless Pure Black)
+  const m3DarkCss = generateThemeCss(resolveAppearance({ style: 'material-expressive', colorScheme: 'dark', pureBlack: false }, 'dark'))
+  assert.ok(m3DarkCss.includes('border: 1px solid transparent !important;'), 'Material 3 filled cards must rely on tonal separation rather than outlines')
+  const m3PureBlackCss = generateThemeCss(resolveAppearance({ style: 'material-expressive', colorScheme: 'dark', pureBlack: true }, 'dark'))
+  assert.ok(m3PureBlackCss.includes('border: 1px solid var(--border-subtle) !important;'), 'Material 3 Pure Black must retain subtle border separation on #000000')
 })
 
 test('Shared custom modal system implements validated Late Payment Penalty Rule modal & 3-state Update modal', () => {

@@ -79,12 +79,49 @@ export const notifications = `<!DOCTYPE html>
   }
 </script>
 <style>
+  body {
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .xp-section-heading {
+    padding: 0 4px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+  }
+  .xp-icon-tile {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    border: none;
+    flex-shrink: 0;
+  }
+  .xp-icon-tile.tile-income {
+    background: var(--fin-income-bg);
+    color: var(--fin-income);
+  }
+  .xp-icon-tile.tile-neutral {
+    background: var(--surface-container-high);
+    color: var(--text-secondary);
+  }
+  .xp-icon-tile.tile-info {
+    background: var(--fin-info-bg);
+    color: var(--fin-info);
+  }
   .xp-toggle {
     position: relative;
     display: inline-flex;
     align-items: center;
-    width: 48px;
-    height: 28px;
+    width: 50px;
+    height: 30px;
     flex-shrink: 0;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -103,8 +140,8 @@ export const notifications = `<!DOCTYPE html>
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    background: var(--surface-container-high, #cbd5e1);
-    border: 1.5px solid var(--outline-variant, #94a3b8);
+    background: var(--switch-track-off, var(--surface-container-high, #cbd5e1));
+    border: 1px solid var(--border-interactive, rgba(148, 163, 184, 0.25));
     transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease;
     pointer-events: none;
   }
@@ -112,20 +149,21 @@ export const notifications = `<!DOCTYPE html>
     position: absolute;
     left: 3px;
     top: 50%;
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     border-radius: 999px;
-    background: #ffffff;
-    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.28);
+    background: var(--switch-thumb-off, #ffffff);
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.24);
     transform: translate3d(0, -50%, 0);
-    transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
     pointer-events: none;
   }
   .xp-toggle input[type="checkbox"]:checked + .xp-toggle-track {
-    background: var(--action-primary, #4f46e5) !important;
-    border-color: var(--action-primary, #4f46e5) !important;
+    background: var(--switch-track-on, var(--action-primary, #4f46e5)) !important;
+    border-color: var(--switch-track-on, var(--action-primary, #4f46e5)) !important;
   }
   .xp-toggle input[type="checkbox"]:checked ~ .xp-toggle-thumb {
+    background: var(--switch-thumb-on, #ffffff);
     transform: translate3d(20px, -50%, 0) !important;
   }
   .xp-toggle input[type="checkbox"]:focus-visible + .xp-toggle-track {
@@ -134,39 +172,41 @@ export const notifications = `<!DOCTYPE html>
   }
 </style>
 </head>
-<body class="bg-background text-on-background min-h-screen pb-24">
-<header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md fixed top-0 w-full z-50 border-b border-gray-200 dark:border-gray-800 shadow-sm flex items-center px-5 h-16">
-  <div class="w-full max-w-xl md:max-w-2xl mx-auto flex items-center">
-    <button class="text-indigo-900 dark:text-indigo-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors active:opacity-70 p-2 -ml-2 rounded-full mr-3 flex items-center justify-center" onclick="window.__stitchPost({type:'back'})">
-      <span class="material-symbols-outlined">arrow_back</span>
-    </button>
-    <h1 class="font-sans antialiased text-base font-semibold text-indigo-900 dark:text-indigo-300">Notification &amp; Alert Settings</h1>
+<body class="bg-background text-on-background min-h-screen pt-16 pb-24">
+<header class="bg-[var(--header-bg)] backdrop-blur-md fixed top-0 left-0 w-full z-50 border-b border-[var(--border-subtle)] shadow-sm flex items-center px-4 h-16">
+  <div class="w-full max-w-xl md:max-w-2xl mx-auto flex items-center justify-between gap-2">
+    <div class="flex items-center min-w-0">
+      <button type="button" aria-label="Go back" class="text-[var(--text-primary)] hover:bg-[var(--surface-container)] transition-colors active:scale-95 p-2 -ml-2 rounded-full mr-2 flex items-center justify-center shrink-0" onclick="window.__stitchPost({type:'back'})">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </button>
+      <h1 class="font-sans antialiased text-base font-extrabold tracking-tight text-[var(--text-primary)] truncate">Notification &amp; Alert Settings</h1>
+    </div>
   </div>
 </header>
 
-<main class="w-full max-w-xl md:max-w-2xl mx-auto px-container-margin pt-[84px] flex flex-col gap-5">
-  <p class="text-sm text-on-surface-variant">Control budget warnings, lending reminders, and local M-PESA / bank SMS transaction detection.</p>
+<main class="w-full max-w-xl md:max-w-2xl mx-auto px-container-margin pt-5 pb-8 flex flex-col gap-5">
+  <p class="text-xs sm:text-sm leading-relaxed text-on-surface-variant px-0.5">Control budget warnings, lending reminders, quiet hours, and local M-PESA / bank SMS transaction detection.</p>
 
   <!-- Live Device & OS Permission Diagnostics Card -->
-  <section class="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-4 shadow-sm flex flex-col gap-3">
+  <section class="theme-card bg-surface-container-lowest rounded-2xl border border-outline-variant/50 p-4 shadow-sm flex flex-col gap-3">
     <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-primary text-[20px]">verified_user</span>
-        <h2 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Device Permission Status</h2>
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="material-symbols-outlined text-primary text-[20px] shrink-0">verified_user</span>
+        <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant truncate">Device Permission Status</h2>
       </div>
-      <button id="btn-refresh-perms" type="button" class="text-[11px] font-bold text-primary px-2.5 py-1 rounded-full bg-primary/10 active:scale-95 transition-transform">Refresh</button>
+      <button id="btn-refresh-perms" type="button" class="no-min-touch text-[11px] font-bold px-3 py-1.5 rounded-full bg-[var(--primary-container)] text-[var(--on-primary-container)] active:scale-95 transition-transform shrink-0">Refresh</button>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-      <div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low">
-        <span class="font-semibold text-on-surface">OS Notifications</span>
-        <span id="perm-notif-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-high text-on-surface-variant">Checking...</span>
+      <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40">
+        <span class="font-semibold text-on-surface truncate">OS Notifications</span>
+        <span id="perm-notif-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-high text-on-surface-variant shrink-0">Checking...</span>
       </div>
-      <div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low">
-        <span class="font-semibold text-on-surface">SMS Read Access</span>
-        <span id="perm-sms-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-high text-on-surface-variant">Optional</span>
+      <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40">
+        <span class="font-semibold text-on-surface truncate">SMS Read Access</span>
+        <span id="perm-sms-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-high text-on-surface-variant shrink-0">Optional</span>
       </div>
     </div>
-    <button id="btn-manage-os-perms" type="button" class="hidden w-full py-2.5 px-3 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-98 transition-transform">
+    <button id="btn-manage-os-perms" type="button" class="hidden w-full py-2.5 px-3.5 rounded-xl bg-[var(--fin-warning-bg)] border border-[var(--fin-warning)]/35 text-[var(--fin-warning)] text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform">
       <span class="material-symbols-outlined text-[16px]">settings</span>
       <span id="btn-manage-os-label">Grant Notification or SMS Permission</span>
     </button>
@@ -174,53 +214,53 @@ export const notifications = `<!DOCTYPE html>
 
   <!-- Group 1: Expenses & Budgets -->
   <section class="flex flex-col gap-2">
-    <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant px-1">Expenses &amp; Budgets</h2>
-    <div class="bg-surface-container-lowest rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.04)] border border-outline-variant/40 p-4 flex flex-col gap-4">
-      <div class="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant/30" data-notification-row>
+    <h2 class="xp-section-heading">Expenses &amp; Budgets</h2>
+    <div class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/50 overflow-hidden divide-y divide-[var(--border-subtle)]">
+      <div class="flex items-center justify-between gap-3.5 p-4" data-notification-row>
         <div class="flex min-w-0 flex-1 items-start gap-3">
-          <div class="bg-primary-fixed p-2 rounded-xl text-on-primary-fixed flex items-center justify-center mt-0.5 shrink-0">
+          <div class="xp-icon-tile mt-0.5">
             <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
           </div>
           <div class="min-w-0">
-            <h3 class="text-[15px] font-bold text-on-surface">Budget Threshold Alerts</h3>
-            <p class="text-xs leading-5 text-on-surface-variant">Notify when monthly or category expenses exceed 80% or 100% of limit.</p>
+            <h3 class="text-[14.5px] font-bold text-on-surface leading-snug">Budget Threshold Alerts</h3>
+            <p class="text-xs leading-relaxed text-on-surface-variant mt-0.5">Notify when monthly or category expenses exceed 80% or 100% of limit.</p>
           </div>
         </div>
-        <label class="xp-toggle" for="toggle1">
+        <label class="xp-toggle" for="toggle1" aria-label="Budget Threshold Alerts">
           <input id="toggle1" type="checkbox"/>
           <span class="xp-toggle-track"></span>
           <span class="xp-toggle-thumb"></span>
         </label>
       </div>
 
-      <div class="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant/30" data-notification-row>
+      <div class="flex items-center justify-between gap-3.5 p-4" data-notification-row>
         <div class="flex min-w-0 flex-1 items-start gap-3">
-          <div class="bg-primary-fixed p-2 rounded-xl text-on-primary-fixed flex items-center justify-center mt-0.5 shrink-0">
+          <div class="xp-icon-tile mt-0.5">
             <span class="material-symbols-outlined text-[20px]">summarize</span>
           </div>
           <div class="min-w-0">
-            <h3 class="text-[15px] font-bold text-on-surface">Weekly Spending Digest</h3>
-            <p class="text-xs leading-5 text-on-surface-variant">Optional weekly summary of your cashflow and top spending categories.</p>
+            <h3 class="text-[14.5px] font-bold text-on-surface leading-snug">Weekly Spending Digest</h3>
+            <p class="text-xs leading-relaxed text-on-surface-variant mt-0.5">Optional weekly summary of your cashflow and top spending categories.</p>
           </div>
         </div>
-        <label class="xp-toggle" for="toggle2">
+        <label class="xp-toggle" for="toggle2" aria-label="Weekly Spending Digest">
           <input id="toggle2" type="checkbox"/>
           <span class="xp-toggle-track"></span>
           <span class="xp-toggle-thumb"></span>
         </label>
       </div>
 
-      <div class="flex items-start justify-between gap-4" data-notification-row>
+      <div class="flex items-center justify-between gap-3.5 p-4" data-notification-row>
         <div class="flex min-w-0 flex-1 items-start gap-3">
-          <div class="bg-primary-fixed p-2 rounded-xl text-on-primary-fixed flex items-center justify-center mt-0.5 shrink-0">
+          <div class="xp-icon-tile mt-0.5">
             <span class="material-symbols-outlined text-[20px]">calendar_month</span>
           </div>
           <div class="min-w-0">
-            <h3 class="text-[15px] font-bold text-on-surface">Monthly Financial Summary</h3>
-            <p class="text-xs leading-5 text-on-surface-variant">Optional end-of-month recap comparing income, expenses, and savings progress.</p>
+            <h3 class="text-[14.5px] font-bold text-on-surface leading-snug">Monthly Financial Summary</h3>
+            <p class="text-xs leading-relaxed text-on-surface-variant mt-0.5">Optional end-of-month recap comparing income, expenses, and savings progress.</p>
           </div>
         </div>
-        <label class="xp-toggle" for="toggle-monthly-summary">
+        <label class="xp-toggle" for="toggle-monthly-summary" aria-label="Monthly Financial Summary">
           <input id="toggle-monthly-summary" type="checkbox"/>
           <span class="xp-toggle-track"></span>
           <span class="xp-toggle-thumb"></span>
@@ -231,18 +271,18 @@ export const notifications = `<!DOCTYPE html>
 
   <!-- Group 2: Lending & Borrowing -->
   <section class="flex flex-col gap-2">
-    <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant px-1">Lending &amp; Borrowing</h2>
-    <div class="bg-surface-container-lowest rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.04)] border border-outline-variant/40 p-4 flex items-start justify-between gap-4" data-notification-row>
+    <h2 class="xp-section-heading">Lending &amp; Borrowing</h2>
+    <div class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/50 p-4 flex items-center justify-between gap-3.5" data-notification-row>
       <div class="flex min-w-0 flex-1 items-start gap-3">
-        <div class="bg-emerald-500/15 p-2 rounded-xl text-emerald-700 dark:text-emerald-300 flex items-center justify-center mt-0.5 shrink-0">
+        <div class="xp-icon-tile tile-income mt-0.5">
           <span class="material-symbols-outlined text-[20px]">event_upcoming</span>
         </div>
         <div class="min-w-0">
-          <h3 class="text-[15px] font-bold text-on-surface">Loan Due &amp; Overdue Reminders</h3>
-          <p class="text-xs leading-5 text-on-surface-variant">Remind before Casual &amp; Formal due dates and flag overdue repayments.</p>
+          <h3 class="text-[14.5px] font-bold text-on-surface leading-snug">Loan Due &amp; Overdue Reminders</h3>
+          <p class="text-xs leading-relaxed text-on-surface-variant mt-0.5">Remind before Casual &amp; Formal due dates and flag overdue repayments.</p>
         </div>
       </div>
-      <label class="xp-toggle" for="toggle3">
+      <label class="xp-toggle" for="toggle3" aria-label="Loan Due and Overdue Reminders">
         <input id="toggle3" type="checkbox"/>
         <span class="xp-toggle-track"></span>
         <span class="xp-toggle-thumb"></span>
@@ -252,55 +292,55 @@ export const notifications = `<!DOCTYPE html>
 
   <!-- Group 2b: Quiet Hours, Frequency & Snooze -->
   <section class="flex flex-col gap-2">
-    <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant px-1">Reminder Schedule &amp; Quiet Hours</h2>
-    <div class="bg-surface-container-lowest rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.04)] border border-outline-variant/40 p-4 flex flex-col gap-4">
-      <div class="flex flex-col gap-2">
+    <h2 class="xp-section-heading">Reminder Schedule &amp; Quiet Hours</h2>
+    <div class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/50 overflow-hidden divide-y divide-[var(--border-subtle)]">
+      <div class="p-4 flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold text-on-surface">Reminder Frequency</span>
           <span class="text-[11px] text-on-surface-variant">Optional summaries &amp; tips</span>
         </div>
-        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surface-container border border-outline-variant/40" role="radiogroup" aria-label="Reminder frequency">
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surface-container" role="radiogroup" aria-label="Reminder frequency">
           <button type="button" data-freq-opt="important_only" class="freq-opt-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Important Only</button>
           <button type="button" data-freq-opt="weekly" class="freq-opt-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Weekly</button>
           <button type="button" data-freq-opt="daily" class="freq-opt-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all">Daily</button>
         </div>
       </div>
 
-      <div class="pt-3 border-t border-outline-variant/30 flex flex-col gap-3">
-        <div class="flex items-start justify-between gap-4">
+      <div class="p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-3.5">
           <div class="flex min-w-0 flex-1 items-start gap-3">
-            <div class="bg-surface-container p-2 rounded-xl text-on-surface-variant flex items-center justify-center mt-0.5 shrink-0">
+            <div class="xp-icon-tile tile-neutral mt-0.5">
               <span class="material-symbols-outlined text-[20px]">bedtime</span>
             </div>
             <div class="min-w-0">
-              <h3 class="text-[15px] font-bold text-on-surface">Quiet Hours</h3>
-              <p class="text-xs leading-5 text-on-surface-variant">Pause optional alerts during rest hours so reminders never disturb you.</p>
+              <h3 class="text-[14.5px] font-bold text-on-surface leading-snug">Quiet Hours</h3>
+              <p class="text-xs leading-relaxed text-on-surface-variant mt-0.5">Pause optional alerts during rest hours so reminders never disturb you.</p>
             </div>
           </div>
-          <label class="xp-toggle" for="toggle-quiet-hours">
+          <label class="xp-toggle" for="toggle-quiet-hours" aria-label="Quiet Hours">
             <input id="toggle-quiet-hours" type="checkbox"/>
             <span class="xp-toggle-track"></span>
             <span class="xp-toggle-thumb"></span>
           </label>
         </div>
-        <div id="quiet-hours-range" class="hidden grid grid-cols-2 gap-3 pl-1">
+        <div id="quiet-hours-range" class="hidden grid grid-cols-2 gap-3 pt-1">
           <div>
             <label for="quiet-start-time" class="block text-[10px] font-bold uppercase tracking-wider text-on-surface-variant mb-1">Start</label>
-            <input id="quiet-start-time" type="time" value="22:00" class="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-bold text-on-surface"/>
+            <input id="quiet-start-time" type="time" value="22:00" class="w-full h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-bold text-on-surface"/>
           </div>
           <div>
             <label for="quiet-end-time" class="block text-[10px] font-bold uppercase tracking-wider text-on-surface-variant mb-1">End</label>
-            <input id="quiet-end-time" type="time" value="07:00" class="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-bold text-on-surface"/>
+            <input id="quiet-end-time" type="time" value="07:00" class="w-full h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-low text-xs font-bold text-on-surface"/>
           </div>
         </div>
       </div>
 
-      <div class="pt-3 border-t border-outline-variant/30 flex items-center justify-between gap-3">
+      <div class="p-4 flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-xs font-bold text-on-surface">Snooze Optional Reminders</p>
-          <p id="snooze-status-label" class="text-[11px] text-on-surface-variant">Pause optional reminders for 24 hours without disabling them permanently.</p>
+          <p id="snooze-status-label" class="text-[11px] leading-snug text-on-surface-variant mt-0.5">Pause optional reminders for 24 hours without disabling them permanently.</p>
         </div>
-        <button id="btn-snooze-reminders" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-surface-container text-on-surface text-xs font-bold border border-outline-variant/50 active:scale-95 transition-transform">
+        <button id="btn-snooze-reminders" type="button" class="no-min-touch shrink-0 px-3.5 py-2.5 rounded-xl bg-surface-container text-on-surface text-xs font-bold border border-outline-variant/60 active:scale-95 transition-transform">
           Snooze 24h
         </button>
       </div>
@@ -309,30 +349,30 @@ export const notifications = `<!DOCTYPE html>
 
   <!-- Group 3: Automatic Transaction Capture -->
   <section class="flex flex-col gap-2">
-    <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant px-1">SMS Transaction Detection</h2>
-    <div class="bg-surface-container-lowest rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.04)] border border-outline-variant/40 p-4 flex flex-col gap-3">
-      <div class="flex items-start justify-between gap-4" data-notification-row>
+    <h2 class="xp-section-heading">SMS Transaction Detection</h2>
+    <div class="theme-card bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/50 overflow-hidden divide-y divide-[var(--border-subtle)]">
+      <div class="flex items-center justify-between gap-3.5 p-4" data-notification-row>
         <div class="flex min-w-0 flex-1 items-start gap-3">
-          <div class="bg-indigo-500/15 p-2 rounded-xl text-indigo-700 dark:text-indigo-300 flex items-center justify-center mt-0.5 shrink-0">
+          <div class="xp-icon-tile tile-info mt-0.5">
             <span class="material-symbols-outlined text-[20px]">sms</span>
           </div>
           <div class="min-w-0">
-            <h3 class="text-[15px] font-bold text-on-surface">Detect M-PESA &amp; Bank SMS</h3>
-            <p class="text-xs leading-5 text-on-surface-variant">Parse incoming &amp; outgoing mobile-money/bank SMS locally on your device. Raw SMS inbox text is never uploaded or shared with third parties.</p>
+            <h3 class="text-[14.5px] font-bold text-on-surface leading-snug">Detect M-PESA &amp; Bank SMS</h3>
+            <p class="text-xs leading-relaxed text-on-surface-variant mt-0.5">Parse incoming &amp; outgoing mobile-money/bank SMS locally on your device. Raw SMS inbox text is never uploaded or shared with third parties.</p>
           </div>
         </div>
-        <label class="xp-toggle" for="toggle-sms-detection">
+        <label class="xp-toggle" for="toggle-sms-detection" aria-label="Detect M-PESA and Bank SMS">
           <input id="toggle-sms-detection" type="checkbox"/>
           <span class="xp-toggle-track"></span>
           <span class="xp-toggle-thumb"></span>
         </label>
       </div>
-      <div class="pt-3 border-t border-outline-variant/30 flex items-center justify-between gap-3">
+      <div class="p-4 flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-xs font-bold text-on-surface">Manual SMS Paste / Import</p>
-          <p class="text-[11px] text-on-surface-variant">Import M-PESA or Fuliza messages manually without granting SMS permissions.</p>
+          <p class="text-[11px] leading-snug text-on-surface-variant mt-0.5">Import M-PESA or Fuliza messages manually without granting SMS permissions.</p>
         </div>
-        <button id="btn-manual-sms-import" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-primary/10 text-primary text-xs font-bold hover:bg-primary/15">
+        <button id="btn-manual-sms-import" type="button" class="no-min-touch shrink-0 px-3.5 py-2.5 rounded-xl bg-[var(--primary-container)] text-[var(--on-primary-container)] text-xs font-bold active:scale-95 transition-transform">
           Paste SMS
         </button>
       </div>
@@ -340,7 +380,7 @@ export const notifications = `<!DOCTYPE html>
   </section>
 
   <div class="pt-2 flex justify-center max-w-md mx-auto w-full">
-    <button id="btn-save-notifications" type="button" class="bg-primary text-on-primary font-bold text-sm w-full h-[54px] rounded-2xl shadow-md hover:bg-surface-tint active:scale-95 transition-all duration-200">
+    <button id="btn-save-notifications" type="button" class="bg-primary text-on-primary font-bold text-sm w-full h-[52px] rounded-2xl shadow-md active:scale-[0.98] transition-all duration-150">
       Save Preferences
     </button>
   </div>

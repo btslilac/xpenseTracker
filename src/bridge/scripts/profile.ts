@@ -107,12 +107,36 @@ ${sharedScript()}
     }
   } catch(e) { console.error('profile:lending-toggle', e); }
 
-  // ── Biometric lock toggle ──
+  // ── Biometric lock toggle & Face/Fingerprint method switcher ──
   try {
     var toggleBio = document.getElementById('toggle-biometric-lock');
+    var rowBioMethod = document.getElementById('row-biometric-method');
+    var badgeBioMethod = document.getElementById('profile-biometric-method-badge');
+    var bioMethodBtns = document.querySelectorAll('.bio-method-btn');
+    var activeBioMethod = (data.biometricMethod === 'face' || data.biometricMethod === 'fingerprint') ? data.biometricMethod : 'auto';
+
+    var syncBioMethodUI = function() {
+      var enabled = Boolean(toggleBio && toggleBio.checked);
+      if (/Android/i.test(navigator.userAgent || '')) enabled = false;
+      if (rowBioMethod) rowBioMethod.classList.toggle('hidden', !enabled);
+      var enrollBtn = document.getElementById('btn-enroll-face');
+      if (enrollBtn) enrollBtn.classList.toggle('hidden', !(enabled && activeBioMethod === 'face'));
+      if (badgeBioMethod) {
+        badgeBioMethod.textContent = activeBioMethod === 'face' ? 'Face' : activeBioMethod === 'fingerprint' ? 'Fingerprint' : 'Auto';
+      }
+      bioMethodBtns.forEach(function(btn) {
+        var val = btn.getAttribute('data-bio-method');
+        var isActive = val === activeBioMethod;
+        btn.className = 'bio-method-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all ' +
+          (isActive ? 'bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm' : 'text-[var(--text-secondary)]');
+        btn.setAttribute('aria-checked', String(isActive));
+      });
+    };
+
     if (toggleBio) {
       toggleBio.checked = Boolean(data.biometricLock);
       toggleBio.addEventListener('change', function() {
+        syncBioMethodUI();
         if (window.__stitchPost) window.__stitchPost({ type: 'haptic', style: 'selection' });
         if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
           window.ReactNativeWebView.postMessage(JSON.stringify({
@@ -122,6 +146,21 @@ ${sharedScript()}
         }
       });
     }
+
+    bioMethodBtns.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var method = btn.getAttribute('data-bio-method') || 'auto';
+        activeBioMethod = method;
+        syncBioMethodUI();
+        if (window.__stitchPost) window.__stitchPost({ type: 'settings.biometric.method', method: method });
+      });
+    });
+
+    var enrollFaceBtn = document.getElementById('btn-enroll-face');
+    if (enrollFaceBtn) enrollFaceBtn.addEventListener('click', function() {
+      if (window.__stitchPost) window.__stitchPost({ type: 'settings.biometric.enroll_face' });
+    });
+    syncBioMethodUI();
   } catch(e) { console.error('profile:biometric-toggle', e); }
 
   // ── SMS detection toggle ──

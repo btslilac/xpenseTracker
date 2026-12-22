@@ -105,7 +105,7 @@ function renderCategories() {
             <span class="text-[10px] font-bold">Delete</span>
           </button>
         </div>
-        <div class="relative bg-surface-container-lowest rounded-xl p-3.5 shadow-[0_4px_12px_rgba(0,0,0,0.04)] border border-outline-variant/30 flex items-center justify-between gap-3 group touch-manipulation transition-transform duration-200 swipe-row z-10" data-id="\${escape(item.id)}" style="transform: translateX(0px);">
+        <div class="theme-card relative bg-surface-container-lowest rounded-xl p-3.5 shadow-[0_4px_12px_rgba(0,0,0,0.04)] border border-outline-variant/30 flex items-center justify-between gap-3 group touch-manipulation transition-transform duration-200 swipe-row z-10" data-id="\${escape(item.id)}" style="transform: translateX(0px);">
           <div class="flex items-center gap-3 min-w-0 flex-1">
             \${canReorder ? '<button type="button" class="text-outline hover:text-on-background cursor-grab active:cursor-grabbing p-1 drag-handle shrink-0"><span class="material-symbols-outlined text-[20px]">drag_indicator</span></button>' : ''}
             <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background-color:\${escape(item.background)};color:\${escape(item.foreground)};">
@@ -126,26 +126,39 @@ function renderCategories() {
   }).join('');
 
   let startX = 0;
+  let startY = 0;
   let currentX = 0;
+  let axis = null;
   let activeRow = null;
 
   document.querySelectorAll('.swipe-row').forEach((row) => {
+    row.style.touchAction = 'pan-y';
     row.addEventListener('touchstart', (e) => {
       if (activeRow && activeRow !== row) activeRow.style.transform = 'translateX(0px)';
       startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      currentX = 0;
+      axis = null;
       row.style.transition = 'none';
-    });
+    }, { passive: true });
 
     row.addEventListener('touchmove', (e) => {
-      const diff = e.touches[0].clientX - startX;
-      if (diff < 0 && diff > -100) {
-        row.style.transform = \`translateX(\${diff}px)\`;
-        currentX = diff;
+      const mx = e.touches[0].clientX - startX;
+      const my = e.touches[0].clientY - startY;
+      if (!axis) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        axis = Math.abs(mx) > Math.abs(my) * 1.2 ? 'x' : 'y';
       }
-    });
+      if (axis !== 'x') return;
+      if (mx < 0 && mx > -100) {
+        row.style.transform = \`translateX(\${mx}px)\`;
+        currentX = mx;
+      }
+    }, { passive: true });
 
     row.addEventListener('touchend', () => {
-      row.style.transition = 'transform 0.2s ease-out';
+      if (axis !== 'x') { axis = null; return; }
+      row.style.transition = 'transform 0.18s ease-out';
       if (currentX < -50) {
         row.style.transform = 'translateX(-80px)';
         activeRow = row;
@@ -154,7 +167,8 @@ function renderCategories() {
         activeRow = null;
       }
       currentX = 0;
-    });
+      axis = null;
+    }, { passive: true });
   });
 
   document.querySelectorAll('.edit-trigger').forEach((btn) => {

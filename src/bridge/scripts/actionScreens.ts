@@ -162,8 +162,8 @@ const renderNameSuggestions = () => {
   suggestionsChips.innerHTML = suggestions.map((it) => {
     const active = it.id === selectedIcon;
     const chipStyle = active
-      ? ('background-color: ' + selectedColor + '22; color: ' + selectedColor + '; border: 1.5px solid ' + selectedColor + ';')
-      : 'background-color: var(--surface-container-low); color: var(--text-primary); border: 1px solid var(--border-subtle);';
+      ? ('background-color: ' + selectedColor + '20; color: ' + selectedColor + '; border: 1.5px solid ' + selectedColor + '; box-shadow: var(--btn-pop-shadow);')
+      : 'background-color: var(--btn-in-card-bg, var(--surface-container)); color: var(--text-primary); border: 1px solid transparent; box-shadow: var(--btn-pop-shadow);';
     return '<button type="button" data-suggest-id="' + escCat(it.id) + '" class="no-min-touch inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all active:scale-95" style="' + chipStyle + '">' +
       (window.__xpRenderIcon ? window.__xpRenderIcon(it.id, 16) : '') +
       '<span>' + escCat(it.label) + '</span>' +
@@ -200,8 +200,8 @@ const renderIconGroupChips = () => {
     const active = g.id === activeIconGroup;
     return '<button type="button" data-icon-group="' + escCat(g.id) + '" class="no-min-touch shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95" style="' +
       (active
-        ? 'background: var(--action-primary); color: var(--action-primary-text);'
-        : 'background: var(--surface-container); color: var(--text-secondary);') +
+        ? 'background: var(--action-primary); color: var(--action-primary-text); box-shadow: var(--btn-primary-shadow);'
+        : 'background: var(--btn-in-card-bg, var(--surface-container)); color: var(--text-secondary); box-shadow: var(--btn-pop-shadow);') +
       '">' + escCat(g.label) + '</button>';
   }).join('');
   iconGroupChips.querySelectorAll('[data-icon-group]').forEach((btn) => {
@@ -235,8 +235,8 @@ const syncIconSelection = () => {
   iconPickerGrid.innerHTML = filtered.map((item) => {
     const isActive = item.id === selectedIcon;
     const style = isActive
-      ? 'background-color: ' + selectedColor + '26; color: ' + selectedColor + '; border: 1.5px solid ' + selectedColor + ';'
-      : 'background-color: var(--surface-container-low); color: var(--text-primary); border: 1px solid var(--border-subtle);';
+      ? 'background-color: ' + selectedColor + '22; color: ' + selectedColor + '; border: 1.5px solid ' + selectedColor + '; box-shadow: var(--btn-pop-shadow);'
+      : 'background-color: var(--btn-in-card-bg, var(--surface-container)); color: var(--text-primary); border: 1px solid transparent; box-shadow: var(--btn-pop-shadow);';
     return '<button type="button" data-icon="' + escCat(item.id) + '" title="' + escCat(item.label) + '" aria-label="' + escCat(item.label) + '" aria-pressed="' + String(isActive) + '" class="no-min-touch flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl transition-all active:scale-95" style="' + style + '">' +
       (window.__xpRenderIcon ? window.__xpRenderIcon(item.id, 20) : '') +
       '<span class="text-[9px] font-semibold truncate max-w-full leading-tight" style="color: var(--text-secondary);">' + escCat(item.label.split(' ')[0]) + '</span>' +
@@ -417,8 +417,16 @@ const pageTitleNode=document.getElementById('add-page-title');
 const typePillNode=document.getElementById('add-type-pill');
 const selectedCategoryBadge=document.getElementById('selected-category-badge');
 const categoryGrid=document.getElementById('expense-category-grid');
+const toggleCategoriesBtn=document.getElementById('toggle-categories-btn');
 const categorySearch=document.getElementById('category-search');
 const recentWrap=document.getElementById('recent-categories');
+const getCollapsedCategoryLimit=()=>{
+  const w=window.innerWidth||0;
+  if(w>=768) return Infinity;
+  if(w>=640) return 8;
+  return 6;
+};
+let categoriesExpanded=false;
 const recentKey=()=>'xp_recent_categories_'+type;
 const getRecents=()=>{try{return JSON.parse(localStorage.getItem(recentKey())||'[]');}catch(e){return [];}};
 const pushRecent=(name)=>{try{const list=[name].concat(getRecents().filter((n)=>n!==name)).slice(0,4);localStorage.setItem(recentKey(),JSON.stringify(list));}catch(e){}};
@@ -428,7 +436,7 @@ const renderRecents=()=>{
   recentWrap.classList.toggle('hidden',names.length===0);
   recentWrap.innerHTML=names.length?'<span class="text-[10px] font-bold uppercase tracking-wider text-outline shrink-0">Recent</span>'+names.map((n)=>{
     const isSel=n===selectedByType[type];
-    return '<button type="button" data-recent="'+escape(n)+'" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border active:scale-95 transition-all '+(isSel?'bg-primary text-on-primary border-primary':'bg-surface-container text-on-surface border-outline-variant/60')+'">'+escape(n)+'</button>';
+    return '<button type="button" data-recent="'+escape(n)+'" class="no-min-touch whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border active:scale-95 transition-all '+(isSel?'bg-primary text-on-primary border-primary':'bg-surface-container text-on-surface border-transparent')+'">'+escape(n)+'</button>';
   }).join(''):'';
   recentWrap.querySelectorAll('[data-recent]').forEach((b)=>b.addEventListener('click',()=>{selectedByType[type]=b.getAttribute('data-recent');if(categorySearch)categorySearch.value='';renderCategories();}));
 };
@@ -468,7 +476,7 @@ const syncTypeButtons=()=>{
         button.style.backgroundColor='var(--fin-income, #15803d)';
         button.style.color='#ffffff';
       }else{
-        button.classList.add('bg-surface-container-lowest','text-on-surface','shadow-sm','ring-1','ring-outline-variant/40');
+        button.classList.add('bg-surface-container-lowest','text-on-surface','shadow-sm');
       }
     }else{
       button.classList.add('text-on-surface-variant');
@@ -506,14 +514,37 @@ const renderCategories=()=>{
   }
   if(items.length===0){
     categoryGrid.innerHTML='<div class="col-span-full rounded-2xl border border-dashed border-outline-variant bg-surface-container-low p-5 text-center text-sm text-on-surface-variant">No '+escape(type)+' categories found.</div>';
+    if(toggleCategoriesBtn) toggleCategoriesBtn.classList.add('hidden');
     return;
   }
-  categoryGrid.innerHTML=items.map((item)=>{
+  const collapsedLimit=getCollapsedCategoryLimit();
+  const canCollapse=!q && Number.isFinite(collapsedLimit) && items.length>collapsedLimit;
+  let visibleItems=items;
+  if(canCollapse && !categoriesExpanded){
+    visibleItems=items.slice(0,collapsedLimit);
+    const selectedItem=items.find((i)=>i.name===selectedByType[type]);
+    if(selectedItem && !visibleItems.some((i)=>i.name===selectedItem.name)){
+      visibleItems=visibleItems.slice(0,collapsedLimit-1).concat([selectedItem]);
+    }
+  }
+  if(toggleCategoriesBtn){
+    if(canCollapse){
+      const hiddenCount=items.length-collapsedLimit;
+      toggleCategoriesBtn.classList.remove('hidden');
+      toggleCategoriesBtn.setAttribute('aria-expanded',String(categoriesExpanded));
+      toggleCategoriesBtn.innerHTML=categoriesExpanded
+        ? '<span>Show fewer categories</span><span class="material-symbols-outlined text-[18px]">expand_less</span>'
+        : '<span>Show all '+items.length+' categories (+'+hiddenCount+' more)</span><span class="material-symbols-outlined text-[18px]">expand_more</span>';
+    }else{
+      toggleCategoriesBtn.classList.add('hidden');
+    }
+  }
+  categoryGrid.innerHTML=visibleItems.map((item)=>{
     const selected=item.name===selectedByType[type];
     const pal=getAdaptiveCategoryPalette(item.foreground,item.background,item.foreground);
     const tileClasses=selected
-      ? 'flex min-h-[88px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2 py-2.5 shadow-sm transition-all active:scale-95'
-      : 'flex min-h-[88px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-surface-container-low border border-outline-variant/50 px-2 py-2.5 hover:bg-surface-container transition-all active:scale-95';
+      ? 'flex min-h-[88px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border-[1.5px] px-2 py-2.5 shadow-sm transition-all active:scale-95'
+      : 'flex min-h-[88px] w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-surface-container-low border border-transparent px-2 py-2.5 hover:bg-surface-container transition-all active:scale-95';
     const tileStyle=selected
       ? 'background-color:'+pal.bg+';border-color:'+pal.fg+';'
       : '';
@@ -540,10 +571,27 @@ const renderCategories=()=>{
 typeButtons.forEach((button)=>{
   button.addEventListener('click',()=>{
     if(categorySearch) categorySearch.value='';
+    categoriesExpanded=false;
     type=(button.getAttribute('data-tx-type')||window.__stitchText(button)).toLowerCase();
     syncTypeButtons();
     renderCategories();
   });
+});
+
+if(toggleCategoriesBtn){
+  toggleCategoriesBtn.addEventListener('click',()=>{
+    categoriesExpanded=!categoriesExpanded;
+    renderCategories();
+  });
+}
+
+let lastViewportLimit=getCollapsedCategoryLimit();
+window.addEventListener('resize',()=>{
+  const nextLimit=getCollapsedCategoryLimit();
+  if(nextLimit!==lastViewportLimit){
+    lastViewportLimit=nextLimit;
+    renderCategories();
+  }
 });
 
 document.addEventListener('xpense:theme-changed',()=>{

@@ -63,7 +63,7 @@ tailwind.config = {
       </div>
       <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400">Locked Context</span>
     </div>
-    <div id="mode-toggle" class="grid grid-cols-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+    <div id="mode-toggle" class="grid grid-cols-2 p-1.5 rounded-2xl bg-[var(--surface-container)]">
       <button type="button" id="mode-casual" class="mode-btn active-casual py-2.5 px-3 rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
         <span class="material-symbols-outlined text-[18px]">handshake</span>
         Casual
@@ -77,7 +77,7 @@ tailwind.config = {
   </div>
 
   <!-- Direction Selector -->
-  <div class="grid grid-cols-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 max-w-md mx-auto w-full md:max-w-lg">
+  <div class="grid grid-cols-2 p-1.5 rounded-2xl bg-[var(--surface-container)] max-w-md mx-auto w-full md:max-w-lg">
     <button id="dir-lent" type="button" class="direction-btn active py-3 px-3 rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
       <span class="material-symbols-outlined text-[18px]">arrow_outward</span>
       I Lent Money

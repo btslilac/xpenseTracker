@@ -49,6 +49,20 @@ export type ThemeTokenSet = {
   outlineVariant: string
   borderSubtle: string
   borderHighlight: string
+  borderInteractive: string
+  focusOutline: string
+  errorOutline: string
+  errorRing: string
+  selectedBorder: string
+  selectedBg: string
+  surfaceDivider: string
+  elevationLow: string
+  elevationHigh: string
+  btnSurface: string
+  btnInCardBg: string
+  btnPopShadow: string
+  btnPrimaryShadow: string
+  btnPressedShadow: string
   primary: string
   onPrimary: string
   primaryHover: string
@@ -658,13 +672,17 @@ export function buildThemeTokens(resolved: ResolvedAppearance): ThemeTokenSet {
 
   // Style-specific surfaces: Liquid Glass keeps authentic translucent blur & specular rims,
   // Material 3 Expressive uses opaque tonal surface containers without blur.
+  // Light M3 uses pure surfaceContainerLowest (#ffffff) for cards so cards lift off bgCanvas
+  // and inner KPI boxes (surfaceContainerLow) + buttons (btnInCardBg) each step clearly.
   const surfaceCard = isGlass
     ? isDark
       ? isPureBlack
         ? 'rgba(18, 20, 26, 0.78)'
         : 'rgba(26, 33, 46, 0.68)'
       : 'rgba(255, 255, 255, 0.72)'
-    : surfaceContainerLow
+    : isDark
+      ? surfaceContainerLow
+      : surfaceContainerLowest
 
   const surfaceCardStrong = isGlass
     ? isDark
@@ -701,32 +719,111 @@ export function buildThemeTokens(resolved: ResolvedAppearance): ThemeTokenSet {
   const navBorder = isGlass
     ? isDark
       ? isPureBlack
-        ? 'rgba(255, 255, 255, 0.16)'
-        : 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(255, 255, 255, 0.70)'
-    : outlineVariant
+        ? 'rgba(255, 255, 255, 0.11)'
+        : 'rgba(255, 255, 255, 0.08)'
+      : 'rgba(15, 23, 42, 0.065)'
+    : isPureBlack
+      ? 'rgba(255, 255, 255, 0.09)'
+      : hexWithAlpha(outlineVariant, isDark ? 0.42 : 0.36)
 
   const navShadow = isGlass
     ? isDark
-      ? '0 16px 40px -10px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.16)'
-      : '0 14px 36px -8px rgba(15, 23, 42, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.85)'
+      ? '0 14px 36px -10px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.09)'
+      : '0 12px 32px -8px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.55)'
     : isDark
-      ? '0 -2px 12px rgba(0, 0, 0, 0.35)'
-      : '0 -1px 8px rgba(15, 23, 42, 0.05)'
+      ? '0 -2px 12px rgba(0, 0, 0, 0.30)'
+      : '0 -1px 8px rgba(15, 23, 42, 0.04)'
 
   const borderSubtle = isGlass
     ? isDark
       ? isPureBlack
-        ? 'rgba(255, 255, 255, 0.16)'
-        : 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(255, 255, 255, 0.68)'
-    : outlineVariant
+        ? 'rgba(255, 255, 255, 0.10)'
+        : 'rgba(255, 255, 255, 0.075)'
+      : 'rgba(15, 23, 42, 0.06)'
+    : isPureBlack
+      ? 'rgba(255, 255, 255, 0.085)'
+      : hexWithAlpha(outlineVariant, isDark ? 0.42 : 0.36)
 
   const borderHighlight = isGlass
     ? isDark
-      ? 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(255, 255, 255, 0.90)'
+      ? isPureBlack
+        ? 'rgba(255, 255, 255, 0.09)'
+        : 'rgba(255, 255, 255, 0.075)'
+      : 'rgba(255, 255, 255, 0.52)'
     : 'transparent'
+
+  const borderInteractive = isGlass
+    ? isDark
+      ? 'rgba(148, 163, 184, 0.18)'
+      : 'rgba(15, 23, 42, 0.095)'
+    : hexWithAlpha(palette.outline, isDark ? 0.28 : 0.22)
+
+  const surfaceDivider = isDark
+    ? isPureBlack
+      ? 'rgba(255, 255, 255, 0.07)'
+      : 'rgba(255, 255, 255, 0.055)'
+    : 'rgba(15, 23, 42, 0.055)'
+
+  const elevationLow = isGlass
+    ? isDark
+      ? isPureBlack
+        ? '0 10px 28px -10px rgba(0, 0, 0, 0.80), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
+        : '0 10px 30px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07)'
+      : '0 10px 28px -10px rgba(15, 23, 42, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.52)'
+    : isDark
+      ? isPureBlack
+        ? '0 0 0 1px rgba(255, 255, 255, 0.07)'
+        : '0 2px 10px -2px rgba(0, 0, 0, 0.26)'
+      : '0 1px 2px rgba(15, 23, 42, 0.025), 0 4px 12px -4px rgba(15, 23, 42, 0.035)'
+
+  const elevationHigh = isGlass
+    ? isDark
+      ? '0 22px 48px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.10)'
+      : '0 20px 44px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.60)'
+    : isDark
+      ? '0 16px 36px -8px rgba(0, 0, 0, 0.52)'
+      : '0 14px 32px -8px rgba(15, 23, 42, 0.11)'
+
+  const finExpense = isDark ? '#fb7185' : '#dc2626'
+
+  // Dedicated button surfaces guaranteed never to match bgCanvas or surfaceCard
+  const btnSurface = isGlass
+    ? isDark
+      ? isPureBlack
+        ? 'rgba(28, 31, 40, 0.92)'
+        : 'rgba(38, 49, 68, 0.86)'
+      : 'rgba(255, 255, 255, 0.94)'
+    : isDark
+      ? isPureBlack
+        ? '#181a22'
+        : surfaceContainer
+      : surfaceContainerLowest
+
+  const btnInCardBg = isGlass
+    ? isDark
+      ? isPureBlack
+        ? 'rgba(36, 40, 52, 0.94)'
+        : 'rgba(44, 57, 79, 0.90)'
+      : '#ffffff'
+    : isDark
+      ? isPureBlack
+        ? '#1d202a'
+        : surfaceContainerHigh
+      : surfaceContainer
+
+  const btnPopShadow = isDark
+    ? isPureBlack
+      ? '0 3px 10px -2px rgba(0, 0, 0, 0.86), 0 1px 2px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.11)'
+      : '0 3px 9px -2px rgba(0, 0, 0, 0.48), 0 1px 2px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.09)'
+    : '0 2px 7px -1px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85)'
+
+  const btnPrimaryShadow = isDark
+    ? `0 6px 16px -3px rgba(0, 0, 0, 0.56), 0 2px 6px -1px ${hexWithAlpha(palette.primary, 0.30)}, inset 0 1px 0 rgba(255, 255, 255, 0.22)`
+    : `0 5px 14px -3px ${hexWithAlpha(palette.primary, 0.36)}, 0 2px 5px -1px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.28)`
+
+  const btnPressedShadow = isDark
+    ? '0 1px 2px rgba(0, 0, 0, 0.38)'
+    : '0 1px 2px rgba(15, 23, 42, 0.10)'
 
   const navActiveBg = isGlass
     ? hexWithAlpha(palette.primary, isDark ? 0.22 : 0.13)
@@ -761,6 +858,20 @@ export function buildThemeTokens(resolved: ResolvedAppearance): ThemeTokenSet {
     outlineVariant,
     borderSubtle,
     borderHighlight,
+    borderInteractive,
+    focusOutline: palette.primary,
+    errorOutline: finExpense,
+    errorRing: hexWithAlpha(finExpense, isDark ? 0.24 : 0.16),
+    selectedBorder: palette.primary,
+    selectedBg: isGlass ? hexWithAlpha(palette.primary, isDark ? 0.20 : 0.11) : palette.primaryContainer,
+    surfaceDivider,
+    elevationLow,
+    elevationHigh,
+    btnSurface,
+    btnInCardBg,
+    btnPopShadow,
+    btnPrimaryShadow,
+    btnPressedShadow,
     primary: palette.primary,
     onPrimary: palette.onPrimary,
     primaryHover: palette.primaryHover,
@@ -781,7 +892,7 @@ export function buildThemeTokens(resolved: ResolvedAppearance): ThemeTokenSet {
     fabText: '#ffffff',
     navActiveBg,
     navActiveText,
-    focusRing: hexWithAlpha(palette.primary, 0.38),
+    focusRing: hexWithAlpha(palette.primary, isDark ? 0.28 : 0.20),
     selectionBg: hexWithAlpha(palette.primary, 0.22),
     disabledBg: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.07)',
     disabledText: isDark ? 'rgba(255, 255, 255, 0.36)' : 'rgba(15, 23, 42, 0.36)',
@@ -792,7 +903,7 @@ export function buildThemeTokens(resolved: ResolvedAppearance): ThemeTokenSet {
     scrim: isPureBlack ? 'rgba(0, 0, 0, 0.80)' : isDark ? 'rgba(4, 7, 13, 0.72)' : 'rgba(15, 23, 42, 0.45)',
     finIncome: isDark ? '#34d399' : '#059669',
     finIncomeBg: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ecfdf5',
-    finExpense: isDark ? '#fb7185' : '#dc2626',
+    finExpense,
     finExpenseBg: isDark ? 'rgba(244, 63, 94, 0.16)' : '#fef2f2',
     finWarning: isDark ? '#fbbf24' : '#d97706',
     finWarningBg: isDark ? 'rgba(245, 158, 11, 0.16)' : '#fffbeb',

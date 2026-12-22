@@ -24,6 +24,7 @@ ${sharedScript()}
     hideSettledLoans: Boolean(data.hideSettledLoans),
     smsTransactionDetection: Boolean(data.smsTransactionDetection),
     biometricLock: Boolean(data.biometricLock),
+    biometricMethod: (data.biometricMethod === 'face' || data.biometricMethod === 'fingerprint') ? data.biometricMethod : 'auto',
     fullName: data.fullName || '',
     email: data.email || '',
     syncStatus: data.syncStatus || { isOnline: true, pendingCount: 0 }
@@ -218,6 +219,21 @@ ${sharedScript()}
 
     var switchBio = document.getElementById('switch-biometric-lock');
     if (switchBio) switchBio.setAttribute('aria-checked', state.biometricLock ? 'true' : 'false');
+    var rowBioMethodApp = document.getElementById('row-biometric-method-appearance');
+    if (rowBioMethodApp) rowBioMethodApp.style.display = (state.biometricLock && !/Android/i.test(navigator.userAgent || '')) ? 'flex' : 'none';
+    var enrollFaceApp = document.getElementById('btn-enroll-face-appearance');
+    if (enrollFaceApp) enrollFaceApp.classList.toggle('hidden', !(state.biometricLock && state.biometricMethod === 'face'));
+    var pillBioMethodApp = document.getElementById('appearance-bio-method-pill');
+    if (pillBioMethodApp) {
+      pillBioMethodApp.textContent = state.biometricMethod === 'face' ? 'Face' : state.biometricMethod === 'fingerprint' ? 'Fingerprint' : 'Auto';
+    }
+    document.querySelectorAll('.appearance-bio-btn').forEach(function(btn) {
+      var val = btn.getAttribute('data-appearance-bio');
+      var active = val === state.biometricMethod;
+      btn.className = 'appearance-bio-btn no-min-touch py-2 rounded-lg text-[11px] font-bold transition-all ' +
+        (active ? 'bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm' : 'text-[var(--text-secondary)]');
+      btn.setAttribute('aria-checked', String(active));
+    });
 
     // Summary Title
     var summaryEl = document.getElementById('live-summary-title');
@@ -471,6 +487,22 @@ ${sharedScript()}
       }
     });
   }
+
+  document.querySelectorAll('.appearance-bio-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var method = btn.getAttribute('data-appearance-bio') || 'auto';
+      state.biometricMethod = method;
+      renderAll();
+      if (window.__stitchPost) {
+        window.__stitchPost({ type: 'settings.biometric.method', method: method });
+      }
+    });
+  });
+
+  var btnEnrollFaceApp = document.getElementById('btn-enroll-face-appearance');
+  if (btnEnrollFaceApp) btnEnrollFaceApp.addEventListener('click', function() {
+    if (window.__stitchPost) window.__stitchPost({ type: 'settings.biometric.enroll_face' });
+  });
 
   var btnSync = document.getElementById('btn-sync-now');
   if (btnSync) {
